@@ -81,9 +81,14 @@ focused/unfocused visual matrix below remains necessary for native drawing and o
 
 Codex hooks run SwiftLint only on changed Swift files after an edit. Before a Swift task completes, they run full SwiftLint and `./verify.sh fast`. Real UI Smoke and XCUITest remain evidence selected for the actual runtime risk; they are not automatic gates for unrelated Swift work.
 
-SessionStart establishes the verification baseline. Missing, unreadable or malformed state cannot
-certify a session: later hooks report a blocking diagnostic instead of silently initializing a new
-baseline or treating the failure as success. A successful gate is cached against Swift contents
+SessionStart establishes the verification baseline for each session in its current checkout. If
+PostToolUse or Stop first encounters missing state, it saves the current Swift snapshot and marks
+the full completion gate as required because earlier edits may already be on disk. PostToolUse
+then tracks subsequent Swift edits normally. An unreadable or malformed state is preserved and
+reported. A failed Stop gate requests one repair pass. If it still fails, Stop surfaces the failure
+without another continuation. A failed check never records a successful gate.
+
+A successful gate is cached against Swift contents
 (including `Package.swift`) and the explicit verification dependencies: the hook implementation,
 `.swiftlint.yml`, `verify.sh`, `Package.resolved`, the native-design and localization Python tests,
 the Xcode project checked for source target membership, both languages' `Localizable.strings` and `InfoPlist.strings`,
@@ -96,7 +101,7 @@ and PRODUCT, do not invalidate it. Sessions with no Swift edits still skip appli
 harness-only work uses its focused Python tests. In a session that has already changed Swift,
 a verifier change requires a fresh successful completion gate even if Swift bytes are unchanged.
 This cache does not track every toolchain or environment change; rerun affected checks when those
-change materially. Hook regression checks cover state failures, Stop gates, cache invalidation,
+change materially. Hook regression checks cover missing state recovery, failed repair, cache invalidation,
 read-only calls and concurrent lifecycle calls. The cache regressions cover each named dependency,
 failed-verifier rejection/retry, ordinary documentation and non-Swift sessions. They do not prove
 native hook registration or trust.

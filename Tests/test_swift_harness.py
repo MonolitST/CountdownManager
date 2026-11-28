@@ -152,42 +152,94 @@ class SwiftHarnessChecks(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 harness.load_state(path)
 
-    def test_corrupt_state_blocks_at_hook_boundary_without_overwriting(self):
+    def test_corrupt_state_reports_failure_without_overwriting_or_looping(self):
         with tempfile.TemporaryDirectory(prefix="countdown-hook-check-") as directory:
             root = Path(directory)
             path = root / "state.json"
             path.write_text("{broken")
-            output = io.StringIO()
             with (
                 patch.object(harness, "git_root", return_value=root),
-                patch.object(harness, "read_event", return_value={"session_id": "test"}),
+                patch.object(harness, "read_event") as event,
                 patch.object(harness, "state_path", return_value=path),
+                patch.object(harness, "swift_snapshot", return_value={"Example.swift": "new"}),
                 patch.object(harness, "lint_command") as lint,
-                patch.object(sys, "argv", [str(HARNESS_PATH), "stop"]),
-                contextlib.redirect_stdout(output),
             ):
-                self.assertEqual(harness.main(), 0)
-            self.assertEqual(json.loads(output.getvalue())["decision"], "block")
+                for stage, active, expected_key in (
+                    ("post-tool-use", False, "systemMessage"),
+                    ("stop", False, "reason"),
+                    ("stop", True, "systemMessage"),
+                ):
+                    with self.subTest(stage=stage, active=active):
+                        event.return_value = {"session_id": "test", "stop_hook_active": active}
+                        output = io.StringIO()
+                        with (
+                            patch.object(sys, "argv", [str(HARNESS_PATH), stage]),
+                            contextlib.redirect_stdout(output),
+                        ):
+                            self.assertEqual(harness.main(), 0)
+                        response = json.loads(output.getvalue())
+                        self.assertIn("Cannot read Swift verification state", response[expected_key])
+                        self.assertEqual(response.get("decision"), "block" if expected_key == "reason" else None)
             self.assertEqual(path.read_text(), "{broken")
             lint.assert_not_called()
 
-    def test_missing_baseline_blocks_post_tool_and_stop(self):
+    def test_missing_baseline_recovers_on_post_tool_and_requires_full_gate(self):
         with tempfile.TemporaryDirectory(prefix="countdown-hook-check-") as directory:
             root = Path(directory)
             path = root / "state.json"
-            for hook in (harness.post_tool_use, harness.stop):
-                output = io.StringIO()
-                with (
-                    patch.object(harness, "swift_snapshot", return_value={"Example.swift": "new"}),
-                    patch.object(harness, "lint_command") as lint,
-                    patch.object(harness, "run") as run,
-                    contextlib.redirect_stdout(output),
-                ):
-                    hook(root, {}, path)
-                self.assertEqual(json.loads(output.getvalue())["decision"], "block")
-                self.assertFalse(path.exists())
+            snapshot = {"Example.swift": "first edit already on disk"}
+            output = io.StringIO()
+            with (
+                patch.object(harness, "swift_snapshot", return_value=snapshot) as snapshots,
+                patch.object(harness, "lint_command", return_value=(0, "")) as lint,
+                patch.object(harness, "run", return_value=subprocess.CompletedProcess([], 0, "")) as run,
+                contextlib.redirect_stdout(output),
+            ):
+                harness.post_tool_use(root, {}, path)
+                self.assertEqual(output.getvalue(), "")
+                self.assertTrue(harness.load_state(path)["swift_touched"])
                 lint.assert_not_called()
                 run.assert_not_called()
+                harness.session_start(root, {}, path)
+                self.assertTrue(harness.load_state(path)["swift_touched"])
+                snapshots.return_value = {"Example.swift": "second edit"}
+                harness.post_tool_use(root, {}, path)
+                lint.assert_called_once_with(root, ["Example.swift"])
+                harness.stop(root, {}, path)
+                lint.assert_called_with(root)
+                run.assert_called_once_with([str(root / "verify.sh"), "fast"], cwd=root)
+
+    def test_missing_baseline_at_stop_rechecks_after_failed_repair_and_caches_only_pass(self):
+        with tempfile.TemporaryDirectory(prefix="countdown-hook-check-") as directory:
+            root = Path(directory)
+            path = root / "state.json"
+            snapshot = {"Example.swift": "first edit already on disk"}
+            with (
+                patch.object(harness, "swift_snapshot", return_value=snapshot),
+                patch.object(harness, "lint_command", return_value=(0, "")) as lint,
+                patch.object(harness, "run", return_value=subprocess.CompletedProcess([], 1, "test failure")) as run,
+            ):
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    harness.stop(root, {"stop_hook_active": False}, path)
+                self.assertEqual(json.loads(output.getvalue())["decision"], "block")
+                self.assertIsNone(harness.load_state(path)["last_gate_pass"])
+
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    harness.stop(root, {"stop_hook_active": True}, path)
+                response = json.loads(output.getvalue())
+                self.assertNotIn("decision", response)
+                self.assertIn("test failure", response["systemMessage"])
+                self.assertIsNone(harness.load_state(path)["last_gate_pass"])
+
+                run.return_value = subprocess.CompletedProcess([], 0, "")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    harness.stop(root, {}, path)
+                    harness.stop(root, {}, path)
+                self.assertEqual(lint.call_count, 3)
+                self.assertEqual(run.call_count, 3)
+                self.assertEqual(harness.load_state(path)["last_gate_pass"], harness.gate_fingerprint(root, snapshot))
 
     def test_session_start_then_read_only_needs_no_gates(self):
         with tempfile.TemporaryDirectory(prefix="countdown-hook-check-") as directory:

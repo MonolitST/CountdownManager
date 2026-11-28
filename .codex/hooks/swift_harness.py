@@ -189,36 +189,42 @@ def gate_fingerprint(root: Path, snapshot: dict[str, str]) -> str:
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
-def failure(reason: str) -> None:
-    print(json.dumps({"decision": "block", "reason": reason[-8000:]}))
+def failure(reason: str, *, block: bool = True) -> None:
+    reason = reason[-8000:]
+    response = {"decision": "block", "reason": reason} if block else {"systemMessage": reason}
+    print(json.dumps(response))
+
+
+def initialize_state(path: Path, snapshot: dict[str, str], *, swift_touched: bool) -> dict[str, Any]:
+    state = {
+        "baseline": snapshot,
+        "current": snapshot,
+        "swift_touched": swift_touched,
+        "last_gate_pass": None,
+    }
+    save_state(path, state)
+    return state
+
+
+def load_or_recover_state(path: Path, current: dict[str, str]) -> dict[str, Any]:
+    state = load_state(path)
+    if state is None:
+        # With no startup snapshot, earlier Swift edits may already exist.
+        return initialize_state(path, current, swift_touched=True)
+    return state
 
 
 def session_start(root: Path, event: dict[str, Any], path: Path) -> None:
     if load_state(path) is None:
-        snapshot = swift_snapshot(root)
-        save_state(
-            path,
-            {
-                "baseline": snapshot,
-                "current": snapshot,
-                "swift_touched": False,
-                "last_gate_pass": None,
-            },
-        )
+        initialize_state(path, swift_snapshot(root), swift_touched=False)
     print("{}")
 
 
 def post_tool_use(root: Path, event: dict[str, Any], path: Path) -> None:
     current = swift_snapshot(root)
-    state = load_state(path)
-    if state is None:
-        failure("Swift verification state is missing; SessionStart must establish the baseline before tools run.")
-        return
+    state = load_or_recover_state(path, current)
 
-    previous = state.get("current")
-    if not isinstance(previous, dict):
-        previous = current
-    changed = changed_paths(previous, current)
+    changed = changed_paths(state["current"], current)
     state["current"] = current
 
     if not changed:
@@ -235,14 +241,9 @@ def post_tool_use(root: Path, event: dict[str, Any], path: Path) -> None:
 
 
 def stop(root: Path, event: dict[str, Any], path: Path) -> None:
-    state = load_state(path)
-    if state is None:
-        failure("Swift verification state is missing; this session cannot be certified without its baseline.")
-        return
-
     current = swift_snapshot(root)
-    previous = state.get("current")
-    if isinstance(previous, dict) and changed_paths(previous, current):
+    state = load_or_recover_state(path, current)
+    if changed_paths(state["current"], current):
         state["current"] = current
         state["swift_touched"] = True
         state["last_gate_pass"] = None
@@ -257,16 +258,19 @@ def stop(root: Path, event: dict[str, Any], path: Path) -> None:
         print("{}")
         return
 
+    # Stop can request one repair pass. If that pass fails, report the failed
+    # gate without starting another continuation or caching a successful run.
+    block = event.get("stop_hook_active") is not True
     return_code, output = lint_command(root)
     if return_code != 0:
         details = output or "SwiftLint failed without diagnostic output."
-        failure(f"Full SwiftLint gate failed.\n{details}")
+        failure(f"Full SwiftLint gate failed.\n{details}", block=block)
         return
 
     verification = run([str(root / "verify.sh"), "fast"], cwd=root)
     if verification.returncode != 0:
         details = verification.stdout.strip() or "verify.sh failed without output."
-        failure(f"Swift regression gate `./verify.sh fast` failed.\n{details}")
+        failure(f"Swift regression gate `./verify.sh fast` failed.\n{details}", block=block)
         return
 
     state["current"] = current
@@ -284,9 +288,10 @@ def main() -> int:
         print("Usage: swift_harness.py session-start|post-tool-use|stop", file=sys.stderr)
         return 64
 
+    event = read_event()
+    stage = sys.argv[1]
     try:
         root = git_root()
-        event = read_event()
         session_id = str(event.get("session_id") or "unknown-session")
         path = state_path(root, session_id)
 
@@ -294,14 +299,17 @@ def main() -> int:
         # Keep the lock file in place so waiting processes share the same inode.
         with path.with_suffix(".lock").open("a") as lock_file:
             fcntl.flock(lock_file, fcntl.LOCK_EX)
-            if sys.argv[1] == "session-start":
+            if stage == "session-start":
                 session_start(root, event, path)
-            elif sys.argv[1] == "post-tool-use":
+            elif stage == "post-tool-use":
                 post_tool_use(root, event, path)
             else:
                 stop(root, event, path)
     except Exception as error:  # Hooks must return a useful gate failure, not a traceback.
-        failure(f"Swift harness hook failed: {error}")
+        failure(
+            f"Swift harness hook failed: {error}",
+            block=stage == "stop" and event.get("stop_hook_active") is not True,
+        )
     return 0
 
 
