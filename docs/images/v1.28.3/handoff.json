@@ -1,0 +1,15 @@
+{
+  "status": "previous-public-release-installed-and-running",
+  "verifiedAtUTC": "2026-11-28T21:13:59.247315+00:00",
+  "installedVersion": "1.28.2",
+  "installedBuild": "55",
+  "installedExecutableSHA256": "c50ac71dca7b4b4165cd4bbb514106ac3978a5f1b646944656c284960fa17ee8",
+  "previousPublicArchiveSHA256": "b1928978f61dd68cca89325202e243024c4f0b6bd2940b2930f233ae2cbfa12d",
+  "installedBundleMatchesPreviousPublicZIP": true,
+  "matchedBundleEntries": 174,
+  "runningExecutable": "/Applications/Countdown Manager.app/Contents/MacOS/CountdownManager",
+  "runningExecutableConfirmedByProcessAndOpenTextMapping": true,
+  "publishedVersion": "1.28.3",
+  "publishedBuild": "56",
+  "updateInitiatedByReleaseAgent": false
+}

@@ -1,0 +1,64 @@
+{
+  "status": "published-and-publicly-verified",
+  "verifiedAtUTC": "2026-11-28T21:13:59.247315+00:00",
+  "version": "1.28.3",
+  "build": "56",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.28.3",
+  "sourceCommit": "70cd8d0d4574b61831d2db395daf796a6f5796ab",
+  "annotatedTagObject": "84106dbdd2b31c33e38b115ae46a8c693eb7ac8d",
+  "defaultBranch": "main",
+  "publishedUsing": "GitHub release form in the in-app browser",
+  "publicChecks": {
+    "latest": {
+      "url": "https://github.com/MonolitST/CountdownManager/releases/latest",
+      "status": 200,
+      "sha256": "f6781a8f8b8b0b2da5d569bb1726a4f74924bda4d5a291d55a4306981684a824",
+      "bytes": 145353,
+      "resolvedURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.28.3"
+    },
+    "archive": {
+      "url": "https://github.com/MonolitST/CountdownManager/releases/download/v1.28.3/CountdownManager-1.28.3-56.zip",
+      "status": 200,
+      "sha256": "1e9da326566a49fa230961137b1213d769f188cce4efac002530eb8f74351866",
+      "bytes": 7500273
+    },
+    "versionFeed": {
+      "url": "https://github.com/MonolitST/CountdownManager/releases/download/v1.28.3/appcast.xml",
+      "status": 200,
+      "sha256": "e14b0577881e5fc0fbc4c177b2856ae670ed97f7a5e29a98e2e7e2cb7031dce6",
+      "bytes": 1939
+    },
+    "stableFeed": {
+      "url": "https://github.com/MonolitST/CountdownManager/releases/latest/download/appcast.xml",
+      "status": 200,
+      "sha256": "e14b0577881e5fc0fbc4c177b2856ae670ed97f7a5e29a98e2e7e2cb7031dce6",
+      "bytes": 1939
+    }
+  },
+  "defaultBranchReadme": {
+    "url": "https://raw.githubusercontent.com/MonolitST/CountdownManager/HEAD/README.md",
+    "status": 200,
+    "sha256": "f057556e7ee94f678e38f814fd315835f6008eef3739c7c1ffd1b52552027a89",
+    "bytes": 28605
+  },
+  "renderedHomepage": {
+    "url": "https://github.com/MonolitST/CountdownManager",
+    "checkedInBrowser": true,
+    "downloadLink": "https://github.com/MonolitST/CountdownManager/releases/latest",
+    "imagesLoaded": true
+  },
+  "homepageImages": {
+    "docs/images/v1.28.3/desktop-records-dark.png": {
+      "url": "https://github.com/MonolitST/CountdownManager/raw/main/docs/images/v1.28.3/desktop-records-dark.png",
+      "status": 200,
+      "sha256": "777706ed6d8a145a8647363af3a7b3462779b101cd33db974418c5976c2c1d8e",
+      "bytes": 226388
+    },
+    "docs/images/v1.28.3/mini-events-light.png": {
+      "url": "https://github.com/MonolitST/CountdownManager/raw/main/docs/images/v1.28.3/mini-events-light.png",
+      "status": 200,
+      "sha256": "458ff701a73055d7dd4ad34031b1094473bf0942e3bc9589f1b980e08b16a14b",
+      "bytes": 80513
+    }
+  }
+}

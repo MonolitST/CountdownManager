@@ -2,14 +2,14 @@
 
 ## Current published release
 
-[Countdown Manager 1.28.2 / build 55](https://github.com/MonolitST/CountdownManager/releases/tag/v1.28.2) was published as
-[Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on 2026-11-28. It aligns the date, section selector and list headers
-in the mini-panel. [Release status](releases/v1.28.2.md) and [release notes](releases/v1.28.2-notes.md)
+[Countdown Manager 1.28.3 / build 56](https://github.com/MonolitST/CountdownManager/releases/tag/v1.28.3) was published as
+[Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on 2026-11-29 Moscow time. It fixes the crash when deleting a newly added link in an event or record.
+[Release status](releases/v1.28.3.md) and [release notes](releases/v1.28.3-notes.md)
 
-The annotated tag targets main source `ed26117e0621e907090d19c14cee4c8979e33d7d`. [Public verification](images/v1.28.2/publication.json)
-and [package evidence](images/v1.28.2/PROVENANCE.md) record the signed assets and displayed README.
-The previous public release, 1.28.1 / build 54, was left installed and running for the owner's
-manual update. [Handoff](images/v1.28.2/handoff.json)
+The annotated tag targets main source `70cd8d0d4574b61831d2db395daf796a6f5796ab`. [Public verification](images/v1.28.3/publication.json)
+and [package evidence](images/v1.28.3/PROVENANCE.md) record the signed assets and displayed README.
+The previous public release, 1.28.2 / build 55, was left installed and running for the owner's
+manual update. [Handoff](images/v1.28.3/handoff.json)
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
