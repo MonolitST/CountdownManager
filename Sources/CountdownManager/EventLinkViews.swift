@@ -133,8 +133,8 @@ struct EditorLinkSection: View {
                 Text("\(links.count)/\(EventLink.maximumCount)").font(.caption2)
                     .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
             }
-            ForEach($links) { $link in
-                linkRow($link)
+            ForEach(links) { link in
+                linkRow(link)
             }
             Button(AppText.string("link.add"), action: add)
                 .accessibilityIdentifier("editor.links.add")
@@ -148,7 +148,9 @@ struct EditorLinkSection: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: focused) { [focused] newValue in
-            if let previous = focused, previous != newValue { touched.insert(previous.id) }
+            if let previous = focused, previous != newValue, links.contains(where: { $0.id == previous.id }) {
+                touched.insert(previous.id)
+            }
             if UISmokeConfiguration.wasRequested, let newValue {
                 let kind: String
                 switch newValue { case .name: kind = "name"; case .address: kind = "address" }
@@ -158,8 +160,9 @@ struct EditorLinkSection: View {
         .uiSmokeControl(id: "editor.links", value: { String(links.count) })
     }
 
-    private func linkRow(_ binding: Binding<EventLink>) -> some View {
-        let link = binding.wrappedValue
+    private func linkRow(_ link: EventLink) -> some View {
+        let name = fieldBinding(\.name, for: link)
+        let address = fieldBinding(\.address, for: link)
         let invalid = link.url == nil && touched.contains(link.id)
         return VStack(alignment: .leading, spacing: 7) {
             HStack {
@@ -176,19 +179,19 @@ struct EditorLinkSection: View {
                 .uiSmokeControl(id: "editor.links.remove.\(link.id)", action: { remove(link.id) })
             }
             Text(AppText.string("link.optionalName")).font(.caption)
-            TextField(AppText.string("link.namePrompt"), text: binding.name)
+            TextField(AppText.string("link.namePrompt"), text: name)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused, equals: .name(link.id))
                 .accessibilityLabel(AppText.string("link.name"))
                 .accessibilityIdentifier("editor.links.name.\(link.id)")
-                .uiSmokeControl(id: "editor.links.name.\(link.id)", action: { focused = .name(link.id) }, value: { binding.wrappedValue.name })
+                .uiSmokeControl(id: "editor.links.name.\(link.id)", action: { focused = .name(link.id) }, value: { name.wrappedValue })
             Text(AppText.string("link.address")).font(.caption)
-            TextField("https://example.com", text: binding.address)
+            TextField("https://example.com", text: address)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused, equals: .address(link.id))
                 .accessibilityLabel(AppText.string("link.addressAccessibility"))
                 .accessibilityIdentifier("editor.links.address.\(link.id)")
-                .uiSmokeControl(id: "editor.links.address.\(link.id)", action: { focused = .address(link.id) }, value: { binding.wrappedValue.address })
+                .uiSmokeControl(id: "editor.links.address.\(link.id)", action: { focused = .address(link.id) }, value: { address.wrappedValue })
             if invalid {
                 Text(EventLinkError.address.localizedDescription)
                     .font(.caption2).foregroundStyle(.red)
@@ -199,6 +202,17 @@ struct EditorLinkSection: View {
             Divider().padding(.top, 5)
         }
         .id(link.id)
+    }
+
+    private func fieldBinding(_ field: WritableKeyPath<EventLink, String>, for link: EventLink) -> Binding<String> {
+        // The native text field can access its binding while it resigns focus after the row is removed.
+        Binding(
+            get: { links.first { $0.id == link.id }?[keyPath: field] ?? link[keyPath: field] },
+            set: { value in
+                guard let index = links.firstIndex(where: { $0.id == link.id }) else { return }
+                links[index][keyPath: field] = value
+            }
+        )
     }
 
     private func add() {

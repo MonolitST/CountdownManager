@@ -766,6 +766,13 @@ removing the last link. `testDesktopEventLinkCancelReopenAndSave` separately exe
 name editing, Cancel/reopen with original text and Save with durable changed text.
 `testMiniLinksDisclosureAtZeroOneAndTenPreservesData` checks 0/1/10 saved links, collapsed row
 absence, ordinary header and trailing-count clicks, expand/collapse reversal and unchanged JSON.
+`testMiniEventDeletesNewLinkImmediatelyAfterAdding` and
+`testDesktopRecordDeletesNewLinkImmediatelyAfterAdding` click Add and then trash on the new
+draft row without editing or deliberately moving focus out of the address field. They verify process
+survival, row removal, Save availability and unchanged bytes before Save. The mini-panel fixture
+saves with no links. The desktop record checks that the saved neighbor survives, then edits its
+address and verifies the stored link identity, name and new address. Select these cases for changes
+to link-row removal or text-field focus in the shared editor.
 Record these
 runs independently, not as a combined all-green suite. Actual browser-page content, macOS 13 and
 VoiceOver require their own evidence. The 2026-10-27 manual handoff launched Safari but browser

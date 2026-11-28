@@ -1101,6 +1101,80 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertNil(try persistedItems().first?["links"])
     }
 
+    func testMiniEventDeletesNewLinkImmediatelyAfterAdding() throws {
+        let originalBytes = try Data(contentsOf: dataURL)
+        app.launch()
+        openEditor()
+
+        try addAndImmediatelyDeleteLink()
+
+        XCTAssertEqual(try Data(contentsOf: dataURL), originalBytes)
+        app.buttons["editor.save"].click()
+        XCTAssertTrue(waitForAbsence(app.textFields["editor.title"]))
+        XCTAssertNil(try persistedItems().first?["links"])
+    }
+
+    func testDesktopRecordDeletesNewLinkImmediatelyAfterAdding() throws {
+        let recordID = "41000000-0000-0000-0000-000000000001"
+        let linkID = "44444444-4444-4444-4444-444444444444"
+        let link = ["id": linkID, "name": "Маршрут", "address": "https://example.com/route"]
+        let record: [String: Any] = [
+            "id": recordID, "title": "Record", "subtasks": [], "attachments": [], "links": [link]
+        ]
+        try JSONSerialization.data(withJSONObject: [record]).write(to: recordsURL, options: .atomic)
+        let originalRecordBytes = try Data(contentsOf: recordsURL)
+        let originalEventBytes = try Data(contentsOf: dataURL)
+        app.launch()
+
+        app.buttons["desktop.open"].click()
+        let desktop = app.windows["desktop.window"]
+        XCTAssertTrue(desktop.waitForExistence(timeout: 4))
+        desktop.radioButtons["Записи"].click()
+        let card = desktop.buttons["desktop.record.\(recordID)"]
+        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        card.click()
+        let edit = desktop.buttons["Редактировать запись"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 3))
+        edit.click()
+
+        try addAndImmediatelyDeleteLink()
+
+        let retainedAddress = app.textFields["editor.links.address.\(linkID)"]
+        let originalAddress = try XCTUnwrap(link["address"])
+        XCTAssertEqual(retainedAddress.value as? String, originalAddress)
+        XCTAssertEqual(try Data(contentsOf: recordsURL), originalRecordBytes)
+        revealInEditor(retainedAddress, fullyInViewport: true)
+        retainedAddress.click()
+        retainedAddress.typeKey(.rightArrow, modifierFlags: .command)
+        retainedAddress.typeText("42")
+        let updatedAddress = originalAddress + "42"
+        XCTAssertEqual(retainedAddress.value as? String, updatedAddress)
+        app.buttons["editor.save"].click()
+        XCTAssertTrue(waitForAbsence(app.textFields["editor.title"]))
+        var updatedLink = link
+        updatedLink["address"] = updatedAddress
+        XCTAssertEqual(try persistedRecords().first?["links"] as? [[String: String]], [updatedLink])
+        XCTAssertEqual(try Data(contentsOf: dataURL), originalEventBytes)
+    }
+
+    private func addAndImmediatelyDeleteLink() throws {
+        let add = app.buttons["editor.links.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 3))
+        revealInEditor(add, fullyInViewport: true)
+        let prefix = "editor.links.address."
+        let addresses = app.textFields.matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix))
+        let existing = Set(addresses.allElementsBoundByIndex.map(\.identifier))
+        add.click()
+        XCTAssertFalse(app.buttons["editor.save"].isEnabled, "An empty link must block Save")
+        let added = try XCTUnwrap(addresses.allElementsBoundByIndex.first { !existing.contains($0.identifier) })
+        let remove = app.buttons["editor.links.remove.\(added.identifier.dropFirst(prefix.count))"]
+        revealInEditor(remove, fullyInViewport: true)
+        remove.click()
+        XCTAssertTrue(app.textFields["editor.title"].exists, "Removing the focused link must keep the editor open")
+        XCTAssertTrue(waitForAbsence(remove))
+        XCTAssertTrue(app.buttons["editor.save"].isEnabled)
+    }
+
     func testAddedSubtaskDeletePreservesNeighborTextOnSave() throws {
         app.launch()
         openEditor()
