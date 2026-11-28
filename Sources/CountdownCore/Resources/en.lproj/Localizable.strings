@@ -441,10 +441,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.recordsHeading" = "Records";
-"whatsNew.recordsText" = "Keep descriptions, checklists, files and links without a date. Open Records in the desktop window or the mini panel.";
-"whatsNew.materialsHeading" = "Mini-panel header";
-"whatsNew.materialsText" = "The date sits on the left and the Events / Records selector on the right. Each section puts its count and create actions on the row below.";
+"whatsNew.linkRemovalHeading" = "Deleting a new link";
+"whatsNew.linkRemovalText" = "Fixed a crash when deleting a link immediately after adding it to an event or a record.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
