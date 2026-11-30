@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.28.3 uses the read-only `What’s New` / `Что нового` screen to explain the fix for
-deleting a newly added link in an event or record. The release-help window
+Release 1.29.0 uses the read-only `What’s New` / `Что нового` screen to explain how to reorder
+records in the desktop grid, desktop feed and mini-panel. The release-help window
 was introduced in 1.19.0. It is offered once on the first safe explicit opening of the panel or desktop after installing this release, including a first installation.
 Background/login startup and material-drag hover never trigger it. An active event/text editor,
 native sheet, loading, material import, persistence, diagnostics export or updater UI defers it

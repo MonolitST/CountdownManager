@@ -441,8 +441,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.linkRemovalHeading" = "Deleting a new link";
-"whatsNew.linkRemovalText" = "Fixed a crash when deleting a link immediately after adding it to an event or a record.";
+"whatsNew.recordOrderHeading" = "Reorder Records";
+"whatsNew.recordOrderText" = "Drag a record in the grid or feed. In the mini-panel, drag its title. The other cards make room as you drag, and dropping saves the order for both windows.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

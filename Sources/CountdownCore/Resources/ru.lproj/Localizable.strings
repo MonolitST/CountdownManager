@@ -441,8 +441,8 @@
 "week.planned" = "Будет создан";
 "week.remaining" = "До конца недели";
 
-"whatsNew.linkRemovalHeading" = "Удаление новой ссылки";
-"whatsNew.linkRemovalText" = "Устранён вылет при удалении ссылки сразу после её добавления в событие или запись.";
+"whatsNew.recordOrderHeading" = "Порядок записей";
+"whatsNew.recordOrderText" = "Перетаскивайте карточки в сетке и ленте. В мини-панели возьмите запись за заголовок. Соседние карточки освобождают место, а новый порядок сохраняется для обоих окон.";
 "whatsNew.title" = "Что нового";
 
 "app.name" = "Countdown Manager";
