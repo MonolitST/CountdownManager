@@ -290,9 +290,15 @@ struct ManagerView: View {
                     creationButton(AppText.string("record.create"), id: "panel.record.create", action: createRecord)
                         .disabled(!canEditRecord)
                 }
-                savedCardList(for: .records) {
-                    ForEach(store.records) { recordCard($0) }
+                ScrollView {
+                    PlannerCardFlowLayout(feedProgress: 1) {
+                        ForEach(store.records) { recordCard($0) }
+                        RecordDropGap(smokeID: "panel.record.order-gap")
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.bottom, 12)
                 }
+                .modifier(RecordReorderScope(store: store, isEnabled: canReorderRecords))
                 .accessibilityIdentifier("panel.records")
                 .uiSmokeControl(id: "panel.records", value: { String(store.records.count) })
             }
@@ -350,6 +356,10 @@ struct ManagerView: View {
         store.recordCreationIsAvailable && !store.hasPendingPersistence && !editorSession.hasActiveEditor
     }
 
+    private var canReorderRecords: Bool {
+        section == .records && canEditRecord && !showingSettings && attachmentListOwnerID == nil && store.records.count > 1
+    }
+
     private func recordCard(_ item: UndatedRecord) -> some View {
         let id = item.id.uuidString
         return savedCard(.record(item), note: item.note, noteSpacing: 0) {
@@ -359,6 +369,9 @@ struct ManagerView: View {
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .help(item.title)
+                    .contentShape(Rectangle())
+                    .modifier(RecordDragSource(recordID: item.id))
+                    .accessibilityIdentifier("panel.record.title.\(id)")
                 AuroraSymbolAction(symbolName: "pencil", surface: .mini, tone: .secondary,
                                    accessibilityLabel: AppText.string("record.editNamed", item.title)) {
                     openRecordEditor(item.id)
@@ -369,6 +382,7 @@ struct ManagerView: View {
                 .disabled(!canEditRecord)
             }
         }
+        .modifier(RecordReorderCard(recordID: item.id))
     }
 
     private var emptyEventList: some View {

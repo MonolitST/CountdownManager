@@ -75,6 +75,7 @@ func testRecordStore(in directory: URL) async throws {
 
     try await testRecordWriteFailureAndRetry(store: store, recordsURL: recordsURL, original: second)
     try await testMiniRecordToggleQueue(store: store, recordsURL: recordsURL, original: first)
+    try await testRecordOrder(store: store, eventURL: fileURL)
 
     guard let nextDay = Day.calendar.date(byAdding: .day, value: 1, to: now) else {
         preconditionFailure("Civil day fixture is invalid")
@@ -83,7 +84,7 @@ func testRecordStore(in directory: URL) async throws {
     store.refresh()
     while store.hasPendingPersistence { await Task.yield() }
     precondition(store.data.items.isEmpty && store.data.primaryID == nil)
-    precondition(store.records.map(\.id) == [second.id, first.id] && !store.recordDisclosureState(for: id).isExpanded)
+    precondition(store.records.map(\.id) == [first.id, second.id] && !store.recordDisclosureState(for: id).isExpanded)
 
     let restored = Store(fileURL: fileURL, disclosureDefaults: defaults, now: { now }, loginItemManagementIsAvailable: false)
     while restored.isLoading || restored.isLoadingRecords { await Task.yield() }
@@ -112,6 +113,36 @@ func testRecordStore(in directory: URL) async throws {
         )
     }
     print("PASS record monkey storage: \(checked) checked actions across 3 seeds × 48 draws")
+}
+
+@MainActor
+private func testRecordOrder(store: Store, eventURL: URL) async throws {
+    guard store.records.count == 2, let newer = store.records.first, let older = store.records.last else {
+        preconditionFailure("Record order fixture requires exactly two saved records")
+    }
+    let eventBytes = try Data(contentsOf: eventURL)
+    let newest = UndatedRecord(title: "Newest during reorder")
+    let saved = await store.saveRecord(newest)
+    precondition(saved && store.records == [newest, newer, older])
+
+    let movedUp = await store.moveRecord(older.id, toPositionOf: newest.id)
+    precondition(movedUp && store.records == [older, newest, newer])
+    let movedDown = await store.moveRecord(newest.id, toPositionOf: newer.id)
+    precondition(movedDown && store.records == [older, newer, newest])
+
+    let recordsURL = CountdownRepository.recordsFileURL(beside: eventURL)
+    let snapshot = try Data(contentsOf: recordsURL)
+    let noop = await store.moveRecord(newer.id, toPositionOf: newer.id)
+    let stale = await store.moveRecord(newer.id, toPositionOf: UUID())
+    let afterRejectedMoves = try Data(contentsOf: recordsURL)
+    precondition(!noop && !stale && afterRejectedMoves == snapshot)
+
+    let repository = CountdownRepository(fileURL: eventURL)
+    let persisted = try await repository.loadRecords()
+    let unchangedEvents = try Data(contentsOf: eventURL)
+    precondition(persisted == [older, newer, newest] && unchangedEvents == eventBytes)
+    let removed = await store.deleteRecord(newest.id)
+    precondition(removed && store.records == [older, newer])
 }
 
 @MainActor

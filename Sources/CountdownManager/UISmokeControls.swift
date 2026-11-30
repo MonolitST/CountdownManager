@@ -256,7 +256,11 @@ private struct UISmokeControlModifier: ViewModifier {
     }
 
     private var measuresWindowInput: Bool {
-        ["subtask.toggle.", "desktop.subtask.toggle.", "desktop.record.subtask.toggle."]
+        if id == "desktop.record.order-gap" || id == "panel.record.order-gap" { return true }
+        if id.hasPrefix("desktop.record."), UUID(uuidString: String(id.dropFirst("desktop.record.".count))) != nil {
+            return true
+        }
+        return ["subtask.toggle.", "desktop.subtask.toggle.", "desktop.record.subtask.toggle.", "panel.record.card."]
             .contains { id.hasPrefix($0) }
     }
 

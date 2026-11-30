@@ -185,6 +185,9 @@ first-line and 28-point transfer-target geometry, and reorders twice in the mini
 checking shared saved order. Both native editors then show the reordered groups. The mini-panel
 focuses a new row at the end of the incomplete group and Cancel preserves saved bytes. Editing
 a completed row in the desktop sheet preserves all task identities, order and completion states.
+The long checklist fixture scrolls the first row out of the desktop inspector and releases
+over its clipped position. It checks that the pointer misses the visible checklist and stored
+bytes remain unchanged.
 The scenario captures both checklist surfaces in Light and Graphite Dark.
 The [development evidence](images/v1.24.0/subtask-reorder-unreleased/PROVENANCE.md) records
 the actual executable and complementary ordinary mouse and accessibility-action checks.
@@ -252,6 +255,16 @@ the draft in both windows.
 `testFinderFileDropTargetsUnselectedRecordAndPersists` checks the actual macOS drag from
 Finder into an unselected desktop record, including owned bytes and isolation from its neighbors.
 The Finder fixtures use a PDF for the record case and a ZIP archive for the desktop event case.
+
+`testDragRecordCardsSharesPersistedOrderBetweenSurfaces` uses pointer drags in the mini-panel
+and desktop, checks the order saved by each gesture, and compares record content and calendar
+bytes. The fast Store check covers moving across multiple rows, unchanged order on self-drop
+and a missing target, and reloading the saved order.
+The native Records route also samples the lifted card and a displaced neighbor before mouse-up
+in desktop grid, desktop feed and mini-panel. It compares storage while the preview is active,
+then checks the committed order or restoration of the original positions. It covers the grid
+gutter, a tall card's expanded gap, and approach, reversal and release of a short card over a tall
+neighbor.
 
 ## Single-subtask transfer native evidence
 

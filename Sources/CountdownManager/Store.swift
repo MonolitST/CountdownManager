@@ -328,6 +328,20 @@ extension Store {
         return deleted
     }
 
+    package func moveRecord(_ recordID: UUID, toPositionOf targetID: UUID) async -> Bool {
+        guard !hasPendingPersistence else { return false }
+        return await changeRecords { candidate in
+            guard let source = candidate.firstIndex(where: { $0.id == recordID }),
+                  let destination = candidate.firstIndex(where: { $0.id == targetID }) else {
+                throw UndatedRecordError.unavailable
+            }
+            guard source != destination else { return false }
+            let record = candidate.remove(at: source)
+            candidate.insert(record, at: destination)
+            return true
+        }
+    }
+
     package func toggleRecordSubtask(recordID: UUID, subtaskID: UUID) async -> Bool {
         await changeRecords { candidate in
             guard let index = candidate.firstIndex(where: { $0.id == recordID }) else {

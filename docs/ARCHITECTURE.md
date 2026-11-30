@@ -514,8 +514,14 @@ File: `Sources/CountdownCore/CountdownRepository.swift`
 It decodes and atomically writes `CountdownData` and rejects an older revision when a newer revision has already been accepted by the repository.
 `UndatedRecord` has its own snapshot in the sibling `records.json`. Record mutations finish
 through the same actor and atomically replace only the record snapshot. The Store publishes
-the resulting newest-first collection after a successful write. A failed record read keeps
-its snapshot and attachments intact and leaves the independent event store available.
+the resulting collection in persisted order after a successful write. New records are prepended.
+`Store.moveRecord(_:toPositionOf:)` resolves both identities against the live collection and
+changes only the array order. Each Records browser owns its transient drag. The grid and lists
+use the same flow layout to preview the permutation, measure the reserved slot and track the
+visible cards as the content scrolls. The accepted hit area stays valid as the layout changes.
+Material drops use their existing handler.
+A failed record read keeps its snapshot and attachments intact and leaves the independent
+event store available.
 If record metadata is missing while potential owned copies remain, the backend also treats
 the collection as unavailable. Before the first actual attachment copy in a confirmed
 new collection, it writes an intentional empty snapshot so an abandoned first draft can

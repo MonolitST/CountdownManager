@@ -14,6 +14,7 @@ struct DesktopEventBrowser: View {
     let resetFilters: () -> Void
     let create: () -> Void
     let canCreate: Bool
+    let canReorderRecords: Bool
     @ObservedObject var editorSession: EventEditorSession
     let showTextAttachment: (SavedMaterialOwnerID, String) -> Void
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -28,6 +29,7 @@ struct DesktopEventBrowser: View {
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .modifier(RecordReorderScope(store: store, isEnabled: canReorderRecords, feed: mode == .feed))
         .accessibilityIdentifier("desktop.browser")
         .uiSmokeControl(id: "desktop.browser")
     }
@@ -54,9 +56,12 @@ struct DesktopEventBrowser: View {
             else { emptyRecords }
         } else {
             if isEvents, let favorite = collection.favorite { eventButton(favorite, featured: true) }
-            DesktopEventFlowLayout(feedProgress: mode == .feed ? 1 : 0) {
+            PlannerCardFlowLayout(feedProgress: mode == .feed ? 1 : 0) {
                 if isEvents { monthSections }
-                else { ForEach(records) { recordButton($0) } }
+                else {
+                    ForEach(records) { recordButton($0) }
+                    RecordDropGap(smokeID: "desktop.record.order-gap")
+                }
             }
             .animation(accessibilitySettings.prefersReducedMotion ? nil : .easeInOut(duration: 0.15), value: mode)
         }
@@ -110,6 +115,7 @@ struct DesktopEventBrowser: View {
                            accessibilityTitle: desktopRecordAccessibilityLabel(record) + (match?.accessibilitySuffix ?? "")) {
             DesktopRecordCard(record: record, feed: mode == .feed, search: search, match: match)
         }
+        .modifier(RecordReorderCard(recordID: record.id))
     }
 
     @ViewBuilder private var monthSections: some View {
@@ -208,15 +214,21 @@ struct DesktopEventBrowser: View {
         let selected = ownerID.id == selectedID
         let presentationID = ownerID.collection == .events ? "desktop.presentation.\(ownerID.id)"
             : "desktop.record.presentation.\(ownerID.id)"
-        return Button { select(ownerID.id) } label: {
+        let card = Button { select(ownerID.id) } label: {
             content()
                 .modifier(DesktopBrowserCardChrome(selected: selected, padding: featured ? 22 : 16))
                 .uiSmokeControl(id: presentationID, value: {
                     featured ? "favorite" : mode.rawValue
                 })
         }
-        // The opaque card owns its appearance; avoid Plain's additional disabled fade.
-        .buttonStyle(.borderless)
+        return Group {
+            if ownerID.collection == .records {
+                card.buttonStyle(DesktopRecordCardButtonStyle(recordID: ownerID.id))
+            } else {
+                // The opaque card owns its appearance; avoid Plain's additional disabled fade.
+                card.buttonStyle(.borderless)
+            }
+        }
         .accessibilityLabel(accessibilityTitle)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier(control)
@@ -224,6 +236,14 @@ struct DesktopEventBrowser: View {
         .modifier(SavedMaterialTarget(store: store, editorSession: editorSession, ownerID: ownerID,
                                       enabled: canCreate, targetSurface: "desktop.card",
                                       showText: { showTextAttachment(ownerID, $0) }))
+    }
+}
+
+private struct DesktopRecordCardButtonStyle: ButtonStyle {
+    let recordID: UUID
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.modifier(RecordDragSource(recordID: recordID))
     }
 }
 
@@ -253,7 +273,7 @@ private struct DesktopMonthHeadingKey: LayoutValueKey {
     static let defaultValue = false
 }
 
-private struct DesktopEventFlowLayout: Layout {
+struct PlannerCardFlowLayout: Layout {
     private static let collectionCardWidth: CGFloat = 180
     var feedProgress: CGFloat
 
@@ -264,24 +284,51 @@ private struct DesktopEventFlowLayout: Layout {
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = max(0, proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Self.collectionCardWidth)
-        let frames = frames(width: width, subviews: subviews)
+        let order = displayOrder(subviews)
+        let frames = frames(width: width, subviews: order.map { subviews[$0] })
         return CGSize(width: width, height: frames.last?.maxY ?? 0)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for (subview, frame) in zip(subviews, frames(width: bounds.width, subviews: subviews)) {
-            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
-                          anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+        let order = displayOrder(subviews)
+        let proposedFrames = frames(width: bounds.width, subviews: order.map { subviews[$0] })
+        let lifted = subviews.firstIndex { $0[RecordCardPlacementKey.self]?.isLifted == true }
+        let originalOrder = subviews.indices.filter { !subviews[$0][RecordGapKey.self] }
+        let originalFrame = lifted.flatMap { originalOrder.firstIndex(of: $0) }
+            .map { frames(width: bounds.width, subviews: originalOrder.map { subviews[$0] })[$0] }
+        var gapFrame = CGRect.zero
+        for (index, proposedFrame) in zip(order, proposedFrames) {
+            if index == lifted { gapFrame = proposedFrame }
+            place(subviews[index], at: index == lifted ? (originalFrame ?? proposedFrame) : proposedFrame, in: bounds)
+        }
+        if let gap = subviews.first(where: { $0[RecordGapKey.self] }) {
+            place(gap, at: gapFrame, in: bounds)
         }
     }
 
-    private func frames(width: CGFloat, subviews: Subviews) -> [CGRect] {
+    private func place(_ subview: LayoutSubview, at frame: CGRect, in bounds: CGRect) {
+        subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                      anchor: .topLeading, proposal: ProposedViewSize(frame.size))
+    }
+
+    private func displayOrder(_ subviews: Subviews) -> [Int] {
+        var order = subviews.indices.filter { !subviews[$0][RecordGapKey.self] }
+        if let source = subviews.firstIndex(where: { $0[RecordCardPlacementKey.self] != nil }),
+           let index = order.firstIndex(of: source), let placement = subviews[source][RecordCardPlacementKey.self],
+           order.indices.contains(placement.destination) {
+            order.remove(at: index)
+            order.insert(source, at: placement.destination)
+        }
+        return order
+    }
+
+    private func frames(width: CGFloat, subviews: [LayoutSubview]) -> [CGRect] {
         interpolatedDesktopFrames(collection: frames(width: width, mode: .collection, subviews: subviews),
                                   feed: frames(width: width, mode: .feed, subviews: subviews),
                                   progress: feedProgress)
     }
 
-    private func frames(width: CGFloat, mode: DesktopEventViewMode, subviews: Subviews) -> [CGRect] {
+    private func frames(width: CGFloat, mode: DesktopEventViewMode, subviews: [LayoutSubview]) -> [CGRect] {
         let spacing: CGFloat = mode == .collection ? 12 : 10
         let cardWidth = mode == .collection ? min(Self.collectionCardWidth, width) : width
         let columns = mode == .collection ? max(1, Int((width + spacing) / (cardWidth + spacing))) : 1

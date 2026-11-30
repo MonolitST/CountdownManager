@@ -292,11 +292,16 @@ reservation and explicit Save/Cancel behavior. Record details omit calendar, cou
 favorite, and retention controls. The move-to-date subtask action belongs to dated events.
 Removing a record requires confirmation. Completing every subtask leaves the record available.
 
-Records keep their type and remain available until explicitly deleted. The newest created record appears first.
-Editing a name or description, changing materials, and toggling or reordering subtasks preserve
-the record's list position. Desktop search matches titles, descriptions, subtask text, filenames,
-and link names and addresses within the selected section. A record does not participate in event
-ordering, batch day creation, the menu-bar countdown, or event expiry.
+Records keep their type and remain available until explicitly deleted. A new record appears first.
+Drag a card to move it to another slot. Neighboring cards move out of the way while the pointer
+is held, including across grid rows. In the mini-panel the title starts the drag. Desktop grid
+and feed allow reordering with an empty search query. A valid drop saves the preview order.
+Canceling the drag or releasing outside the card slots restores the previous order.
+Both surfaces reflect the persisted order. Editing a name or description, changing materials,
+and toggling or reordering subtasks preserve the record's list position.
+Desktop search matches titles, descriptions, subtask text, filenames, and link names and addresses
+within the selected section. A record does not participate in event ordering, batch day creation,
+the menu-bar countdown, or event expiry.
 
 ## Settings
 
@@ -971,8 +976,8 @@ date-transfer action remains independent from both gestures.
 
 The incomplete group stays above the completed group, with manual ordering inside each group.
 An accepted drop saves one order change and both surfaces show that order. Releasing outside
-the source group, canceling the drag or losing the source checklist restores the previous
-order. A stale move cannot overwrite a newer checklist. A failed save restores the last
+the visible part of the source group, canceling the drag or losing the source checklist
+restores the previous order. A stale move cannot overwrite a newer checklist. A failed save restores the last
 durable order and uses the existing save-error feedback. Search continues to use the first
 match in the displayed checklist order. Assistive technologies can move a row up or down
 using its accessibility actions.

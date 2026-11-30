@@ -983,6 +983,190 @@ final class DesktopSmokeRuntime {
         passed.append("Record checklist drag commits and reopens in the other surface in both directions")
         try await verifyRecordLinkLimit(record.id)
         passed.append("An eleventh link dropped on a record is rejected without a durable change")
+        try await verifyLiveRecordOrder(desktop: desktop, panel: panel)
+        passed.append("Record neighbors open a slot before mouse-up in grid, feed and mini-panel; dropping outside restores the saved order")
+    }
+
+    private func verifyLiveRecordOrder(desktop: NSWindow, panel: NSWindow) async throws {
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
+        defer { accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true) }
+        store.error = nil
+        let calendarBytes = try Data(contentsOf: configuration.dataURL)
+        let repository = CountdownRepository(fileURL: configuration.dataURL)
+        let added = [
+            UndatedRecord(title: "Книги"),
+            UndatedRecord(title: "Мастерская", note: "Снять размеры деталей и записать всё необходимое для следующей поездки."),
+            UndatedRecord(title: "Покупки", note: "Купить всё по списку для поездки.",
+                          subtasks: [try Subtask(text: "Проверить список"), try Subtask(text: "Взять сумку")])
+        ]
+        for record in added {
+            let saved = await store.saveRecord(record)
+            try require(saved, "could not seed record card reorder fixture")
+        }
+        let baseline = store.records
+        let source = try value(baseline.last, "record in a later grid row")
+        let target = try value(baseline.first, "first record card")
+        let moved = [source] + baseline.dropLast()
+        showDesktop()
+        let desktopPrefix = "desktop.record."
+        try await wait("record grid ready across rows") {
+            guard desktop.isKeyWindow, NSApp.isActive, self.controls.value("desktop.mode") == "collection",
+                  let a = self.controls.inputFrame(desktopPrefix + source.id.uuidString, in: desktop),
+                  let b = self.controls.inputFrame(desktopPrefix + target.id.uuidString, in: desktop) else { return false }
+            return a.minY > b.minY
+        }
+        try await dragRecordCard(source, over: target, prefix: desktopPrefix, in: desktop, probe: .grid)
+        try await wait("grid drop saves the preview order") { self.store.records == moved && !self.store.hasPendingPersistence }
+        try await verifyDurableRecordOrder(moved, calendarBytes: calendarBytes, repository: repository)
+        try await dragRecordCard(source, over: target, prefix: desktopPrefix, in: desktop, probe: .gridGutter)
+        try await verifyDurableRecordOrder(moved, calendarBytes: calendarBytes, repository: repository)
+
+        try await press("desktop.mode")
+        try await wait("record feed ready") {
+            guard self.controls.value("desktop.mode") == "feed", let viewport = self.controls.frame("desktop.browser"),
+                  let a = self.controls.inputFrame(desktopPrefix + source.id.uuidString, in: desktop),
+                  let b = self.controls.inputFrame(desktopPrefix + target.id.uuidString, in: desktop) else { return false }
+            return abs(a.width - (viewport.width - 48)) < 1 && abs(b.width - a.width) < 1 && b.minY > a.minY
+        }
+        try await dragRecordCard(source, over: target, prefix: desktopPrefix, in: desktop, probe: .feedOutside)
+        try await verifyDurableRecordOrder(moved, calendarBytes: calendarBytes, repository: repository)
+
+        try await press("desktop.panel")
+        try await expect("panel.section", "records")
+        try await dragRecordCard(target, over: source, prefix: "panel.record.card.", in: panel, probe: .miniExpandedGap)
+        let miniOrder = [target, source] + Array(moved.dropFirst(2))
+        try await wait("mini drop saves the preview order") { self.store.records == miniOrder && !self.store.hasPendingPersistence }
+        try await verifyDurableRecordOrder(miniOrder, calendarBytes: calendarBytes, repository: repository)
+        try await dragRecordCard(source, over: target, prefix: "panel.record.card.", in: panel, probe: .miniApproachAndReturn)
+        try await verifyDurableRecordOrder(miniOrder, calendarBytes: calendarBytes, repository: repository)
+        try await dragRecordCard(source, over: target, prefix: "panel.record.card.", in: panel, probe: .miniShortDrop)
+        try await wait("short record commits while pointer stays in original tall target") {
+            self.store.records == moved && !self.store.hasPendingPersistence
+        }
+        try await verifyDurableRecordOrder(moved, calendarBytes: calendarBytes, repository: repository)
+    }
+
+    private enum RecordDragProbe: String {
+        case grid = "desktop-record-grid-drag"
+        case gridGutter = "desktop-record-grid-gutter"
+        case feedOutside = "desktop-record-feed-drag"
+        case miniExpandedGap = "mini-record-list-drag"
+        case miniApproachAndReturn = "mini-record-list-return"
+        case miniShortDrop = "mini-record-list-short-card"
+    }
+
+    private func dragRecordCard(_ source: UndatedRecord, over target: UndatedRecord, prefix: String,
+                                in window: NSWindow, probe: RecordDragProbe) async throws {
+        let sample = probe.rawValue
+        let sourceID = prefix + source.id.uuidString
+        let targetID = prefix + target.id.uuidString
+        let (sourceFrame, targetFrame) = try await settledRecordInputFrames(sourceID, targetID, in: window)
+        let from = prefix == "panel.record.card."
+            ? CGPoint(x: sourceFrame.minX + 40, y: sourceFrame.minY + 18)
+            : CGPoint(x: sourceFrame.midX, y: sourceFrame.midY)
+        let targetNearBottom = probe == .miniShortDrop || probe == .miniApproachAndReturn
+        let to = CGPoint(x: targetFrame.midX, y: targetNearBottom ? targetFrame.maxY - 36 : targetFrame.midY)
+        let allowsHorizontalTravel = probe == .grid || probe == .gridGutter
+        let expectedLiftX = allowsHorizontalTravel ? sourceFrame.minX + (to.x - from.x) : sourceFrame.minX
+        let recordsURL = CountdownRepository.recordsFileURL(beside: configuration.dataURL)
+        let baseline = try Data(contentsOf: recordsURL)
+        try await beginReorderMouse(at: from, in: window)
+        var release = probe == .feedOutside ? CGPoint(x: 12, y: 12) : to
+        do {
+            try postReorderMouse(.leftMouseDragged, at: to, in: window)
+            try await wait("record neighbor vacates its slot before mouse-up (\(sample))") {
+                guard let neighbor = self.controls.inputFrame(targetID, in: window),
+                      let lifted = self.controls.inputFrame(sourceID, in: window) else { return false }
+                return hypot(neighbor.minX - targetFrame.minX, neighbor.minY - targetFrame.minY) > 18
+                    && abs(lifted.minX - expectedLiftX) < 3
+                    && abs(lifted.minY - sourceFrame.minY - (to.y - from.y)) < 3
+            }
+            let whileDragging = try Data(contentsOf: recordsURL)
+            try require(whileDragging == baseline, "record hover wrote the preview order")
+            if probe == .grid { try capture("\(sample)-transition", window: window) }
+            if probe == .miniExpandedGap {
+                let gapID = "panel.record.order-gap"
+                try await wait("the gap reaches the lifted record's height") {
+                    guard let gap = self.controls.inputFrame(gapID, in: window) else { return false }
+                    return abs(gap.height - sourceFrame.height) < 1 && abs(gap.minY - targetFrame.minY) < 1
+                }
+                let gapFrame = try value(controls.inputFrame(gapID, in: window), "rendered record destination gap")
+                release = CGPoint(x: gapFrame.midX, y: gapFrame.maxY - 8)
+                try require(gapFrame.contains(release) && !targetFrame.contains(release),
+                            "the uneven-card test must release inside the displayed gap beyond the old hit area")
+                try postReorderMouse(.leftMouseDragged, at: release, in: window)
+                try await wait("the displayed gap stays open as the pointer crosses it") {
+                    guard let gap = self.controls.inputFrame(gapID, in: window),
+                          let neighbor = self.controls.inputFrame(targetID, in: window) else { return false }
+                    return gap.contains(release) && hypot(neighbor.minX - targetFrame.minX, neighbor.minY - targetFrame.minY) > 18
+                }
+            }
+            // Sample the open slot after the layout animation, with the mouse still down.
+            try await Task.sleep(nanoseconds: 170_000_000)
+            try capture(sample, window: window)
+            if probe == .gridGutter {
+                let gap = try value(controls.inputFrame("desktop.record.order-gap", in: window), "right grid gap")
+                let neighbor = try value(controls.inputFrame(targetID, in: window), "left grid record")
+                let top = max(gap.minY, neighbor.minY)
+                let bottom = min(gap.maxY, neighbor.maxY)
+                try require(gap.minX > neighbor.maxX && bottom > top, "expected space between grid slots")
+                release = CGPoint(x: (gap.minX + neighbor.maxX) / 2, y: (top + bottom) / 2)
+                try postReorderMouse(.leftMouseDragged, at: release, in: window)
+            }
+            if probe == .miniApproachAndReturn {
+                let displaced = try value(controls.inputFrame(targetID, in: window), "displaced tall record")
+                let towardGap = CGPoint(x: to.x, y: to.y - 24)
+                try require(displaced.contains(towardGap), "forward motion must still be below the gap")
+                try postReorderMouse(.leftMouseDragged, at: towardGap, in: window)
+                try await wait("the gap stays open while the pointer approaches it") {
+                    guard let lifted = self.controls.inputFrame(sourceID, in: window),
+                          let neighbor = self.controls.inputFrame(targetID, in: window) else { return false }
+                    return abs(lifted.minY - sourceFrame.minY - (towardGap.y - from.y)) < 3
+                        && abs(neighbor.minY - displaced.minY) < 1
+                }
+                release = CGPoint(x: to.x, y: to.y + 24)
+                try require(targetFrame.contains(release) && displaced.contains(release),
+                            "reverse direction must cross the old target area into the visible displaced record")
+                try postReorderMouse(.leftMouseDragged, at: release, in: window)
+                try await wait("reverse motion restores the slot before mouse-up") {
+                    guard let neighbor = self.controls.inputFrame(targetID, in: window) else { return false }
+                    return abs(neighbor.minY - targetFrame.minY) < 1
+                }
+            }
+        } catch {
+            let sourceAfter = controls.inputFrame(sourceID, in: window)
+            let neighborAfter = controls.inputFrame(targetID, in: window)
+            try? capture("\(sample)-failure", window: window)
+            try? postReorderMouse(.leftMouseUp, at: .zero, in: window)
+            throw Failure("\(error.localizedDescription); source \(sourceFrame) → \(String(describing: sourceAfter)), "
+                          + "neighbor \(targetFrame) → \(String(describing: neighborAfter)), pointer \(from) → \(to)")
+        }
+        if probe == .feedOutside { try postReorderMouse(.leftMouseDragged, at: release, in: window) }
+        try postReorderMouse(.leftMouseUp, at: release, in: window)
+        if probe == .feedOutside || probe == .gridGutter || probe == .miniApproachAndReturn {
+            try await wait("canceled record drag restores the original positions") {
+                guard let neighbor = self.controls.inputFrame(targetID, in: window),
+                      let restored = self.controls.inputFrame(sourceID, in: window) else { return false }
+                return hypot(neighbor.minX - targetFrame.minX, neighbor.minY - targetFrame.minY) < 1
+                    && hypot(restored.minX - sourceFrame.minX, restored.minY - sourceFrame.minY) < 1
+                    && !self.store.hasPendingPersistence
+            }
+            let afterCancel = try Data(contentsOf: recordsURL)
+            try require(afterCancel == baseline, "outside release changed record bytes")
+        }
+    }
+
+    private func settledRecordInputFrames(_ sourceID: String, _ targetID: String, in window: NSWindow) async throws -> (CGRect, CGRect) {
+        var previous = try await reorderInputFrames(sourceID, targetID, in: window)
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await wait("record frames have settled before the next pointer gesture") {
+            guard let source = self.controls.inputFrame(sourceID, in: window),
+                  let target = self.controls.inputFrame(targetID, in: window) else { return false }
+            if source == previous.0 && target == previous.1 { return true }
+            previous = (source, target)
+            return false
+        }
+        return previous
     }
 
     private func verifyRecordChecklistDrag(_ record: UndatedRecord, first: Subtask, second: Subtask,
@@ -2880,6 +3064,64 @@ final class DesktopSmokeRuntime {
         }
         passed.append("Mini-panel drag is bounded and cancels outside; repeated active/completed reordering saves a shared checklist")
         try await verifyReorderedEditor(eventID: event.id, displayed: [second, third, first, doneSecond, doneFirst], stored: final)
+        try await verifyClippedChecklistReorder(in: window)
+        passed.append("A release over a checklist row clipped by its scroll viewport preserves the saved order")
+    }
+
+    private func verifyClippedChecklistReorder(in window: NSWindow) async throws {
+        let tasks = try (1...10).map { try Subtask(text: "Проверка \($0). Сверить размеры, адрес и документы.") }
+        let links = (1...8).map { EventLink(name: "Материал \($0)", address: "https://example.org/\($0)") }
+        let event = Countdown(title: "Длинный список", note: "Проверка прокрутки.", date: store.today, emoji: "",
+                              subtasks: tasks, links: links)
+        let saved = await store.save(event, primary: false)
+        try require(saved, "could not seed the clipped checklist")
+        try await press("desktop.event.\(event.id)")
+        let hiddenID = "desktop.subtask.toggle.\(tasks[0].id)"
+        let sourceID = "desktop.subtask.toggle.\(tasks[4].id)"
+        try await wait("long checklist position is measured") {
+            self.controls.inputFrame(hiddenID, in: window) != nil && self.controls.inputFrame(sourceID, in: window) != nil
+        }
+        let titleFrame = try value(controls.inputFrame(hiddenID, in: window), "first row before scrolling")
+        let root = try value(window.contentView, "checklist window view")
+        let candidates = nativeScrolls(in: root).map { scroll -> (NSScrollView, CGRect) in
+            let frame = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
+            let topDown = CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
+            return (scroll, topDown)
+        }
+        let (scroll, viewport) = try value(candidates.first {
+            $0.1.contains(CGPoint(x: titleFrame.midX, y: titleFrame.midY))
+        }, "checklist scroll viewport")
+        let clip = scroll.contentView
+        clip.scroll(to: CGPoint(x: clip.bounds.minX, y: clip.bounds.minY + titleFrame.midY - viewport.minY + 16))
+        scroll.reflectScrolledClipView(clip)
+        try await wait("clip the first row while keeping the source visible") {
+            guard let hidden = self.controls.inputFrame(hiddenID, in: window),
+                  let source = self.controls.inputFrame(sourceID, in: window) else { return false }
+            return hidden.midY < viewport.minY - 5 && viewport.contains(source)
+        }
+        let hidden = try value(controls.inputFrame(hiddenID, in: window), "clipped checklist row")
+        let source = try value(controls.inputFrame(sourceID, in: window), "visible checklist row")
+        let before = try Data(contentsOf: configuration.dataURL)
+        let from = CGPoint(x: source.minX + 55, y: source.midY)
+        let to = CGPoint(x: from.x, y: hidden.midY)
+        try await beginReorderMouse(at: from, in: window)
+        try postReorderMouse(.leftMouseDragged, at: to, in: window)
+        do {
+            try await wait("the held checklist row lifts before the clipped release") {
+                guard let lifted = self.controls.inputFrame(sourceID, in: window) else { return false }
+                return lifted.minY < source.minY - 12
+            }
+        } catch {
+            try? postReorderMouse(.leftMouseUp, at: to, in: window)
+            throw error
+        }
+        try postReorderMouse(.leftMouseUp, at: to, in: window)
+        try await wait("release over the clipped row returns the source to its slot") {
+            guard let restored = self.controls.inputFrame(sourceID, in: window) else { return false }
+            return abs(restored.minY - source.minY) < 1 && !self.store.hasPendingPersistence
+        }
+        let after = try Data(contentsOf: configuration.dataURL)
+        try require(after == before, "a clipped checklist row accepted a drop")
     }
 
     private func requireSavedEventOrder(_ expected: CountdownData, eventIndex: Int, recordBytes: Data,

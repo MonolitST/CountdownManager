@@ -485,6 +485,8 @@
 "record.error.unavailable" = "This record is no longer available.";
 "record.loading" = "Loading records…";
 "record.note" = "Description";
+"record.reorderDown" = "Move Record Down";
+"record.reorderUp" = "Move Record Up";
 "record.section.events" = "Events";
 "record.section.label" = "Section";
 "record.section.records" = "Records";

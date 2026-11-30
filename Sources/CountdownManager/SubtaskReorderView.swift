@@ -40,6 +40,29 @@ private struct SubtaskRowSizes: PreferenceKey {
     }
 }
 
+private struct SubtaskReorderViewport: NSViewRepresentable {
+    @MainActor
+    final class Visibility {
+        weak var view: NSView?
+
+        func contains(_ point: CGPoint) -> Bool {
+            guard let view, view.window != nil else { return false }
+            let local = CGPoint(x: view.bounds.minX + point.x, y: view.bounds.maxY - point.y)
+            return view.visibleRect.contains(local)
+        }
+    }
+
+    let visibility: Visibility
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        visibility.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+}
+
 struct SubtaskReorderInteraction: ViewModifier {
     static let disabled = SubtaskReorderInteraction(drag: nil, moveUp: nil, moveDown: nil)
 
@@ -80,6 +103,7 @@ struct SubtaskReorderRows<Row: View>: View {
     @State private var sizes: [UUID: CGSize] = [:]
     @State private var drag: Drag?
     @State private var cancelledGesture = false
+    @State private var visibility = SubtaskReorderViewport.Visibility()
 
     private var motion: Animation? {
         accessibilitySettings.prefersReducedMotion ? nil : .easeInOut(duration: 0.15)
@@ -95,6 +119,7 @@ struct SubtaskReorderRows<Row: View>: View {
                 positionedRow(task, frames: frames, proposedFrames: proposedFrames)
             }
         }
+        .background { SubtaskReorderViewport(visibility: visibility).allowsHitTesting(false) }
         .coordinateSpace(name: coordinateSpace)
         .onPreferenceChange(SubtaskRowSizes.self) { sizes = $0 }
         .onChange(of: gestureIsActive) { active in
@@ -186,7 +211,8 @@ struct SubtaskReorderRows<Row: View>: View {
     }
 
     private func dropIndex(_ value: DragGesture.Value, drag: Drag) -> Int? {
-        guard let preview = drag.move.reordered(to: drag.destination) else { return nil }
+        guard visibility.contains(value.location),
+              let preview = drag.move.reordered(to: drag.destination) else { return nil }
         let ordered = checklistDisplayOrder(preview)
         return subtaskDropIndex(move: drag.move, displayed: ordered,
                                 frames: subtaskRowFrames(ordered, sizes: sizes, spacing: spacing),

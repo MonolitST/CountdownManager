@@ -266,6 +266,12 @@ record content top-aligned. The record editor uses the
 existing native title, note and material fields, shared Save/Cancel actions and delete
 confirmation. The empty state uses the existing Georgia heading and primary action family.
 
+A lifted record follows the pointer and stays in its column in the two list views. The layout
+opens a gap at the destination and moves the affected neighbors into their preview positions.
+Positions animate over 150 ms and update immediately with Reduce Motion. The mini-panel title starts the drag, leaving the edit,
+checklist and material controls independently interactive. In the desktop browser the card
+starts the drag. The card's accessibility actions move it one position up or down.
+
 ## Elevation & Depth
 
 Depth is primarily tonal. Event cards are quiet paper surfaces without general drop shadows; Increase Contrast adds a one-point outline. Thin rules separate timer, headings, settings groups, and fixed action regions. Calendar leaves retain a restrained rotation (3 degrees featured, 2 degrees secondary), without a drop shadow. Their one-point outline is inset within the clipped silhouette to keep the edge clean.

@@ -362,6 +362,8 @@ struct DesktopRootView: View {
                         if section == .records { beginRecordEditor() }
                         else { beginEditor(preset: .today(store.today)) }
                     }, canCreate: canMutate,
+                    canReorderRecords: section == .records && canMutate && !store.hasPendingPersistence
+                        && !isProcessingActions && pendingActions.isEmpty && search.query.isEmpty && records.count > 1,
                     editorSession: editorSession, showTextAttachment: presentTextAttachment
                 )
                 .frame(minWidth: minimum, maxWidth: geometry.size.width - minimum - 1)

@@ -485,6 +485,8 @@
 "record.error.unavailable" = "Запись больше недоступна.";
 "record.loading" = "Загрузка записей…";
 "record.note" = "Описание";
+"record.reorderDown" = "Переместить запись ниже";
+"record.reorderUp" = "Переместить запись выше";
 "record.section.events" = "События";
 "record.section.label" = "Раздел";
 "record.section.records" = "Записи";

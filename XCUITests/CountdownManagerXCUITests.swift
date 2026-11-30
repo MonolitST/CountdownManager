@@ -162,6 +162,54 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(title.value as? String, draft)
     }
 
+    func testDragRecordCardsSharesPersistedOrderBetweenSurfaces() throws {
+        let firstID = "42000000-0000-0000-0000-000000000001"
+        let secondID = "42000000-0000-0000-0000-000000000002"
+        let records: [[String: Any]] = [
+            ["id": firstID, "title": "First record", "subtasks": [], "attachments": [], "links": []],
+            ["id": secondID, "title": "Second record", "subtasks": [], "attachments": [], "links": []]
+        ]
+        try JSONSerialization.data(withJSONObject: records).write(to: recordsURL, options: .atomic)
+        let eventBytes = try Data(contentsOf: dataURL)
+        app.launch()
+
+        let panel = app.windows["main.panel"]
+        let openDesktop = panel.buttons["desktop.open"]
+        XCTAssertTrue(openDesktop.waitForExistence(timeout: 4))
+        openDesktop.click()
+        let desktop = app.windows["desktop.window"]
+        let desktopRecords = desktop.radioButtons["Записи"]
+        XCTAssertTrue(desktopRecords.waitForExistence(timeout: 4))
+        desktopRecords.click()
+        let firstCard = desktop.buttons["desktop.record.\(firstID)"]
+        let secondCard = desktop.buttons["desktop.record.\(secondID)"]
+        XCTAssertTrue(secondCard.waitForExistence(timeout: 3))
+        dragRecordCard(from: secondCard, to: firstCard)
+        XCTAssertTrue(waitForRecordTitles(["Second record", "First record"]), "Desktop drag must persist the new order")
+
+        desktop.buttons["desktop.panel"].click()
+        let miniRecords = panel.radioButtons["Записи"]
+        XCTAssertTrue(miniRecords.waitForExistence(timeout: 4))
+        miniRecords.click()
+        let firstTitle = panel.staticTexts["panel.record.title.\(firstID)"]
+        let secondTitle = panel.staticTexts["panel.record.title.\(secondID)"]
+        XCTAssertTrue(firstTitle.waitForExistence(timeout: 3))
+        XCTAssertLessThan(secondTitle.frame.minY, firstTitle.frame.minY)
+        dragRecordCard(from: firstTitle, to: secondTitle)
+        XCTAssertTrue(waitForRecordTitles(["First record", "Second record"]), "Mini-panel drag must persist the new order")
+        XCTAssertLessThan(firstTitle.frame.minY, secondTitle.frame.minY)
+        XCTAssertEqual(try persistedRecords() as NSArray, records as NSArray)
+        XCTAssertEqual(try Data(contentsOf: dataURL), eventBytes)
+    }
+
+    private func dragRecordCard(from source: XCUIElement, to target: XCUIElement) {
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        source.coordinate(withNormalizedOffset: center).click(
+            forDuration: 0.15, thenDragTo: target.coordinate(withNormalizedOffset: center),
+            withVelocity: .slow, thenHoldForDuration: 0.2
+        )
+    }
+
     func testDesktopRecordsSectionQueriesAndDeleteConfirmation() throws {
         let alphaID = "41000000-0000-0000-0000-000000000001"
         let betaID = "41000000-0000-0000-0000-000000000002"
