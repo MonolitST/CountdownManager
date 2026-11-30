@@ -1,0 +1,28 @@
+{
+  "sourceCommit": "f945f973223bbd8f7d9bd5fd59689613072d26cc",
+  "executableSHA256": "781020bb65317d90ff670d7019e3344ef05e45e9523dc551def44439d1bd5c19",
+  "version": "1.29.0",
+  "build": "57",
+  "source": "app extracted from the audited release ZIP on isolated demonstration profiles",
+  "fastGatePassed": true,
+  "swiftLintPassed": true,
+  "recordsSetup": "Two initial runs lost app activation before search input. The run below passed after the isolated preview was closed.",
+  "scenarios": {
+    "records": {
+      "attempt": 1,
+      "receipt": "DesktopSmoke\n✓ Native record creation, aligned mini headers, stable record grid, scoped search, checklist and dated event navigation\n✓ Stable event grid during resize; events and records accept file, link and text via desktop cards/details and mini cards\n✓ Record checklist drag commits and reopens in the other surface in both directions\n✓ An eleventh link dropped on a record is rejected without a durable change\n✓ Record neighbors open a slot before mouse-up in grid, feed and mini-panel; dropping outside restores the saved order\nPASS: 5/5"
+    },
+    "checklists": {
+      "attempt": 1,
+      "receipt": "DesktopSmoke\n✓ Desktop drag stays within its column and group, cancels outside, moves neighbors before mouse-up and preserves arrow alignment\n✓ Mini-panel drag is bounded and cancels outside; repeated active/completed reordering saves a shared checklist\n✓ Mini and desktop editors match the reordered checklist; new-row focus, Cancel and text Save preserve stored order\n✓ A release over a checklist row clipped by its scroll viewport preserves the saved order\nPASS: 4/4"
+    },
+    "whats-new-ru": {
+      "attempt": 1,
+      "receipt": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1"
+    },
+    "whats-new-en": {
+      "attempt": 1,
+      "receipt": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1"
+    }
+  }
+}

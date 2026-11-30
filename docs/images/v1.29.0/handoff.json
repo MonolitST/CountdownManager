@@ -1,0 +1,22 @@
+{
+  "status": "published-release-installed-and-running-after-sparkle-update",
+  "verifiedAtUTC": "2026-11-30T11:53:47.280833+00:00",
+  "previousInstalledVersionBeforeLaunch": "1.28.3",
+  "previousInstalledBuildBeforeLaunch": "56",
+  "previousBundleMatchedPreviousPublicZIPBeforeLaunch": true,
+  "scheduledCheckAndInstallationObservedInJournal": true,
+  "releaseAgentRequestedUpdateCheckOrInstallation": false,
+  "installedVersion": "1.29.0",
+  "installedBuild": "57",
+  "installedExecutableSHA256": "781020bb65317d90ff670d7019e3344ef05e45e9523dc551def44439d1bd5c19",
+  "installedBundleMatchesPublishedZIP": true,
+  "matchedBundleEntries": 174,
+  "runningExecutable": "/Applications/Countdown Manager.app/Contents/MacOS/CountdownManager",
+  "runningExecutableConfirmedByProcessAndOpenTextMapping": true,
+  "cleanup": {
+    "verified": true,
+    "taskScratchItemsRemoved": 65,
+    "additionalTemporaryProcessesClosed": 0,
+    "isolatedAcceptancePreviewClosedBeforeFinalVerification": true
+  }
+}

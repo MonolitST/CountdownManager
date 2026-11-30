@@ -2,14 +2,17 @@
 
 ## Current published release
 
-[Countdown Manager 1.28.3 / build 56](https://github.com/MonolitST/CountdownManager/releases/tag/v1.28.3) was published as
-[Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on 2026-11-29 Moscow time. It fixes the crash when deleting a newly added link in an event or record.
-[Release status](releases/v1.28.3.md) and [release notes](releases/v1.28.3-notes.md)
+[Countdown Manager 1.29.0 / build 57](https://github.com/MonolitST/CountdownManager/releases/tag/v1.29.0)
+was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
+2026-11-30 Moscow time. It adds interactive record reordering in the desktop grid, desktop
+feed and mini-panel. [Release status](releases/v1.29.0.md) and [release notes](releases/v1.29.0-notes.md)
 
-The annotated tag targets main source `70cd8d0d4574b61831d2db395daf796a6f5796ab`. [Public verification](images/v1.28.3/publication.json)
-and [package evidence](images/v1.28.3/PROVENANCE.md) record the signed assets and displayed README.
-The previous public release, 1.28.2 / build 55, was left installed and running for the owner's
-manual update. [Handoff](images/v1.28.3/handoff.json)
+The annotated tag targets main source `f945f973223bbd8f7d9bd5fd59689613072d26cc`.
+[Public verification](images/v1.29.0/publication.json) and
+[package evidence](images/v1.29.0/PROVENANCE.md) record the signed assets and displayed README.
+The local handoff started on the verified previous release, 1.28.3 / build 56. Sparkle then
+reported an installation after a scheduled check, and the running 1.29.0 bundle matched
+the published ZIP. [Handoff](images/v1.29.0/handoff.json)
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.

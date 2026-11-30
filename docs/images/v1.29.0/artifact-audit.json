@@ -1,0 +1,40 @@
+{
+  "status": "passed",
+  "version": "1.29.0",
+  "build": "57",
+  "sourceCommit": "f945f973223bbd8f7d9bd5fd59689613072d26cc",
+  "archiveSHA256": "766ad3502491af373ff6c4a860dfa76d00e3a21e00d12bb56ee8a1c6b47786c8",
+  "archiveBytes": 7621236,
+  "feedSHA256": "5bcfdf2616443708c56e6408e9dc6edf25bd8c1d03698a2709043b51383f9ed8",
+  "feedBytes": 2579,
+  "finalExecutableSHA256": "781020bb65317d90ff670d7019e3344ef05e45e9523dc551def44439d1bd5c19",
+  "publicKeySHA256": "327e6e5300e230c81fc087b79bb529dae667723cefd319a4c706fb57562a80b2",
+  "signatureVerifier": "Apple CryptoKit Curve25519.Signing.PublicKey",
+  "signatureChecks": {
+    "archive": {
+      "changedSignature": false,
+      "changedPayload": false,
+      "original": true
+    },
+    "feed": {
+      "original": true,
+      "changedSignature": false,
+      "changedPayload": false
+    }
+  },
+  "feedSignedBytes": 2435,
+  "feedSignedBoundaryVerified": true,
+  "comparedEntries": 174,
+  "extractedEntriesMatch": true,
+  "deepStrictCodesignPassed": true,
+  "embeddedNotesMatch": true,
+  "feedMetadata": {
+    "shortVersionString": "1.29.0",
+    "version": "57",
+    "minimumSystemVersion": "13.0",
+    "hardwareRequirements": "arm64",
+    "archiveURL": "https://github.com/MonolitST/CountdownManager/releases/download/v1.29.0/CountdownManager-1.29.0-57.zip",
+    "stableFeedURL": "https://github.com/MonolitST/CountdownManager/releases/latest/download/appcast.xml",
+    "embeddedNotesSHA256": "33a8be8347597e7cbc118e1a3d730430264445fe16dad7d5a161ee4aaa89085a"
+  }
+}
