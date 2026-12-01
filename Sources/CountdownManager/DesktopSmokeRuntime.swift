@@ -2052,7 +2052,15 @@ final class DesktopSmokeRuntime {
         hideDesktop()
         timer.start(minutes: 5)
         let runningDeadline = timer.deadline
+        try await wait("mini panel and its status item finish native activation") {
+            self.panelWindow()?.occlusionState.contains(.visible) == true
+                && self.panelWindow()?.isKeyWindow == true && self.statusButton()?.window?.screen != nil
+        }
         pressStatusItem()
+        try await wait("mini panel is hidden and its status item has a screen anchor") {
+            self.panelWindow()?.isVisible == false && self.panelWindow()?.occlusionState.contains(.visible) == false
+                && self.statusButton()?.window?.screen != nil
+        }
         pressStatusItem()
         try await wait("automatic highlights visible after safe explicit opening") { self.whatsNewWindow()?.isVisible == true }
         let window = try value(whatsNewWindow(), "native highlights window")

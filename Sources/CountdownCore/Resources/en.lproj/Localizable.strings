@@ -456,8 +456,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.recordOrderHeading" = "Reorder Records";
-"whatsNew.recordOrderText" = "Drag a record in the grid or feed. In the mini-panel, drag its title. The other cards make room as you drag, and dropping saves the order for both windows.";
+"whatsNew.attachmentReaderHeading" = "Read Attachments in the Main Window";
+"whatsNew.attachmentReaderText" = "Click a file in an event or record to open it. Find or switch files in the sidebar. PDF fit-to-width keeps the same zoom as you scroll. For plain text, use ⌘F to search or increase the type size. Images have zoom controls, and videos start when you press Play.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

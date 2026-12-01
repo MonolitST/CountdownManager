@@ -132,7 +132,7 @@ components:
 
 ## Overview
 
-Release 1.28.3 uses the existing release-help section with the native `link` symbol for the editor fix. The existing
+Release 1.30.0 uses the existing release-help section with the native `doc.text` symbol for the desktop attachment reader. The existing
 13-point body, 12-point semibold section labels, Graphite palette and native control families apply.
 
 The read-only `Что нового` window introduced in 1.19.0 reuses the Settings header (Georgia 21, 49-point
