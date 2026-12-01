@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "version": "1.30.1",
+  "build": "59",
+  "sourceCommit": "5d812c5d4043ecd97976f31244531fbf502dced1",
+  "archiveSHA256": "7efb4485fbd4a25e8701800ff996f3ee4f43e088d1d00140d4f075005c42a8f1",
+  "archiveBytes": 7987828,
+  "feedSHA256": "5457f84754af2e42ebbc1978e1ec05dc449e3d1d71c31f75bcb239ced3cc4c32",
+  "feedBytes": 3097,
+  "finalExecutableSHA256": "30c94bdca4e1867f7fb17e9c01c563b32b77bbdf0cdcba3ce1dc3ba64250c03b",
+  "publicKeySHA256": "327e6e5300e230c81fc087b79bb529dae667723cefd319a4c706fb57562a80b2",
+  "signatureVerifier": "Apple CryptoKit Curve25519.Signing.PublicKey",
+  "signatureChecks": {
+    "archive": {
+      "original": true,
+      "changedPayload": false,
+      "droppedLastByte": false,
+      "changedSignature": false
+    },
+    "feed": {
+      "original": true,
+      "changedPayload": false,
+      "droppedLastByte": false,
+      "changedSignature": false
+    }
+  },
+  "feedSignedBytes": 2953,
+  "feedSignedBoundaryVerified": true,
+  "feedWithSigningCommentRejected": true,
+  "comparedEntries": 174,
+  "zipEntriesMatch": true,
+  "extractedEntriesMatch": true,
+  "deepStrictCodesignPassed": true,
+  "appSigningIdentity": "ad hoc",
+  "embeddedNotesMatch": true,
+  "embeddedSparkleVersion": "2.10.0",
+  "appArchitecture": "arm64",
+  "executableDeploymentTarget": "13.0",
+  "executableLinkedSDK": "13.0",
+  "feedMetadata": {
+    "shortVersionString": "1.30.1",
+    "version": "59",
+    "minimumSystemVersion": "13.0",
+    "hardwareRequirements": "arm64",
+    "archiveURL": "https://github.com/MonolitST/CountdownManager/releases/download/v1.30.1/CountdownManager-1.30.1-59.zip",
+    "stableFeedURL": "https://github.com/MonolitST/CountdownManager/releases/latest/download/appcast.xml",
+    "embeddedNotesSHA256": "2e53c6fabc834303065fce99f5447d8b22b51acff6d3c13a5daa1dd503f8ad7e"
+  }
+}

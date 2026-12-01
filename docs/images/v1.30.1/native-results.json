@@ -1,0 +1,162 @@
+{
+  "version": "1.30.1",
+  "build": "59",
+  "status": "passed",
+  "buildSourceCommit": "5d812c5d4043ecd97976f31244531fbf502dced1",
+  "exactExtractedExecutableSHA256": "30c94bdca4e1867f7fb17e9c01c563b32b77bbdf0cdcba3ce1dc3ba64250c03b",
+  "isolatedExecutableSHA256": "f29081a826c26a76def6e6f39a893a8026504dc01337c556ab0e0ff8014e8f76",
+  "machTextSHA256": "232529b271e5915ac4b8e9af46b27947e144f06c23424b8665cff36e8d61a6e6",
+  "isolatedBundleIdentifier": "local.countdownmanager.deletion-qa-wCMHhW",
+  "scenarios": {
+    "deletion": {
+      "passed": 5,
+      "result": [
+        "DesktopSmoke",
+        "✓ Desktop rejects actions from a prior prompt during and after reveal and a native click below visible bounds",
+        "✓ Native desktop confirmations name the selected event or record and restore the inline layout after Cancel",
+        "✓ Mini editor retains its fixed footer, saved title and draft through Escape autorepeat under Reduce Motion",
+        "✓ Explicit confirmation deletes the isolated record durably and preserves the event",
+        "✓ Desktop editor preserves the draft through Escape autorepeat and closes on a distinct press",
+        "PASS: 5/5"
+      ],
+      "captures": [
+        {
+          "file": "desktop-event-deletion-before.png",
+          "width": 2080,
+          "height": 1336,
+          "sha256": "93a4bbb08f1c2a47e61864895561e8ec5f737255c8a29640668b6aca6b71160c"
+        },
+        {
+          "file": "desktop-event-deletion-reveal-40ms.png",
+          "width": 2080,
+          "height": 1336,
+          "sha256": "722e7824618077203a117e1375aa638d507418ff95e8799df4828991fba6b3cd"
+        },
+        {
+          "file": "desktop-event-deletion-reveal-100ms.png",
+          "width": 2080,
+          "height": 1336,
+          "sha256": "722e7824618077203a117e1375aa638d507418ff95e8799df4828991fba6b3cd"
+        },
+        {
+          "file": "desktop-event-deletion-reveal-165ms.png",
+          "width": 2080,
+          "height": 1336,
+          "sha256": "0896cfc338a6ce30b24e8b2ae855d4734a52df9a8d9d7f7b0590228b376795ca"
+        },
+        {
+          "file": "desktop-event-deletion-reveal-260ms.png",
+          "width": 2080,
+          "height": 1336,
+          "sha256": "ce8791ed26998c0ac6ed42483a5a67d935db99b3e032547088c039d3b69f3e1a"
+        },
+        {
+          "file": "desktop-event-deletion-dark.png",
+          "width": 2080,
+          "height": 1336,
+          "sha256": "65f8ec848ac96369401cbad123f8be373d2ecbbeb11b5bceb6f4c47b2a40d752"
+        },
+        {
+          "file": "desktop-event-deletion-light.png",
+          "width": 2080,
+          "height": 1336,
+          "sha256": "606dcbf9b200a5f3be433a48cc5fcc926142a2ece75d91729fe9aca9c1cda730"
+        },
+        {
+          "file": "editor-record-deletion-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "5f98681c0abf72bf3f2be3ef2cf8fdd83d2f34c4d5121f887c3567457c79ab49"
+        },
+        {
+          "file": "editor-record-deletion-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "f8f8ceab59a1d7d846ed5c5b072da5231696bba34bfa2cb19027d99d77400e87"
+        },
+        {
+          "file": "editor-record-deletion-dark-contrast.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "620fb8367ecc34e2d5d24b73b84c5b8a059e3d5de26a3424084297be3962cfa3"
+        }
+      ],
+      "initialResult": [
+        "DesktopSmoke",
+        "FAIL after 2 scenarios: timeout: focused native text editor for editor.title"
+      ]
+    },
+    "whats-new-ru": {
+      "passed": 1,
+      "result": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "captures": [
+        {
+          "file": "whats-new-light.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "67015731f443ddeb591159a673e021ad2a8347fb48fcf8dccc0f4a6bed561ea5"
+        },
+        {
+          "file": "whats-new-dark.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "bc3cb5404ef2a40c699dc8a305d5ca33bc6e683cd3359acf60a236b7c9dc90c5"
+        },
+        {
+          "file": "whats-new-light-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "a134e0f8ac3836ba2fd1abba8211ff7ebd5a03ec9f1cd255c39f0f01e1437f9d"
+        },
+        {
+          "file": "whats-new-dark-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "a6ede00b112b085e7722be7e27c72eb02319ca581cd7e2ad70cfbd6cad768986"
+        }
+      ]
+    },
+    "whats-new-en": {
+      "passed": 1,
+      "result": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "captures": [
+        {
+          "file": "whats-new-light.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "8ca52b2865bb0679da96ede28ed1aa5a1c506b59274ba817ee21fa9ae646138e"
+        },
+        {
+          "file": "whats-new-dark.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "dedefb64f752616a87f70f81bbee6f775b1bccdff563c19df79c3b58a92c518d"
+        },
+        {
+          "file": "whats-new-light-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "8a777e03babbad3ba6ae45ec53ac20710471faa0d121e1273edb53611b3e6ed2"
+        },
+        {
+          "file": "whats-new-dark-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "b86d1d1d458f9c474ba79c4ebed0c1853bf07ca33d3c17595146b242194ce04a"
+        }
+      ],
+      "initialResult": [
+        "DesktopSmoke",
+        "FAIL after 0 scenarios: timeout: mini Settings restored after highlights"
+      ]
+    }
+  }
+}
