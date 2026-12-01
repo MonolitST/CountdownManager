@@ -1,6 +1,8 @@
 import AppKit
 import CountdownCore
 import CryptoKit
+import ImageIO
+import PDFKit
 import QuickLookUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -182,6 +184,8 @@ final class DesktopSmokeRuntime {
                     try await verifyDesktopTitleAlignment()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-attachment-preview") {
                     try await runAttachmentFocusedChecks()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-attachment-reader-capture") {
+                    try await captureOffscreenAttachmentReader()
                 } else {
                     try await run()
                 }
@@ -2246,8 +2250,494 @@ final class DesktopSmokeRuntime {
         try await verifyQuickPreviewWorkflow()
     }
 
+    private func captureOffscreenAttachmentReader() async throws {
+        try await wait("isolated attachment capture store loaded") { !self.store.isLoading }
+        try require(store.active.isEmpty && store.records.isEmpty && desktopWindow() == nil && !NSApp.isActive,
+                    "offscreen attachment capture requires an empty inactive desktop fixture")
+        let directory = configuration.homeURL.appendingPathComponent("ReaderCaptureMedia", isDirectory: true)
+        let sources = try UISmokeAttachmentMedia.make(in: directory, realisticPreview: true)
+        let boundarySources = try await Task.detached {
+            try UISmokeAttachmentMedia.makeReaderBoundaryMedia(in: directory)
+        }.value
+        let boundaries = try await seedReaderCaptureRecord(title: "Границы просмотра вложений", sources: boundarySources)
+        let form = try UISmokeAttachmentMedia.makeReaderPDFForm(in: directory)
+        let formRecord = try await seedReaderCaptureRecord(title: "Форма PDF", sources: [form])
+        let record = try await seedReaderCaptureRecord(title: "Подготовить буклет к печати",
+                                                       note: "Материалы для сверки с типографией.",
+                                                       sources: [sources[1], sources[4], sources[0]])
+        let attachments = record.attachments
+        let recordsURL = configuration.homeURL.appendingPathComponent("Application Support/CountdownManager/records.json")
+        let beforeRecords = try Data(contentsOf: recordsURL)
+        let beforeCopies = try attachmentTreeSnapshot(in: "RecordAttachments")
+
+        let updates = ApplicationUpdates(info: [:], enabled: false) { nil }
+        let controller = DesktopWindowController(rootView: DesktopRootView(
+            store: store, updates: updates, editorSession: editorSession,
+            keepAwake: keepAwake, weather: weather, accessibilitySettings: accessibilitySettings,
+            visualEnvironment: visualEnvironment, appPreferences: appPreferences, showPanel: {}, switchToPanel: {},
+            diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) }
+        ), editorSession: editorSession)
+        let host = try value(controller.window, "offscreen attachment reader window")
+        let content = try value(host.contentView, "offscreen attachment reader content")
+        defer { controller.close() }
+        host.setContentSize(NSSize(width: 960, height: 640))
+        captureFixture = ["scenario": "desktop-attachment-reader-offscreen", "data": "synthetic",
+                          "interaction": "in-process controls; window not ordered or activated",
+                          "pdfPixels": "cacheDisplay captures PDF chrome only; native viewport printed separately"]
+        content.layoutSubtreeIfNeeded()
+        content.display()
+        try await press("desktop.section.records")
+        try await press("desktop.record.\(record.id)")
+        try await press("desktop.attachments.open.\(record.id).\(attachments[0].id)")
+        try await requireDesktopReaderSelection(attachments[0], index: 0, count: 3, renderer: "pdf", host: host)
+        try await captureReaderPDF(host: host, attachmentID: attachments[0].id)
+        captureFixture?["pdfPixels"] = nil
+
+        try await press("desktop.attachment.preview.next")
+        try await requireDesktopReaderSelection(attachments[1], index: 1, count: 3, renderer: "text", host: host)
+        try await captureReaderText(host: host)
+
+        try await press("desktop.attachment.preview.next")
+        try await requireDesktopReaderSelection(attachments[2], index: 2, count: 3, renderer: "image", host: host)
+        try await requireActualSizeReaderImage(host: host, width: 1280, height: 840)
+        try await press("desktop.attachment.document.fit-width")
+        try await captureWindowThemes("desktop-attachment-reader-image", window: host)
+
+        try await press("desktop.attachment.preview.back")
+        try await requireDesktopReaderReturn(host: host, ownerID: record.id)
+        try await verifyReaderBoundaries(record: boundaries, host: host)
+        try await verifyReadOnlyReaderForm(record: formRecord, source: form, host: host)
+        let afterRecords = try Data(contentsOf: recordsURL)
+        let afterCopies = try attachmentTreeSnapshot(in: "RecordAttachments")
+        try require(beforeRecords == afterRecords && beforeCopies == afterCopies, "offscreen reader mutated persisted record data")
+        try require(!host.isVisible && !host.isKeyWindow && !NSApp.isActive,
+                    "offscreen attachment capture ordered or activated a native window")
+        passed.append("offscreen production reader opened the record's files, rendered the source raster at 100%, and returned without ordering a window or changing JSON or copies")
+    }
+
+    private func seedReaderCaptureRecord(title: String, note: String? = nil, sources: [URL]) async throws -> UndatedRecord {
+        let draft = UUID()
+        let began = await store.beginRecordAttachmentDraft(draft)
+        try require(began, "cannot prepare reader capture fixtures")
+        var attachments: [EventAttachment] = []
+        for source in sources {
+            let imported = await store.importAttachment(from: source, draftID: draft)
+            attachments.append(try value(imported, "reader capture attachment"))
+        }
+        let record = UndatedRecord(title: title, note: note, attachments: attachments)
+        let saved = await store.saveRecord(record)
+        await store.discardAttachmentDraft(draft)
+        try require(saved, "cannot save the isolated reader capture record")
+        return record
+    }
+
+    private func captureReaderPDF(host: NSWindow, attachmentID: UUID) async throws {
+        let preview = "desktop.attachment.preview"
+        let document = "desktop.attachment.document"
+        let content = try value(host.contentView, "offscreen PDF reader hierarchy")
+        let pdf = try value(nativeViews(PDFView.self, in: content).first, "offscreen native PDF view")
+        let first = try value(pdf.document?.page(at: 0), "first offscreen PDF page")
+        let second = try value(pdf.document?.page(at: 1), "second offscreen PDF page")
+        try require(first.string?.contains("Условия печати") == true, "PDFKit did not mount the source document's text")
+        try require(first.bounds(for: pdf.displayBox).width == 612 && second.bounds(for: pdf.displayBox).width == 960,
+                    "mixed PDF fixture lost its distinct page widths")
+        try await wait("document fit already contains the widest page while on the portrait page") {
+            self.readerViewportCentersPage(first, in: pdf) && self.pdfPageFitsWidth(second, in: pdf)
+        }
+        let canvas = try value(controls.frame(preview + ".canvas"), "visible-sidebar PDF viewport")
+        let nativeWidth = pdf.bounds.width
+        let initialScale = pdf.scaleFactor
+        try await press(preview + ".sidebar")
+        try await expect(preview + ".sidebar", "hidden")
+        try await wait("hiding the sidebar expands the actual PDF reading viewport") {
+            (self.controls.frame(preview + ".canvas")?.width ?? 0) > canvas.width + 100
+                && pdf.bounds.width > nativeWidth + 100 && pdf.scaleFactor > initialScale + 0.02
+        }
+        try await expect(preview, attachmentID.uuidString)
+        try await press(preview + ".sidebar")
+        try await expect(preview + ".sidebar", "visible")
+        // The SwiftUI geometry preference can settle before PDFKit fits its AppKit viewport.
+        try await wait("showing the sidebar restores both native PDF width and fitting scale") {
+            abs((self.controls.frame(preview + ".canvas")?.width ?? 0) - canvas.width) < 1
+                && abs(pdf.bounds.width - nativeWidth) < 1 && abs(pdf.scaleFactor - initialScale) < 0.02
+        }
+        try await press(document + ".zoom-in")
+        try await wait("zoom control increases offscreen PDFKit scale") { pdf.scaleFactor > initialScale + 0.02 }
+        try await press(document + ".fit-width")
+        try await wait("fit width restores native scale") { abs(pdf.scaleFactor - initialScale) < 0.02 }
+        pdf.go(to: second)
+        try await expect(document + ".page", "2/2")
+        try await wait("the landscape page uses the same document fit") {
+            self.readerViewportCentersPage(second, in: pdf) && self.pdfPageFitsWidth(second, in: pdf)
+                && abs(pdf.scaleFactor - initialScale) < 0.001
+        }
+        pdf.go(to: first)
+        try await expect(document + ".page", "1/2")
+        try await wait("returning to the portrait page keeps the document fit") {
+            self.readerViewportCentersPage(first, in: pdf) && abs(pdf.scaleFactor - initialScale) < 0.001
+        }
+        let nativePrint = pdf.dataWithPDF(inside: pdf.bounds)
+        let printedPage = PDFDocument(data: nativePrint)?.page(at: 0)?.string
+        try require(printedPage?.contains("Условия печати") == true, "native PDF viewport print omitted its fitted text")
+        try nativePrint.write(to: configuration.homeURL.appendingPathComponent("desktop-reader-pdf-native-region.pdf"))
+        try await captureWindowThemes("desktop-attachment-reader-pdf", window: host)
+        passed.append("native PDFKit opened two textual pages; fit width, zoom, page changes, and sidebar width behaved in the offscreen window; its viewport print retained source text")
+        try await verifyWideReaderFitBoundary(host: host, pdf: pdf, first: first, second: second)
+    }
+
+    private func verifyReaderScrollbarStyle(in pdf: PDFView, page: PDFPage) async throws {
+        let scroll = try value(pdf.documentView?.enclosingScrollView, "native PDF scroll view for scrollbar style")
+        let original = scroll.scrollerStyle
+        let originalAutohidesScrollers = scroll.autohidesScrollers
+        // Reserve actual legacy scroller space in the isolated portrait-only fixture.
+        scroll.autohidesScrollers = false
+        defer {
+            scroll.scrollerStyle = original
+            scroll.autohidesScrollers = originalAutohidesScrollers
+        }
+        scroll.scrollerStyle = .overlay
+        try await wait("overlay scrollbars complete the document fit") {
+            self.pdfPageFitsWidth(page, in: pdf)
+        }
+        let viewWidth = pdf.bounds.width
+        let overlayWidth = readerPDFViewport(in: pdf).width
+        let overlayScale = pdf.scaleFactor
+        scroll.scrollerStyle = .legacy
+        try await wait("legacy scrollbars refit at the narrower clip without resizing the window") {
+            abs(pdf.bounds.width - viewWidth) < 1 && self.readerPDFViewport(in: pdf).width < overlayWidth - 5
+                && pdf.scaleFactor < overlayScale - 0.005 && self.pdfPageFitsWidth(page, in: pdf)
+                && self.readerViewportCentersPage(page, in: pdf)
+        }
+        scroll.scrollerStyle = .overlay
+        try await wait("returning to overlay scrollbars restores the original width and fit") {
+            abs(self.readerPDFViewport(in: pdf).width - overlayWidth) < 1 && abs(pdf.scaleFactor - overlayScale) < 0.001
+                && self.pdfPageFitsWidth(page, in: pdf) && self.readerViewportCentersPage(page, in: pdf)
+        }
+    }
+
+    private func verifyWideReaderFitBoundary(host: NSWindow, pdf: PDFView, first: PDFPage, second: PDFPage) async throws {
+        let content = try value(host.contentView, "wide PDF reader host")
+        let originalSize = content.bounds.size
+        defer { host.setContentSize(originalSize) }
+        // Match the recording: the landscape width now determines one scale for both pages.
+        let viewportSize = NSSize(width: 1_403, height: 968)
+        host.setContentSize(NSSize(width: originalSize.width + viewportSize.width - pdf.bounds.width,
+                                   height: originalSize.height + viewportSize.height - pdf.bounds.height))
+        try await wait("mixed PDF reaches the recorded wide size with a shared landscape fit") {
+            abs(pdf.bounds.width - viewportSize.width) < 2 && abs(pdf.bounds.height - viewportSize.height) < 2
+                && (1.35..<1.50).contains(pdf.scaleFactor) && self.pdfPageFitsWidth(second, in: pdf)
+                && self.readerViewportCentersPage(first, in: pdf)
+        }
+        try verifyReaderScrollPhaseEncoding()
+        try await scrollSequenceThroughReaderPDF(pdf, toward: second, status: "2/2", direction: -1)
+        try await scrollSequenceThroughReaderPDF(pdf, toward: first, status: "1/2", direction: 1)
+        try require(pdfPageFitsWidth(second, in: pdf), "precise scrolling must keep the widest page fitted")
+        passed.append("native precise pixel scrolling traverses mixed PDF pages both ways at one scale during motion and settling; phase encoding checked separately")
+    }
+
+    private func verifyReaderScrollPhaseEncoding() throws {
+        // Delivering gesture phases to an unordered NSScrollView enters AppKit tracking without
+        // a window event stream. Verify their encoding independently of hidden-window movement.
+        for (phase, expected) in [(CGScrollPhase.began, NSEvent.Phase.began), (.changed, .changed), (.ended, .ended)] {
+            let event = try makePreciseReaderScroll(vertical: -24, phase: phase)
+            try require(event.hasPreciseScrollingDeltas && event.phase == expected && event.momentumPhase.isEmpty,
+                        "AppKit did not decode the local gesture event phase")
+        }
+        let continuation = try value(CGMomentumScrollPhase(rawValue: 2), "Core Graphics momentum continuation phase")
+        for (phase, expected) in [(CGMomentumScrollPhase.begin, NSEvent.Phase.began), (continuation, .changed), (.end, .ended)] {
+            let event = try makePreciseReaderScroll(vertical: -24, momentum: phase)
+            try require(event.hasPreciseScrollingDeltas && event.phase.isEmpty && event.momentumPhase == expected,
+                        "AppKit did not decode the local momentum event phase")
+        }
+    }
+
+    private func scrollSequenceThroughReaderPDF(_ pdf: PDFView, toward page: PDFPage, status: String,
+                                                direction: Int32) async throws {
+        let scroll = try value(pdf.documentView?.enclosingScrollView, "native PDF scroll view for precise inputs")
+        let clip = scroll.contentView
+        let scale = pdf.scaleFactor
+        let start = clip.bounds.minY
+        let scrollDirection = -CGFloat(direction)
+        var previous = start
+        var scaleChanged = false
+        let observer = NotificationCenter.default.addObserver(forName: .PDFViewScaleChanged, object: pdf, queue: .main) { _ in
+            if abs(pdf.scaleFactor - scale) >= 0.001 { scaleChanged = true }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        // A stream of small pixel steps followed by decreasing deltas tests actual movement
+        // through the same view without posting input outside this process or starting tracking.
+        let magnitudes = Array(repeating: Int32(60), count: 18) + [76, 60, 44, 30, 18, 10, 4]
+        for magnitude in magnitudes {
+            let event = try makePreciseReaderScroll(vertical: magnitude * direction)
+            try require(event.hasPreciseScrollingDeltas && event.phase.isEmpty && event.momentumPhase.isEmpty,
+                        "the hidden reader expects a nontracking AppKit pixel event")
+            scroll.scrollWheel(with: event)
+            pdf.layoutSubtreeIfNeeded()
+            try await Task.sleep(nanoseconds: 20_000_000)
+            let offset = clip.bounds.minY
+            try require(!scaleChanged && abs(pdf.scaleFactor - scale) < 0.001
+                        && (offset - previous) * scrollDirection >= -1,
+                        "precise PDF scrolling changed zoom or reversed viewport motion")
+            previous = offset
+        }
+        try require((previous - start) * scrollDirection * scale > 300,
+                    "precise native PDF scrolling did not actually move the document")
+        try await expect("desktop.attachment.document.page", status)
+        try await expect("desktop.attachment.document.fit-width", "selected")
+        try await Task.sleep(nanoseconds: 500_000_000)
+        try require(!scaleChanged && abs(pdf.scaleFactor - scale) < 0.001
+                    && abs(clip.bounds.minY - previous) < 1
+                    && controls.value("desktop.attachment.document.page") == status && readerViewportCentersPage(page, in: pdf),
+                    "precise scrolling did not settle on \(status) at its original scale and position")
+    }
+
+    private func makePreciseReaderScroll(vertical: Int32 = 0, horizontal: Int32 = 0, phase: CGScrollPhase? = nil,
+                                         momentum: CGMomentumScrollPhase = .none) throws -> NSEvent {
+        let event = try value(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                                        wheel1: vertical, wheel2: horizontal, wheel3: 0), "local reader pixel event")
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        event.setIntegerValueField(.scrollWheelEventScrollPhase, value: Int64(phase?.rawValue ?? 0))
+        event.setIntegerValueField(.scrollWheelEventMomentumPhase, value: Int64(momentum.rawValue))
+        return try value(NSEvent(cgEvent: event), "native reader scroll event")
+    }
+
+    private func pdfPageFitsWidth(_ page: PDFPage, in pdf: PDFView) -> Bool {
+        let viewport = readerPDFViewport(in: pdf)
+        let pageRect = pdf.convert(page.bounds(for: pdf.displayBox), from: page)
+        return viewport.width > 100 && pageRect.width > viewport.width * 0.92
+            && pageRect.minX >= viewport.minX - 1 && pageRect.maxX <= viewport.maxX + 1
+    }
+
+    private func verifyReadOnlyReaderForm(record: UndatedRecord, source: URL, host: NSWindow) async throws {
+        let attachment = try value(record.attachments.first, "fillable PDF attachment")
+        let copy = try value(await store.attachmentThumbnailURL(attachment, recordID: record.id), "owned PDF form copy")
+        let originalBytes = try Data(contentsOf: source)
+        let original = try value(PDFDocument(data: originalBytes), "fillable PDF source document")
+        let originalPage = try value(original.page(at: 1), "second page of source form")
+        let originalCheckbox = try value(originalPage.annotations.first { $0.fieldName == "confirmation" }, "editable source checkbox")
+        let originalText = try value(originalPage.annotations.first { $0.fieldName == "details" }, "editable source text field")
+        let originalValue = try value(originalText.widgetStringValue, "populated source text value")
+        try require(!originalCheckbox.isReadOnly && originalCheckbox.buttonWidgetState == .offState,
+                    "source fixture must contain an unchecked editable widget on page two")
+        try require(original.allowsFormFieldEntry && !originalText.isReadOnly && !originalValue.isEmpty,
+                    "source fixture must contain a populated editable text widget on page two")
+
+        let content = try value(host.contentView, "offscreen PDF form hierarchy")
+        try await press("desktop.record.\(record.id)")
+        for _ in 0..<2 {
+            try await press("desktop.attachments.open.\(record.id).\(attachment.id)")
+            try await requireDesktopReaderSelection(attachment, index: 0, count: 1, renderer: "pdf", host: host)
+            let pdf = try value(nativeViews(PDFView.self, in: content).first, "native PDF form view")
+            let page = try value(pdf.document?.page(at: 1), "second page of form preview")
+            pdf.go(to: page)
+            try await expect("desktop.attachment.document.page", "2/2")
+            let widget = try value(page.annotations.first { $0.fieldName == "confirmation" }, "displayed PDF form checkbox")
+            let textWidget = try value(page.annotations.first { $0.fieldName == "details" }, "displayed PDF form text field")
+            try require(widget.shouldDisplay && textWidget.shouldDisplay && page.string?.contains("Confirmation field") == true,
+                        "the PDF preview must preserve the form widgets and page text")
+            try await wait("PDF form exposes its native accessibility controls") {
+                self.pdfFormElement(in: pdf, role: .checkBox) != nil && self.pdfFormElement(in: pdf, role: .textField) != nil
+            }
+            let checkbox = try value(pdfFormElement(in: pdf, role: .checkBox), "native PDF accessibility checkbox")
+            let pressed = checkbox.accessibilityPerformPress()
+            try require(!pressed && widget.isReadOnly && widget.buttonWidgetState == .offState,
+                        "native PDF form action changed the unchecked checkbox in the read-only viewer")
+            let text = try value(pdfFormElement(in: pdf, role: .textField), "native PDF accessibility text field")
+            try require(text.accessibilityValue() as? String == originalValue && textWidget.widgetStringValue == originalValue,
+                        "the PDF preview must display the populated source text widget")
+            if text.isAccessibilitySelectorAllowed(NSSelectorFromString("setAccessibilityValue:")) {
+                text.setAccessibilityValue("Replacement text")
+            }
+            try require(textWidget.isReadOnly && text.accessibilityValue() as? String == originalValue
+                            && textWidget.widgetStringValue == originalValue,
+                        "native PDF accessibility action changed the populated text field in the read-only viewer")
+            try await press("desktop.attachment.preview.back")
+            try await requireDesktopReaderReturn(host: host, ownerID: record.id)
+        }
+        let sourceAfter = try Data(contentsOf: source)
+        let copyAfter = try Data(contentsOf: copy)
+        try require(sourceAfter == originalBytes && copyAfter == originalBytes,
+                    "viewing and reopening a PDF form must preserve both source and owned file bytes")
+        passed.append("visible second-page AcroForm controls reject accessibility press and text replacement before and after reopening")
+    }
+
+    private func pdfFormElement(in item: Any, role: NSAccessibility.Role, depth: Int = 0) -> NSAccessibilityProtocol? {
+        guard depth < 30, let element = item as? NSAccessibilityProtocol else { return nil }
+        if element.accessibilityRole() == role { return element }
+        return (element.accessibilityChildren() ?? []).lazy.compactMap {
+            self.pdfFormElement(in: $0, role: role, depth: depth + 1)
+        }.first
+    }
+
+    private func verifyReaderBoundaries(record: UndatedRecord, host: NSWindow) async throws {
+        let preview = "desktop.attachment.preview"
+        let document = "desktop.attachment.document"
+        let files = record.attachments
+        let content = try value(host.contentView, "offscreen reader boundary hierarchy")
+        try await press("desktop.record.\(record.id)")
+        try await press("desktop.attachments.open.\(record.id).\(files[0].id)")
+        try await requireDesktopReaderSelection(files[0], index: 0, count: files.count, renderer: "pdf", host: host)
+        let pdf = try value(nativeViews(PDFView.self, in: content).first, "panoramic native PDF view")
+        let page = try value(pdf.document?.page(at: 0), "panoramic PDF page")
+        try require(page.bounds(for: pdf.displayBox).width == 10_040, "panoramic PDF fixture lost its wide page")
+        try await wait("panoramic PDF fits the viewport at less than ten percent") {
+            pdf.scaleFactor < 0.10 && self.pdfPageFitsWidth(page, in: pdf)
+        }
+
+        let manyPages = try value(await store.attachmentThumbnailURL(files[1], recordID: record.id), "many-page PDF copy")
+        let fixture = try value(CGPDFDocument(manyPages as CFURL), "many-page PDF fixture")
+        try require(fixture.numberOfPages == 20_000 && files[1].byteCount < 8 * 1_024 * 1_024,
+                    "many-page PDF fixture must exercise the page budget below the byte budget")
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[1], index: 1, count: files.count, renderer: "quick-look", host: host)
+        try await wait("many-page PDF never mounts a native PDFView") { self.nativeViews(PDFView.self, in: content).isEmpty }
+
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[2], index: 2, count: files.count, renderer: "image", host: host)
+        let image = try value(nativeViews(NSImageView.self, in: content).first { $0.image?.size.width == 10_000 },
+                              "panoramic image native view")
+        try await wait("panoramic image fits at less than ten percent") { (600..<800).contains(image.frame.width) }
+        let fit = image.frame.width
+        try await press(document + ".zoom-in")
+        try await wait("the first increase still leaves the panoramic image below ten percent") {
+            image.frame.width > fit * 1.20 && image.frame.width < 1_000
+        }
+        try await press(document + ".zoom-out")
+        try await wait("the first decrease reverses the panoramic image zoom") { abs(image.frame.width - fit) < 1 }
+
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[3], index: 3, count: files.count, renderer: "pdf", host: host)
+        try await verifyReaderWheelNavigation(host: host, content: content)
+
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[4], index: 4, count: files.count, renderer: "pdf", host: host)
+        let portrait = try value(nativeViews(PDFView.self, in: content).first {
+            $0.document?.documentURL?.deletingLastPathComponent().lastPathComponent == files[4].id.uuidString
+        }, "equal-width native PDF view")
+        let first = try value(portrait.document?.page(at: 0), "equal-width portrait page")
+        try await verifyReaderScrollbarStyle(in: portrait, page: first)
+        try await press(preview + ".back")
+        try await requireDesktopReaderReturn(host: host, ownerID: record.id)
+        passed.append("panoramic PDF fits below ten percent, twenty-thousand-page PDF uses Quick Look, and initial panoramic image zoom is reversible")
+    }
+
+    private func verifyReaderWheelNavigation(host: NSWindow, content: NSView) async throws {
+        let document = "desktop.attachment.document"
+        let pdf = try value(nativeViews(PDFView.self, in: content).first { $0.document?.pageCount == 3 },
+                            "three-page scrolling PDF view")
+        let first = try value(pdf.document?.page(at: 0), "first tall portrait page")
+        let panorama = try value(pdf.document?.page(at: 1), "short panorama page")
+        let last = try value(pdf.document?.page(at: 2), "last tall portrait page")
+        try require(first.bounds(for: pdf.displayBox).size == CGSize(width: 612, height: 1_200)
+                    && panorama.bounds(for: pdf.displayBox).size == CGSize(width: 5_000, height: 500)
+                    && last.bounds(for: pdf.displayBox).size == first.bounds(for: pdf.displayBox).size,
+                    "scrolling PDF must place a short panorama between two tall portrait pages")
+        try await expect(document + ".page", "1/3")
+        try await wait("shared fit includes the widest panorama while on the portrait page") {
+            self.pdfPageFitsWidth(panorama, in: pdf) && self.readerViewportCentersPage(first, in: pdf)
+        }
+        try await wheelThroughReaderPDF(pdf, toward: panorama, status: "2/3", delta: -120)
+
+        let fittedScale = pdf.scaleFactor
+        try await press(document + ".zoom-in")
+        try await wait("manual zoom stays on the short panorama") {
+            pdf.scaleFactor > fittedScale + 0.02 && self.readerViewportCentersPage(panorama, in: pdf)
+        }
+        let zoomedScale = pdf.scaleFactor
+        let initialSize = content.bounds.size
+        let initialPDFWidth = pdf.bounds.width
+        host.setContentSize(NSSize(width: initialSize.width + 120, height: initialSize.height))
+        try await wait("resizing at manual zoom stays on the short panorama") {
+            pdf.bounds.width > initialPDFWidth + 100 && abs(pdf.scaleFactor - zoomedScale) < 0.001
+                && self.readerViewportCentersPage(panorama, in: pdf)
+        }
+        host.setContentSize(initialSize)
+        try await wait("restoring the narrow reader at manual zoom stays on the short panorama") {
+            abs(pdf.bounds.width - initialPDFWidth) < 1 && abs(pdf.scaleFactor - zoomedScale) < 0.001
+                && self.readerViewportCentersPage(panorama, in: pdf)
+        }
+        try await wheelThroughReaderPDF(pdf, toward: last, status: "3/3", delta: -120, manualScale: zoomedScale)
+        try await wheelThroughReaderPDF(pdf, toward: panorama, status: "2/3", delta: 120, manualScale: zoomedScale)
+        try await press(document + ".fit-width")
+        try await wait("refitting after manual zoom stays on the short panorama") {
+            self.readerViewportCentersPage(panorama, in: pdf) && self.pdfPageFitsWidth(panorama, in: pdf)
+        }
+
+        try await wheelThroughReaderPDF(pdf, toward: last, status: "3/3", delta: -120)
+        try await wheelThroughReaderPDF(pdf, toward: panorama, status: "2/3", delta: 120)
+        try await wheelThroughReaderPDF(pdf, toward: first, status: "1/3", delta: 120)
+        passed.append("native wheel scroll traverses the short panorama at fitted and manual zoom; zoom and resize keep the active panorama")
+    }
+
+    private func wheelThroughReaderPDF(_ pdf: PDFView, toward page: PDFPage, status: String, delta: Int32,
+                                       manualScale: CGFloat? = nil) async throws {
+        let scroll = try value(pdf.documentView?.enclosingScrollView, "native PDF scroll view")
+        let expectedScale = manualScale ?? pdf.scaleFactor
+        let expectedFit = manualScale == nil ? "selected" : "unselected"
+        let graphicsEvent = try value(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                                               wheel1: delta, wheel2: 0, wheel3: 0), "isolated PDF wheel event")
+        let wheel = try value(NSEvent(cgEvent: graphicsEvent), "AppKit PDF wheel event")
+        func reachedPage() -> Bool {
+            controls.value("desktop.attachment.document.page") == status && readerViewportCentersPage(page, in: pdf)
+        }
+        // Deliver through the native scroll view in the unshown window and let its page notifications settle.
+        for _ in 0..<32 where !reachedPage() {
+            scroll.scrollWheel(with: wheel)
+            pdf.layoutSubtreeIfNeeded()
+            try await Task.sleep(nanoseconds: 50_000_000)
+            try require(abs(pdf.scaleFactor - expectedScale) < 0.001
+                        && controls.value("desktop.attachment.document.fit-width") == expectedFit,
+                        "wheel changed PDF scale or fit mode while approaching page \(status)")
+        }
+        let currentStatus = controls.value("desktop.attachment.document.page") ?? "unavailable"
+        try require(reachedPage(), "wheel did not reach PDF page \(status) at scale \(expectedScale); got \(currentStatus), scale \(pdf.scaleFactor)")
+    }
+
+    private func readerViewportCentersPage(_ page: PDFPage, in pdf: PDFView) -> Bool {
+        let viewport = readerPDFViewport(in: pdf)
+        let pageRect = pdf.convert(page.bounds(for: pdf.displayBox), from: page)
+        return (pageRect.minY...pageRect.maxY).contains(viewport.midY)
+    }
+
+    private func readerPDFViewport(in pdf: PDFView) -> NSRect {
+        let clip = pdf.documentView?.enclosingScrollView?.contentView
+        // Magnified clip bounds are in document units. Convert to PDFView points before measuring on-screen geometry.
+        return clip.map { pdf.convert($0.bounds, from: $0) } ?? pdf.bounds
+    }
+
+    private func captureReaderText(host: NSWindow) async throws {
+        let content = try value(host.contentView, "offscreen text reader hierarchy")
+        let txt = try value(nativeViews(NSTextView.self, in: content).first { $0.string.contains("Заказ 0412") },
+                            "offscreen correspondence text view")
+        try require(txt.isSelectable && !txt.isEditable && txt.textContainer?.widthTracksTextView == true
+                    && txt.font?.pointSize == 16, "native correspondence must be selectable, read-only, and wrapped at 16 pt")
+        let search = try value(nativeViews(NSTextField.self, in: content).first {
+            $0.accessibilityIdentifier() == "desktop.attachment.document.text-search"
+        }, "offscreen attachment search field")
+        // Standard Russian layouts translate this key to Latin f only while Command is held.
+        let find = try value(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+                                            timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: host.windowNumber, context: nil, characters: "f",
+                                            charactersIgnoringModifiers: "а", isARepeat: false, keyCode: 3),
+                             "Russian-layout attachment search shortcut")
+        try require(host.performKeyEquivalent(with: find) && search.currentEditor() != nil,
+                    "Command-F must focus TXT search when the unmodified key produces a Cyrillic character")
+        _ = host.makeFirstResponder(nil)
+        try await press("desktop.attachment.document.zoom-in")
+        try await wait("offscreen text scales to 18 pt") { txt.font?.pointSize == 18 }
+        try await captureWindowThemes("desktop-attachment-reader-text", window: host)
+        let contrast = accessibilitySettings.isolatedCaptureOverrideValue
+        let motion = accessibilitySettings.isolatedReduceMotionOverrideValue
+        defer { accessibilitySettings.setIsolatedCaptureOverrides(highContrast: contrast, reduceMotion: motion) }
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: true, reduceMotion: motion)
+        try await captureWindowThemes("desktop-attachment-reader-text-contrast", window: host)
+        passed.append("offscreen TXT uses a native selectable, wrapped and read-only text view and enlarges from 16 to 18 pt; standard and increased contrast captured")
+    }
+
     private func verifyQuickPreviewWorkflow() async throws {
-        let sources = try UISmokeAttachmentMedia.make(in: configuration.homeURL.appendingPathComponent("QuickPreviewMedia"))
+        let sources = try UISmokeAttachmentMedia.make(in: configuration.homeURL.appendingPathComponent("QuickPreviewMedia"),
+                                                      realisticPreview: true)
         let originals = try sources.map { try Data(contentsOf: $0) }
         let token = UUID()
         let began = await store.beginAttachmentDraft(token)
@@ -2267,61 +2757,10 @@ final class DesktopSmokeRuntime {
         let before = try Data(contentsOf: dataURL)
         let ownedTreeBefore = try attachmentTreeSnapshot()
 
-        try await press("desktop.attachments.open.\(event.id).\(files[0].id)")
-        let firstSheet = try await requireNativeSheet(host: host, paneID: "desktop.attachments.pane", size: NSSize(width: 640, height: 560))
-        for index in 0..<3 {
-            if index > 0 { try await press("desktop.attachment.preview.next") }
-            try await requireNativePreview(event: event, attachment: files[index], index: index, surface: "desktop", window: firstSheet)
-            try await captureWindowThemes("desktop-quick-preview-\(index)", window: firstSheet)
-        }
-        for _ in 0..<(files.count + 3) { _ = controls.press("desktop.attachment.preview.next") }
-        try await requireNativePreview(event: event, attachment: files[14], index: 14, surface: "desktop", window: firstSheet)
-        try await wait("last quick-preview file disables Next") {
-            self.controls.entries["desktop.attachment.preview.next"]?.isEnabled == false
-        }
-        try require(!controls.press("desktop.attachment.preview.next"), "Next escaped the saved attachment array")
-        try await press("desktop.attachment.preview.back")
-        try await requireNativeSheetDismissal(firstSheet, host: host, description: "direct quick preview close")
-        do {
-            try await wait("direct preview restores saved detail controls") {
-                self.controls.entries["desktop.detail.edit"]?.isEnabled == true
-                    && self.controls.entries["desktop.settings"]?.isEnabled == true
-                    && self.controls.entries["desktop.panel"]?.isEnabled == true
-                    && self.controls.value("desktop.attachment.preview") == nil
-                    && self.controls.value("desktop.inspector") == event.id.uuidString
-                    && host.attachedSheet == nil && !firstSheet.isVisible && firstSheet.sheetParent == nil
-                    && host.contentView.map { self.nativeQuickLookViews(in: $0).isEmpty } == true
-                    && firstSheet.contentView.map { self.nativeQuickLookViews(in: $0).isEmpty } != false
-            }
-        } catch {
-            try? writePreviewDismissalDiagnostic(eventID: event.id, host: host, sheet: firstSheet)
-            throw error
-        }
-        try writePreviewDismissalDiagnostic(eventID: event.id, host: host, sheet: firstSheet)
-
-        try await press("desktop.attachments.all.\(event.id)")
-        try await expect("desktop.attachments.list.\(event.id)", "15/15")
-        try await verifyPreviewLibraryScrollRetention(event: event, host: host)
-        try await replaceFocusedText(control: "desktop.attachments.list.search.\(event.id)", text: "материал 15")
-        try await expect("desktop.attachments.list.\(event.id)", "1/15")
-        let searchResponder = NSApp.keyWindow?.firstResponder
-        try await press("desktop.attachments.list.open.\(event.id).\(files[14].id)")
-        let librarySheet = try await requireNativeSheet(host: host, paneID: "desktop.attachments.pane", size: NSSize(width: 640, height: 560))
-        try await requireNativePreview(event: event, attachment: files[14], index: 14, surface: "desktop", window: librarySheet)
-        try require(controls.entries["desktop.attachments.list.search.\(event.id)"]?.isEnabled == false,
-                    "hidden library search remains interactive behind quick preview")
-        try require(NSApp.keyWindow?.firstResponder !== searchResponder,
-                    "quick preview left keyboard focus inside its hidden library search")
-        try await press("desktop.attachment.preview.previous")
-        try await requireNativePreview(event: event, attachment: files[13], index: 13, surface: "desktop", window: librarySheet)
-        try await press("desktop.attachment.preview.back")
-        _ = try await requireNativeSheet(host: host, paneID: "desktop.attachments.pane", size: NSSize(width: 540, height: 540))
-        try await expect("desktop.attachments.list.search.\(event.id)", "материал 15")
-        try await expect("desktop.attachments.list.\(event.id)", "1/15")
-        try await press("desktop.attachments.list.close.\(event.id)")
-        try await requireNativeSheetDismissal(librarySheet, host: host, description: "library after quick preview close")
+        try await verifyDesktopReaderDocuments(event: event, host: host)
+        try await verifyDesktopReaderSidebar(event: event, host: host)
         let afterDesktop = try Data(contentsOf: dataURL)
-        try require(afterDesktop == before, "desktop quick preview changed event JSON")
+        try require(afterDesktop == before, "desktop reader changed event JSON")
 
         try await press("desktop.panel")
         if controls.value("panel.attachments.toggle.\(event.id)") != "expanded" {
@@ -2392,96 +2831,235 @@ final class DesktopSmokeRuntime {
 
         try await press("desktop.open")
         try await press("desktop.attachments.all.\(event.id)")
-        try await press("desktop.attachments.list.open.\(event.id).\(files[0].id)")
-        let removalSheet = try await requireNativeSheet(host: host, paneID: "desktop.attachments.pane", size: NSSize(width: 640, height: 560))
-        try await requireNativePreview(event: event, attachment: files[0], index: 0, surface: "desktop", window: removalSheet)
+        try await requireDesktopReaderSelection(files[0], index: 0, count: files.count, renderer: "image", host: host)
         event.attachments.removeFirst()
         let removed = await store.save(event, primary: true, requireExisting: true)
         try require(removed, "cannot remove previewed owned copy through the shared Store")
-        try await wait("current-file removal closes preview back to its mounted library") {
-            self.controls.entries["desktop.attachment.preview"] == nil
-                && self.controls.value("desktop.attachments.list.\(event.id)") == "14/14"
-        }
-        try await press("desktop.attachments.list.open.\(event.id).\(files[1].id)")
-        try await requireNativePreview(event: event, attachment: files[1], index: 0, surface: "desktop", window: removalSheet)
+        try await requireDesktopReaderReturn(host: host, ownerID: event.id)
+        try await press("desktop.attachments.all.\(event.id)")
+        try await requireDesktopReaderSelection(files[1], index: 0, count: event.attachments.count, renderer: "pdf", host: host)
         let deleted = await store.delete(event.id)
         try require(deleted, "cannot delete preview owner")
-        try await requireNativeSheetDismissal(removalSheet, host: host, description: "removed quick preview owner")
         let attachmentRoot = configuration.homeURL.appendingPathComponent("Application Support/CountdownManager/Attachments")
         let ownedFolders = files.map { attachmentRoot.appendingPathComponent($0.id.uuidString) }
         do {
-            try await wait("owner deletion releases presentation, identity and all owned copies") {
+            try await wait("owner deletion releases reader, identity and all owned copies") {
                 let selected = self.controls.value("desktop.inspector").flatMap(UUID.init(uuidString:))
                 let active = self.store.active
                 let selectionIsValid = active.isEmpty ? selected == nil : active.contains { $0.id == selected }
-                return self.nativePreviewPresentationIsAbsent(host: host, sheet: removalSheet)
+                return self.desktopReaderIsAbsent(host: host)
                     && !self.store.data.items.contains(where: { $0.id == event.id })
                     && !active.contains(where: { $0.id == event.id }) && selectionIsValid
                     && ownedFolders.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }
             }
         } catch {
             try? writePreviewOwnerCleanupReceipt(name: "desktop-preview-owner-deletion", eventID: event.id,
-                                                  ownerStore: store, host: host, sheet: removalSheet,
-                                                  ownedFolders: ownedFolders)
+                                                  ownerStore: store, host: host, ownedFolders: ownedFolders)
             throw error
         }
         let afterSources = try sources.map { try Data(contentsOf: $0) }
         try require(afterSources == originals, "quick preview workflow modified original media")
         try writePreviewOwnerCleanupReceipt(name: "desktop-preview-owner-deletion", eventID: event.id,
-                                              ownerStore: store, host: host, sheet: removalSheet,
+                                              ownerStore: store, host: host,
                                               ownedFolders: ownedFolders, sourceBytesUnchanged: afterSources == originals)
-        passed.append("current-file removal returns to origin; owner deletion releases preview identity, native presentation/renderers and all owned copies while preserving originals")
+        passed.append("current-file removal restores the same mounted card; owner deletion releases renderer and owned copies while preserving originals")
         try await verifyPreviewExpiryFixture(source: sources[0])
+        try await verifyRecordAttachmentReader(source: sources[4], host: host)
     }
 
-    private func verifyPreviewLibraryScrollRetention(event: Countdown, host: NSWindow) async throws {
-        let sheet = try await requireNativeSheet(host: host, paneID: "desktop.attachments.pane",
-                                                 size: NSSize(width: 540, height: 540))
-        let content = try value(sheet.contentView, "unfiltered attachment library content")
-        let scroll = try value(nativeScroll(in: content), "unfiltered attachment library native scroll")
-        let document = try value(scroll.documentView, "unfiltered attachment library document")
-        let last = try value(event.attachments.last, "last saved attachment for library scroll")
-        let openID = "desktop.attachments.list.open.\(event.id).\(last.id)"
-        try await expect("desktop.attachments.list.search.\(event.id)", "")
-        try scrollBrowser(scroll, toEnd: true)
-        try await wait("the last saved file is visible at a nonzero library offset") {
-            guard let row = self.controls.frame(openID) else { return false }
-            let viewport = scroll.contentView.convert(scroll.contentView.bounds, to: content)
-            return scroll.contentView.bounds.minY > 1 && viewport.insetBy(dx: -1, dy: -1).contains(row)
+    private func verifyDesktopReaderDocuments(event: Countdown, host: NSWindow) async throws {
+        let preview = "desktop.attachment.preview"
+        let document = "desktop.attachment.document"
+        let files = event.attachments
+        try await press("desktop.attachments.open.\(event.id).\(files[0].id)")
+        try await requireDesktopReaderSelection(files[0], index: 0, count: files.count, renderer: "image", host: host)
+        try require(!controls.press(preview + ".previous"), "previous file escaped the first position")
+        let original = try value(await store.attachmentThumbnailURL(files[0], eventID: event.id), "owned image file")
+        let imageSource = try value(CGImageSourceCreateWithURL(original as CFURL, nil), "image fixture source")
+        let dimensions = try value(CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any], "image size")
+        let width = try value(dimensions[kCGImagePropertyPixelWidth] as? Int, "image pixel width")
+        let height = try value(dimensions[kCGImagePropertyPixelHeight] as? Int, "image pixel height")
+        try await requireActualSizeReaderImage(host: host, width: width, height: height)
+        try await press(document + ".fit-width")
+        try await captureWindowThemes("desktop-attachment-reader-image", window: host)
+
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[1], index: 1, count: files.count, renderer: "pdf", host: host)
+        let content = try value(host.contentView, "desktop attachment reader native content")
+        let pdf = try value(nativeViews(PDFView.self, in: content).first, "PDFKit view")
+        try await expect(document + ".page", "1/2")
+        let firstPage = try value(pdf.document?.page(at: 0), "native PDF first page")
+        let secondPage = try value(pdf.document?.page(at: 1), "native PDF second page")
+        let nativeText = try value(firstPage.string, "PDF native page text")
+        try require(nativeText.contains("Условия печати"), "PDF reader lost the actual indexed text")
+        try await wait("PDF fits the wider landscape page from the start of the document") {
+            self.readerViewportCentersPage(firstPage, in: pdf) && self.pdfPageFitsWidth(secondPage, in: pdf)
         }
-        let before = scroll.contentView.bounds
-        let documentWidth = document.bounds.width
+        let fitScale = pdf.scaleFactor
+        try await press(document + ".zoom-in")
+        try await wait("PDF zoom increases the actual native PDF scale") { pdf.scaleFactor > fitScale + 0.02 }
+        try await press(document + ".fit-width")
+        try await wait("PDF fit width restores the native reading scale") { abs(pdf.scaleFactor - fitScale) < 0.03 }
+        try await captureWindowThemes("desktop-attachment-reader-pdf", window: host)
+        pdf.go(to: secondPage)
+        try await expect(document + ".page", "2/2")
+        try require(abs(pdf.scaleFactor - fitScale) < 0.001, "page navigation changed the document-wide PDF fit")
+
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[2], index: 2, count: files.count, renderer: "quick-look", host: host)
+        try await requireQuickLookBinding(for: files[2], eventID: event.id, in: host)
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[3], index: 3, count: files.count, renderer: "quick-look", host: host)
+        try await requireQuickLookBinding(for: files[3], eventID: event.id, in: host)
+
+        try await press(preview + ".next")
+        try await requireDesktopReaderSelection(files[4], index: 4, count: files.count, renderer: "text", host: host)
+        let reader = try value(nativeViews(NSTextView.self, in: content).first { !$0.isFieldEditor && $0.string.contains("Заказ 0412") },
+                               "native correspondence text view")
+        try require(!reader.isEditable && reader.isSelectable && reader.textContainer?.widthTracksTextView == true,
+                    "text needs to wrap at the reader width and support selection without editing")
+        let selection = (reader.string as NSString).range(of: "Заказ 0412")
+        reader.setSelectedRange(selection)
+        try require(reader.selectedRange() == selection, "read-only selection could not select actual source text")
+        let initialSize = try value(Double(controls.value(document + ".scale") ?? ""), "rendered text size")
+        try require(initialSize >= 14, "text opens below a legible default size")
+        try await press(document + ".zoom-in")
+        try await wait("larger reading text reports increased size") {
+            (Double(self.controls.value(document + ".scale") ?? "") ?? 0) > initialSize
+        }
+        try await replaceFocusedText(control: document + ".text-search", text: "экземпляр", inputWindow: host)
+        try await expect(document + ".match-status", "1/3")
+        try await press(document + ".next-match")
+        try await expect(document + ".match-status", "2/3")
+        try await press(document + ".previous-match")
+        try await expect(document + ".match-status", "1/3")
+        try await captureWindowThemes("desktop-attachment-reader-text", window: host)
+        try await press(preview + ".back")
+        try await requireDesktopReaderReturn(host: host, ownerID: event.id)
+        passed.append("desktop reader uses the full window and displays native PDF text with fit width, zoom and page navigation; full-size scrollable raster; selectable wrapped text with font scaling/search; and non-autostart Quick Look fallback")
+    }
+
+    private func requireActualSizeReaderImage(host: NSWindow, width: Int, height: Int) async throws {
+        try await press("desktop.attachment.document.actual-size")
+        try await expect("desktop.attachment.document.scale", "100")
+        func imageScroll() -> NSScrollView? {
+            guard let content = host.contentView else { return nil }
+            return self.nativeScrolls(in: content).first { scroll in
+                guard let canvas = scroll.documentView,
+                      let image = self.nativeViews(NSImageView.self, in: canvas).first else { return false }
+                return abs(image.frame.width - CGFloat(width)) < 1 && abs(image.frame.height - CGFloat(height)) < 1
+                    && scroll.contentSize.width < image.frame.width && scroll.contentSize.height < image.frame.height
+            }
+        }
+        try await wait("100% shows the full raster at actual size inside a scrollable viewport") { imageScroll() != nil }
+        let scroll = try value(imageScroll(), "actual-size raster scroll view")
+        try await requireImageAxisMovement(scroll, horizontal: true)
+        try await requireImageAxisMovement(scroll, horizontal: false)
+        try await expect("desktop.attachment.document.scale", "100")
+    }
+
+    private func requireImageAxisMovement(_ scroll: NSScrollView, horizontal: Bool) async throws {
+        let clip = scroll.contentView
+        func offset() -> CGFloat { horizontal ? clip.bounds.minX : clip.bounds.minY }
+        let baseline = offset()
+        // Depending on the retained position an axis can start against either edge.
+        for direction: Int32 in [-60, 60] {
+            let event = try makePreciseReaderScroll(vertical: horizontal ? 0 : direction, horizontal: horizontal ? direction : 0)
+            for _ in 0..<3 {
+                scroll.scrollWheel(with: event)
+                try await Task.sleep(nanoseconds: 20_000_000)
+                if abs(offset() - baseline) > 1 { return }
+            }
+        }
+        try require(false, "native pixel scrolling did not move the actual-size image on the \(horizontal ? "horizontal" : "vertical") axis")
+    }
+
+    private func verifyDesktopReaderSidebar(event: Countdown, host: NSWindow) async throws {
+        let preview = "desktop.attachment.preview"
+        let document = "desktop.attachment.document"
+        let list = "desktop.attachments.list"
+        let files = event.attachments
+        try await press("desktop.attachments.all.\(event.id)")
+        try await requireDesktopReaderSelection(files[0], index: 0, count: files.count, renderer: "image", host: host)
+        try await expect("\(list).\(event.id)", "15/15")
+        let beforeWidth = try value(controls.frame(preview + ".canvas"), "reader canvas before sidebar collapse").width
+        try await press(preview + ".sidebar")
+        try await expect(preview + ".sidebar", "hidden")
+        try await wait("sidebar collapse widens the document canvas and removes sidebar controls") {
+            (self.controls.frame(preview + ".canvas")?.width ?? 0) > beforeWidth + 100
+                && self.controls.entries["\(list).search.\(event.id)"]?.isEnabled != true
+        }
+        try await press(preview + ".sidebar")
+        try await expect(preview + ".sidebar", "visible")
+        try await verifyReaderSidebarScrollRetention(event: event, host: host)
+        try await replaceFocusedText(control: "\(list).search.\(event.id)", text: "материал 15", inputWindow: host)
+        try await expect("\(list).\(event.id)", "1/15")
+        try await press("\(list).open.\(event.id).\(files[14].id)")
+        try await requireDesktopReaderSelection(files[14], index: 14, count: files.count, renderer: "text", host: host)
+        try require(!controls.press(preview + ".next"), "next file escaped the last position")
+        try await press(preview + ".previous")
+        try await requireDesktopReaderSelection(files[13], index: 13, count: files.count, renderer: "text", host: host)
+        try await expect("\(list).search.\(event.id)", "материал 15")
+        try await expect("\(list).\(event.id)", "1/15")
+        try require(controls.entries["\(list).search.\(event.id)"]?.isEnabled == true,
+                    "file switching left the visible sidebar inactive")
+        try await expect(document, "text")
+        try await press(preview + ".back")
+        try await requireDesktopReaderReturn(host: host, ownerID: event.id)
+        passed.append("collapse expands document area; filename filter stays active while reading; previous/next span the full saved order and stop at its ends")
+    }
+
+    private func verifyReaderSidebarScrollRetention(event: Countdown, host: NSWindow) async throws {
+        let list = "desktop.attachments.list"
+        let viewportID = "\(list).scroll.\(event.id)"
+        let content = try value(host.contentView, "reader host content")
+        try await wait("reader mounts the sidebar scroll area") {
+            (self.controls.frame(viewportID)?.height ?? 0) > 0
+        }
+        let viewport = try value(controls.frame(viewportID), "reader sidebar viewport")
+        let sidebar = try value(nativeScrolls(in: content).first { scroll in
+            abs(scroll.bounds.width - viewport.width) < 3 && abs(scroll.bounds.height - viewport.height) < 3
+        }, "reader sidebar scroll")
+        let last = try value(event.attachments.last, "last saved attachment in reader")
+        let openID = "\(list).open.\(event.id).\(last.id)"
+        try scrollBrowser(sidebar, toEnd: true)
+        try await wait("last file mounts at a nonzero sidebar offset") {
+            sidebar.contentView.bounds.minY > 1 && self.controls.entries[openID]?.isEnabled == true
+        }
+        let offset = sidebar.contentView.bounds.minY
         try await press(openID)
-        try await requireNativePreview(event: event, attachment: last, index: event.attachments.count - 1,
-                                       surface: "desktop", window: sheet)
+        try await requireDesktopReaderSelection(last, index: event.attachments.count - 1,
+                                                count: event.attachments.count, renderer: "text", host: host)
+        try require(sidebar.window === host && abs(sidebar.contentView.bounds.minY - offset) < 1,
+                    "choosing a file replaced or reset the sidebar: \(offset) → \(sidebar.contentView.bounds.minY)")
+    }
+
+    private func verifyRecordAttachmentReader(source: URL, host: NSWindow) async throws {
+        let draft = UUID()
+        let began = await store.beginRecordAttachmentDraft(draft)
+        try require(began, "cannot prepare undated attachment fixture")
+        let file = try value(await store.importAttachment(from: source, draftID: draft), "record text attachment")
+        let record = UndatedRecord(title: "Переписка о тираже", attachments: [file])
+        let saved = await store.saveRecord(record)
+        await store.discardAttachmentDraft(draft)
+        try require(saved, "cannot save an undated owner with an attachment")
+        let copy = try value(await store.attachmentThumbnailURL(file, recordID: record.id), "record-owned reader copy")
+        let before = try Data(contentsOf: copy)
+        let recordsURL = configuration.homeURL.appendingPathComponent("Application Support/CountdownManager/records.json")
+        let beforeRecords = try Data(contentsOf: recordsURL)
+        try await press("desktop.section.records")
+        try await press("desktop.record.\(record.id)")
+        try await press("desktop.attachments.open.\(record.id).\(file.id)")
+        try await requireDesktopReaderSelection(file, index: 0, count: 1, renderer: "text", host: host)
+        try await captureWindowThemes("desktop-record-attachment-reader", window: host)
         try await press("desktop.attachment.preview.back")
-        _ = try await requireNativeSheet(host: host, paneID: "desktop.attachments.pane",
-                                         size: NSSize(width: 540, height: 540))
-        try await expect("desktop.attachments.list.search.\(event.id)", "")
-        try await expect("desktop.attachments.list.\(event.id)", "15/15")
-        var restoredScroll: NSScrollView?
-        try await wait("preview Back retains the actual nonzero library offset and document width") {
-            guard let currentContent = sheet.contentView,
-                  let currentScroll = self.nativeScroll(in: currentContent),
-                  let currentDocument = currentScroll.documentView else { return false }
-            restoredScroll = currentScroll
-            let after = currentScroll.contentView.bounds
-            return after.minY > 1 && abs(after.minX - before.minX) < 0.75 && abs(after.minY - before.minY) < 0.75
-                && abs(after.width - before.width) < 0.75 && abs(after.height - before.height) < 0.75
-                && abs(currentDocument.bounds.width - documentWidth) < 0.75
-        }
-        let currentScroll = try value(restoredScroll, "current library scroll after preview Back")
-        let currentDocument = try value(currentScroll.documentView, "current library document after preview Back")
-        let observation: [String: Any] = [
-            "beforeClip": [before.minX, before.minY, before.width, before.height],
-            "afterClip": [currentScroll.contentView.bounds.minX, currentScroll.contentView.bounds.minY,
-                          currentScroll.contentView.bounds.width, currentScroll.contentView.bounds.height],
-            "beforeDocumentWidth": documentWidth, "afterDocumentWidth": currentDocument.bounds.width,
-            "query": controls.value("desktop.attachments.list.search.\(event.id)") ?? "missing"
-        ]
-        try JSONSerialization.data(withJSONObject: observation, options: [.prettyPrinted, .sortedKeys])
-            .write(to: configuration.homeURL.appendingPathComponent("desktop-preview-library-scroll-return.json"))
-        passed.append("preview Back preserves an unfiltered fifteen-file library's nonzero native scroll offset and document width")
+        try await requireDesktopReaderReturn(host: host, ownerID: record.id)
+        let copiedBytes = try Data(contentsOf: copy)
+        let recordBytes = try Data(contentsOf: recordsURL)
+        try require(copiedBytes == before && recordBytes == beforeRecords,
+                    "record reading changed its owned file or saved record")
+        try await press("desktop.section.events")
+        passed.append("same desktop reader opens an undated record's own file and returns to its record without touching JSON or file bytes")
     }
 
     private func verifyPreviewExpiryFixture(source: URL) async throws {
@@ -2529,31 +3107,22 @@ final class DesktopSmokeRuntime {
             self.controls.entries[prefix + "desktop.detail.\(expiring.id)"] != nil
         }
         try await press(prefix + "desktop.attachments.open.\(expiring.id).\(attachment.id)")
-        let sheet = try await requireNativeSheet(host: window, paneID: prefix + "desktop.attachments.pane",
-                                                 size: NSSize(width: 640, height: 560))
-        try await expect(prefix + "desktop.attachment.preview", attachment.id.uuidString)
-        try await expect(prefix + "desktop.attachment.preview.canvas", "native-preview-requested")
-        try await wait("controlled-clock preview owns its native renderer") {
-            guard let content = sheet.contentView else { return false }
-            let previews = self.nativeQuickLookViews(in: content)
-            guard previews.count == 1, let file = previews.first?.previewItem as? NSURL else { return false }
-            return (file as URL).standardizedFileURL == copy.standardizedFileURL
-        }
-        try await captureWindowThemes("desktop-quick-preview-before-controlled-expiry", window: sheet)
+        try await requireDesktopReaderSelection(attachment, index: 0, count: 1, renderer: "image", host: window, scope: prefix)
+        try await captureWindowThemes("desktop-attachment-reader-before-controlled-expiry", window: window)
         now = try value(Day.calendar.date(byAdding: .day, value: 1, to: now), "advanced civil-day clock")
         fixture.refresh()
         let ownedFolders = [copy.deletingLastPathComponent()]
         do {
-            try await wait("clock expiry removes the owner, renderer and attached preview") {
+            try await wait("clock expiry removes the owner, renderer and in-window reader") {
                 !fixture.hasPendingPersistence && !fixture.active.contains(where: { $0.id == expiring.id })
                     && !fixture.data.items.contains(where: { $0.id == expiring.id })
-                    && self.nativePreviewPresentationIsAbsent(host: window, sheet: sheet, scope: prefix)
+                    && self.desktopReaderIsAbsent(host: window, scope: prefix)
                     && self.controls.value(prefix + "desktop.inspector") == survivor.id.uuidString
                     && ownedFolders.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) }
             }
         } catch {
             try? writePreviewOwnerCleanupReceipt(name: "desktop-preview-controlled-expiry", eventID: expiring.id,
-                                                  ownerStore: fixture, host: window, sheet: sheet, scope: prefix,
+                                                  ownerStore: fixture, host: window, scope: prefix,
                                                   ownedFolders: ownedFolders)
             throw error
         }
@@ -2562,9 +3131,9 @@ final class DesktopSmokeRuntime {
         try require(durable.items == [survivor] && afterSource == sourceBytes,
                     "controlled-clock expiry changed survivor metadata or the original photo")
         try writePreviewOwnerCleanupReceipt(name: "desktop-preview-controlled-expiry", eventID: expiring.id,
-                                              ownerStore: fixture, host: window, sheet: sheet, scope: prefix,
+                                              ownerStore: fixture, host: window, scope: prefix,
                                               ownedFolders: ownedFolders, sourceBytesUnchanged: afterSource == sourceBytes)
-        try await captureWindowThemes("desktop-quick-preview-after-controlled-expiry", window: window)
+        try await captureWindowThemes("desktop-attachment-reader-after-controlled-expiry", window: window)
         passed.append("hosted native injected-clock expiry closes the real preview and cleans only expired owned copies; system-midnight/Spaces remain separate manual acceptance")
     }
 
@@ -2575,7 +3144,50 @@ final class DesktopSmokeRuntime {
         try await expect(prefix + ".name", attachment.name)
         try await expect(prefix + ".position", "\(index + 1)/\(event.attachments.count)")
         try await expect(prefix + ".canvas", "native-preview-requested")
-        let expectedURL = await store.attachmentThumbnailURL(attachment, eventID: event.id)
+        try await requireQuickLookBinding(for: attachment, eventID: event.id, in: window)
+        try require(controls.entries[prefix + ".external"]?.isEnabled == true,
+                    "valid resolved file does not expose explicit external opening")
+    }
+
+    private func requireDesktopReaderSelection(
+        _ attachment: EventAttachment, index: Int, count: Int, renderer: String, host: NSWindow, scope: String = ""
+    ) async throws {
+        let preview = scope + "desktop.attachment.preview"
+        try await expect(preview, attachment.id.uuidString)
+        try await expect(preview + ".name", attachment.name)
+        try await expect(preview + ".position", "\(index + 1)/\(count)")
+        try await expect(preview + ".canvas", "ready")
+        try await expect(scope + "desktop.attachment.document", renderer)
+        if renderer == "pdf" {
+            try await wait("selected PDF mounts its native view") {
+                guard let content = host.contentView else { return false }
+                return self.nativeViews(PDFView.self, in: content).contains {
+                    $0.document?.documentURL?.deletingLastPathComponent().lastPathComponent == attachment.id.uuidString
+                }
+            }
+        }
+        try await wait("reader fills the existing desktop window and exposes explicit external opening") {
+            guard let root = self.controls.frame(scope + "desktop.attachments.reader"),
+                  let content = host.contentView else { return false }
+            return host.attachedSheet == nil && root.width > content.bounds.width * 0.9
+                && root.height > content.bounds.height * 0.8 && self.controls.entries[preview + ".external"]?.isEnabled == true
+        }
+    }
+
+    private func requireDesktopReaderReturn(host: NSWindow, ownerID: UUID) async throws {
+        try await wait("Back restores the same mounted owner and releases desktop document controls") {
+            let eventRestored = self.controls.value("desktop.inspector") == ownerID.uuidString
+                && self.controls.entries["desktop.detail.edit"]?.isEnabled == true
+            let recordRestored = self.controls.frame("desktop.record.detail.\(ownerID)") != nil
+                && self.controls.entries["desktop.record.detail.edit"]?.isEnabled == true
+            return self.desktopReaderIsAbsent(host: host) && (eventRestored || recordRestored)
+                && self.controls.entries["desktop.settings"]?.isEnabled == true
+                && self.controls.entries["desktop.panel"]?.isEnabled == true
+        }
+    }
+
+    private func requireQuickLookBinding(for attachment: EventAttachment, eventID: UUID, in window: NSWindow) async throws {
+        let expectedURL = await store.attachmentThumbnailURL(attachment, eventID: eventID)
         try await wait("one native Quick Look view is bound to the current local copy") {
             guard let content = window.contentView else { return false }
             let previews = self.nativeQuickLookViews(in: content)
@@ -2584,25 +3196,27 @@ final class DesktopSmokeRuntime {
             return (url as URL).standardizedFileURL == expectedURL?.standardizedFileURL
                 && !preview.autostarts && preview.bounds.width > 0 && preview.bounds.height > 0
         }
-        try require(controls.entries[prefix + ".external"]?.isEnabled == true,
-                    "valid resolved file does not expose explicit external opening")
+    }
+
+    private func nativeViews<View: NSView>(_ type: View.Type, in view: NSView) -> [View] {
+        let own = (view as? View).map { [$0] } ?? []
+        return own + view.subviews.flatMap { nativeViews(type, in: $0) }
     }
 
     private func nativeQuickLookViews(in view: NSView) -> [QLPreviewView] {
-        let own = (view as? QLPreviewView).map { [$0] } ?? []
-        return own + view.subviews.flatMap { nativeQuickLookViews(in: $0) }
+        nativeViews(QLPreviewView.self, in: view)
     }
 
-    private func nativePreviewPresentationIsAbsent(host: NSWindow, sheet: NSWindow, scope: String = "") -> Bool {
-        host.isVisible && host.attachedSheet == nil && !sheet.isVisible && sheet.sheetParent == nil
+    private func desktopReaderIsAbsent(host: NSWindow, scope: String = "") -> Bool {
+        host.attachedSheet == nil && controls.entries[scope + "desktop.attachments.reader"] == nil
             && controls.value(scope + "desktop.attachment.preview") == nil
-            && host.contentView.map { nativeQuickLookViews(in: $0).isEmpty } == true
-            && sheet.contentView.map { nativeQuickLookViews(in: $0).isEmpty } != false
+            && controls.entries[scope + "desktop.attachment.document"] == nil
+            && host.contentView.map { nativeQuickLookViews(in: $0).isEmpty && nativeViews(PDFView.self, in: $0).isEmpty } == true
     }
 
     private func writePreviewOwnerCleanupReceipt(
         name: String, eventID: UUID, ownerStore: Store,
-        host: NSWindow, sheet: NSWindow, scope: String = "",
+        host: NSWindow, scope: String = "",
         ownedFolders: [URL], sourceBytesUnchanged: Bool? = nil
     ) throws {
         var observation: [String: Any] = [
@@ -2611,11 +3225,9 @@ final class DesktopSmokeRuntime {
             "activeIDs": ownerStore.active.map { $0.id.uuidString },
             "selectedID": controls.value(scope + "desktop.inspector") ?? "nil",
             "hasPendingPersistence": ownerStore.hasPendingPersistence,
-            "presentationAbsent": nativePreviewPresentationIsAbsent(host: host, sheet: sheet, scope: scope),
+            "presentationAbsent": desktopReaderIsAbsent(host: host, scope: scope),
             "hostVisible": host.isVisible, "hostHasAttachedSheet": host.attachedSheet != nil,
-            "retainedSheetVisible": sheet.isVisible, "retainedSheetHasParent": sheet.sheetParent != nil,
             "hostNativeRendererCount": host.contentView.map { nativeQuickLookViews(in: $0).count } ?? 0,
-            "retainedSheetNativeRendererCount": sheet.contentView.map { nativeQuickLookViews(in: $0).count } ?? 0,
             "previewIdentity": controls.value(scope + "desktop.attachment.preview") ?? "nil",
             "cachedPreviewRegistryRecord": controls.entries[scope + "desktop.attachment.preview"] != nil,
             "cachedLibraryRegistryRecord": controls.entries[scope + "desktop.attachments.list.\(eventID)"] != nil,
@@ -2627,32 +3239,9 @@ final class DesktopSmokeRuntime {
             .write(to: configuration.homeURL.appendingPathComponent(name + ".json"))
     }
 
-    private func writePreviewDismissalDiagnostic(eventID: UUID, host: NSWindow, sheet: NSWindow) throws {
-        let describe = { (id: String) -> [String: Any] in
-            let entry = self.controls.entries[id]
-            let frame = self.controls.frame(id)
-            return ["id": id, "exists": entry != nil, "isEnabled": entry?.isEnabled ?? false,
-                    "hasAction": entry?.action != nil, "value": self.controls.value(id) ?? "nil",
-                    "frame": frame.map { [$0.minX, $0.minY, $0.width, $0.height] } ?? []]
-        }
-        let previewIDs = controls.ids(withPrefix: "desktop.attachment.preview")
-        let parentIDs = ["desktop.detail.edit", "desktop.settings", "desktop.panel", "desktop.inspector",
-                         "desktop.attachments.pane", "desktop.attachments.all.\(eventID)"]
-        let observation: [String: Any] = [
-            "hostVisible": host.isVisible, "hostIsKey": host.isKeyWindow,
-            "hostHasAttachedSheet": host.attachedSheet != nil,
-            "retainedSheetVisible": sheet.isVisible, "retainedSheetHasParent": sheet.sheetParent != nil,
-            "parentControls": parentIDs.map(describe), "previewControls": previewIDs.map(describe),
-            "hostNativeRendererCount": host.contentView.map { nativeQuickLookViews(in: $0).count } ?? -1,
-            "retainedSheetNativeRendererCount": sheet.contentView.map { nativeQuickLookViews(in: $0).count } ?? -1,
-            "selectedEvent": controls.value("desktop.inspector") ?? "nil"
-        ]
-        try JSONSerialization.data(withJSONObject: observation, options: [.prettyPrinted, .sortedKeys])
-            .write(to: configuration.homeURL.appendingPathComponent("desktop-preview-dismissal-diagnostic.json"))
-    }
-
-    private func attachmentTreeSnapshot() throws -> [String: Data] {
-        let root = configuration.homeURL.appendingPathComponent("Application Support/CountdownManager/Attachments")
+    private func attachmentTreeSnapshot(in directory: String = "Attachments") throws -> [String: Data] {
+        let root = configuration.homeURL.appendingPathComponent("Application Support/CountdownManager")
+            .appendingPathComponent(directory, isDirectory: true)
         let enumerator = try value(FileManager.default.enumerator(at: root,
                                                                   includingPropertiesForKeys: [.isRegularFileKey]),
                                    "owned attachment file inventory")
@@ -4181,7 +4770,7 @@ final class DesktopSmokeRuntime {
         let inspector = try value(split.arrangedSubviews.last, "attachment summary inspector")
         try scrollBrowser(try value(nativeScroll(in: inspector), "attachment summary scroll"), toEnd: true)
         try await captureThemes("desktop-attachment-previews-four")
-        try await verifyAttachmentLibrary(event: event, surface: "desktop", host: window)
+        try await verifyDesktopAttachmentLibrary(event: event, host: window)
         try await requireAttachmentShelf(eventID: event.id, attachments: Array(attachments.prefix(4)))
         let afterDesktopSearch = try Data(contentsOf: dataURL)
         try require(afterDesktopSearch == durableBytes && store.active.first(where: { $0.id == event.id }) == event,
@@ -4283,7 +4872,7 @@ final class DesktopSmokeRuntime {
         let afterMiniEditorCancel = try Data(contentsOf: dataURL)
         try require(afterMiniEditorCancel == durableBytes,
                     "mini thumbnail editor Cancel changed durable attachment data")
-        try await verifyAttachmentLibrary(event: event, surface: "panel", host: mini)
+        try await verifyMiniAttachmentLibrary(event: event, host: mini)
         try await expect("panel.attachments.toggle.\(event.id)", "expanded")
         try await requireAttachmentShelf(eventID: event.id, attachments: Array(attachments.prefix(3)), surface: "panel")
         let afterMiniSearch = try Data(contentsOf: dataURL)
@@ -4301,26 +4890,64 @@ final class DesktopSmokeRuntime {
         try await verifyRemovedDesktopLibraryOwner(sources: Array(sources.prefix(5)))
         let unchanged = try sources.map { try Data(contentsOf: $0) }
         try require(originalBytes == unchanged, "thumbnail/list workflow modified source media")
-        passed.append("0/1/3/4/6/15 attachments: hidden empty sections, desktop two-column/mini three-column shelves and searchable native desktop sheet with close/reopen, mini Back and owner-removal cleanup")
+        passed.append("0/1/3/4/6/15 attachments: hidden empty sections, desktop two-column/mini three-column shelves and searchable desktop reader sidebar with close/reopen, mini Back and owner-removal cleanup")
         passed.append("note/preparation/files order and matching headings; both editors show 36pt previews and aligned names, while editor15/15 admission guard, fourteen-file retry and Cancel preserve durable fifteen files")
     }
 
-    private func verifyAttachmentLibrary(event: Countdown, surface: String, host: NSWindow) async throws {
-        let prefix = surface + ".attachments.list"
-        try await press("\(surface).attachments.all.\(event.id)")
+    private func verifyDesktopAttachmentLibrary(event: Countdown, host: NSWindow) async throws {
+        let list = "desktop.attachments.list"
+        let search = "\(list).search.\(event.id)"
+        let first = try value(event.attachments.first, "first saved attachment")
+        let last = try value(event.attachments.last, "matching saved attachment")
+        try await press("desktop.attachments.all.\(event.id)")
+        try await requireDesktopReaderSelection(first, index: 0, count: 15, renderer: "image", host: host)
+        try await expect("\(list).\(event.id)", "15/15")
+        try await expect("\(list).summary.\(event.id)", "Файлов: 15")
+        let otherEvent = try value(store.active.first { $0.id != event.id }, "event behind attachment reader")
+        try require(!controls.press("desktop.event.\(otherEvent.id)") && !controls.press("desktop.panel")
+                    && !controls.press("desktop.settings") && !controls.press("desktop.detail.edit"),
+                    "reader left background event, editor or navigation controls interactive")
+        try await replaceFocusedText(control: search, text: "   ", inputWindow: host)
+        try await expect("\(list).\(event.id)", "15/15")
+        try await expect("\(list).summary.\(event.id)", "Файлов: 15")
+        try await replaceFocusedText(control: search, text: "материал 15", inputWindow: host)
+        try await expect("\(list).\(event.id)", "1/15")
+        try await expect("\(list).summary.\(event.id)", "Найдено: 1 из 15")
+        try await wait("desktop sidebar exposes the matching file row") {
+            self.controls.entries["\(list).open.\(event.id).\(last.id)"]?.isEnabled == true
+        }
+        try await verifyMissingReaderCopy(eventID: event.id, attachment: last, window: host)
+        try await replaceFocusedText(control: search, text: "Несуществующий файл ZZZ", inputWindow: host)
+        try await expect("\(list).\(event.id)", "0/15")
+        try await expect("\(list).summary.\(event.id)", "Найдено: 0 из 15")
+        try await wait("desktop sidebar shows the empty filename-search state") {
+            self.controls.entries["\(list).empty.\(event.id)"] != nil
+        }
+        try await press("\(list).clear.\(event.id)")
+        try await expect(search, "")
+        try await expect("\(list).\(event.id)", "15/15")
+        try await expect("\(list).summary.\(event.id)", "Файлов: 15")
+        let before = store.data
+        try await press("desktop.attachment.preview.back")
+        try await requireDesktopReaderReturn(host: host, ownerID: event.id)
+        try await press("desktop.attachments.all.\(event.id)")
+        try await requireDesktopReaderSelection(first, index: 0, count: 15, renderer: "image", host: host)
+        try await expect(search, "")
+        try await press("desktop.attachment.preview.back")
+        try await requireDesktopReaderReturn(host: host, ownerID: event.id)
+        try require(store.data == before, "attachment close/reopen changed stored events")
+    }
+
+    private func verifyMiniAttachmentLibrary(event: Countdown, host: NSWindow) async throws {
+        let prefix = "panel.attachments.list"
+        try await press("panel.attachments.all.\(event.id)")
         try await expect("\(prefix).\(event.id)", "15/15")
         try await expect("\(prefix).summary.\(event.id)", "Файлов: 15")
-        let renderWindow: NSWindow
-        if surface == "desktop" {
-            renderWindow = try await requireDesktopAttachmentSheet(event: event, host: host)
-        } else {
-            renderWindow = host
-            try await expect("\(prefix).title.\(event.id)", "Вложения")
-            try require(controls.entries["\(prefix).back.\(event.id)"] != nil
-                        && controls.entries["\(prefix).close.\(event.id)"] == nil,
-                        "mini attachment header changed its title or Back navigation")
-        }
-        try await captureWindowThemes(surface + "-attachment-library-all", window: renderWindow)
+        try await expect("\(prefix).title.\(event.id)", "Вложения")
+        try require(controls.entries["\(prefix).back.\(event.id)"] != nil
+                    && controls.entries["\(prefix).close.\(event.id)"] == nil,
+                    "mini attachment header changed its title or Back navigation")
+        try await captureWindowThemes("panel-attachment-library-all", window: host)
         try await replaceFocusedText(control: "\(prefix).search.\(event.id)", text: "   ")
         try await expect("\(prefix).\(event.id)", "15/15")
         try await expect("\(prefix).summary.\(event.id)", "Файлов: 15")
@@ -4328,90 +4955,29 @@ final class DesktopSmokeRuntime {
         try await expect("\(prefix).\(event.id)", "1/15")
         try await expect("\(prefix).summary.\(event.id)", "Найдено: 1 из 15")
         let last = try value(event.attachments.last, "search target attachment")
-        try await wait("search exposes the matching real file row") {
+        try await wait("mini search exposes the matching real file row") {
             self.controls.entries["\(prefix).open.\(event.id).\(last.id)"] != nil
         }
-        try await wait("search thumbnail completes a bounded preview attempt") {
-            ["ready", "fallback"].contains(self.controls.value("\(surface).attachment.list.thumbnail.\(event.id).\(last.id)") ?? "")
+        let thumbnailID = "panel.attachment.list.thumbnail.\(event.id).\(last.id)"
+        try await wait("mini search thumbnail completes a bounded preview attempt") {
+            ["ready", "fallback"].contains(self.controls.value(thumbnailID) ?? "")
         }
-        let thumbnail = try value(controls.frame("\(surface).attachment.list.thumbnail.\(event.id).\(last.id)"), "search thumbnail")
-        let size: CGFloat = surface == "panel" ? 36 : 44
-        try require(abs(thumbnail.width - size) < 1 && abs(thumbnail.height - size) < 1,
-                    "file-library thumbnail uses the wrong desktop/mini size")
-        try await captureWindowThemes(surface + "-attachment-library-search", window: renderWindow)
-        if surface == "desktop" {
-            try await verifyMissingReaderCopy(eventID: event.id, attachment: last, window: renderWindow)
-        }
+        let thumbnail = try value(controls.frame(thumbnailID), "mini search thumbnail")
+        try require(abs(thumbnail.width - 36) < 1 && abs(thumbnail.height - 36) < 1,
+                    "mini library thumbnail must retain its 36-point size")
+        try await captureWindowThemes("panel-attachment-library-search", window: host)
         try await replaceFocusedText(control: "\(prefix).search.\(event.id)", text: "Несуществующий файл ZZZ")
         try await expect("\(prefix).\(event.id)", "0/15")
         try await expect("\(prefix).summary.\(event.id)", "Найдено: 0 из 15")
-        try await wait("empty attachment-search result is visible") {
+        try await wait("mini attachment-search empty result is visible") {
             self.controls.entries["\(prefix).empty.\(event.id)"] != nil
         }
-        try await captureWindowThemes(surface + "-attachment-library-empty", window: renderWindow)
+        try await captureWindowThemes("panel-attachment-library-empty", window: host)
         try await press("\(prefix).clear.\(event.id)")
         try await expect("\(prefix).search.\(event.id)", "")
         try await expect("\(prefix).\(event.id)", "15/15")
         try await expect("\(prefix).summary.\(event.id)", "Файлов: 15")
-        if surface == "desktop" {
-            let before = store.data
-            try await press("\(prefix).close.\(event.id)")
-            try await requireDesktopAttachmentDismissal(event: event, host: host, sheet: renderWindow)
-            try await press("desktop.attachments.all.\(event.id)")
-            try await expect("\(prefix).\(event.id)", "15/15")
-            try await expect("\(prefix).search.\(event.id)", "")
-            let reopenedSheet = try await requireDesktopAttachmentSheet(event: event, host: host)
-            try await press("\(prefix).close.\(event.id)")
-            try await requireDesktopAttachmentDismissal(event: event, host: host, sheet: reopenedSheet)
-            try require(store.data == before, "attachment close/reopen changed stored events")
-            let observation: [String: Any] = [
-                "hostVisible": host.isVisible, "sheetAttached": host.attachedSheet != nil,
-                "retainedFirstSheetVisible": renderWindow.isVisible, "retainedReopenedSheetVisible": reopenedSheet.isVisible,
-                "retainedRegistryEntry": controls.entries["\(prefix).\(event.id)"] != nil,
-                "ownerRestored": controls.value("desktop.inspector") == event.id.uuidString,
-                "eventsUnchanged": store.data == before
-            ]
-            try JSONSerialization.data(withJSONObject: observation, options: [.prettyPrinted, .sortedKeys])
-                .write(to: configuration.homeURL.appendingPathComponent("desktop-library-close-observation.json"))
-        } else {
-            try require(controls.entries["\(prefix).close.\(event.id)"] == nil,
-                        "mini attachment screen acquired a desktop-only close button")
-            try await press("\(prefix).back.\(event.id)")
-            try await wait("mini library Back removes its internal screen") {
-                self.controls.entries["\(prefix).\(event.id)"] == nil
-            }
-        }
-    }
-
-    private func requireDesktopAttachmentSheet(event: Countdown, host: NSWindow) async throws -> NSWindow {
-        let sheet = try await requireNativeSheet(host: host, paneID: "desktop.attachments.pane",
-                                               size: NSSize(width: 540, height: 540))
-        try await expect("desktop.attachments.list.title.\(event.id)", "Вложение")
-        try await wait("desktop library close button registered") {
-            self.controls.entries["desktop.attachments.list.close.\(event.id)"] != nil
-        }
-        try require(controls.entries["desktop.attachments.list.back.\(event.id)"] == nil,
-                    "desktop attachment header retained Back navigation")
-        let title = try value(controls.frame("desktop.attachments.list.title.\(event.id)"), "attachment title")
-        let close = try value(controls.frame("desktop.attachments.list.close.\(event.id)"), "attachment close")
-        try require(title.maxX < close.minX && abs(title.midY - close.midY) < 4,
-                    "attachment header title and trailing close button are not aligned")
-        let otherEvent = try value(store.active.first { $0.id != event.id }, "event behind attachment sheet")
-        try require(!controls.press("desktop.event.\(otherEvent.id)") && !controls.press("desktop.panel")
-                    && !controls.press("desktop.settings") && !controls.press("desktop.detail.edit"),
-                    "attachment sheet left background event, editor or navigation controls interactive")
-        try require(controls.value("desktop.inspector") == event.id.uuidString,
-                    "attachment sheet activated a background event")
-        return sheet
-    }
-
-    private func requireDesktopAttachmentDismissal(event: Countdown, host: NSWindow, sheet: NSWindow) async throws {
-        try await requireNativeSheetDismissal(sheet, host: host, description: "desktop attachment close")
-        try await wait("desktop attachment sheet restores its current owner") {
-            self.controls.value("desktop.inspector") == event.id.uuidString
-                && self.controls.value("desktop.attachments.\(event.id)") == "15"
-                && self.controls.entries["desktop.attachments.all.\(event.id)"]?.isEnabled == true
-        }
+        try await press("\(prefix).back.\(event.id)")
     }
 
     private func verifyMissingReaderCopy(eventID: UUID, attachment: EventAttachment, window: NSWindow) async throws {
@@ -4422,10 +4988,18 @@ final class DesktopSmokeRuntime {
         let backupDirectory = configuration.homeURL.appendingPathComponent("ReaderMissingCopyBackup", isDirectory: true)
         try manager.createDirectory(at: backupDirectory, withIntermediateDirectories: true)
         let backup = backupDirectory.appendingPathComponent(attachment.id.uuidString)
+        let row = "desktop.attachments.list.open.\(eventID).\(attachment.id)"
+        try await press(row)
+        try await expect("desktop.attachment.preview", attachment.id.uuidString)
+        try await expect("desktop.attachment.preview.canvas", "ready")
         try manager.moveItem(at: ownedCopy, to: backup)
         do {
-            try require(!manager.fileExists(atPath: ownedCopy.path), "missing-copy fixture still exists before open")
-            try await press("desktop.attachments.list.open.\(eventID).\(attachment.id)")
+            try require(!manager.fileExists(atPath: ownedCopy.path), "missing-copy fixture still exists before external open")
+            try await press("desktop.attachment.preview.external")
+            try await expect("desktop.attachment.preview.canvas", "unavailable")
+            try await press("desktop.attachment.preview.previous")
+            try await expect("desktop.attachment.preview.canvas", "ready")
+            try await press(row)
             try await expect("desktop.attachment.preview", attachment.id.uuidString)
             try await expect("desktop.attachment.preview.name", attachment.name)
             try await expect("desktop.attachment.preview.canvas", "unavailable")
@@ -4434,14 +5008,12 @@ final class DesktopSmokeRuntime {
                     && (self.controls.frame("desktop.attachment.preview.canvas")?.width ?? 0) > 0
             }
             let errorFrame = try value(controls.frame("desktop.attachment.preview.canvas"), "unavailable preview canvas")
-            try require(errorFrame.width <= 640, "missing-copy state is hidden behind its attachment sheet")
+            let readerFrame = try value(controls.frame("desktop.attachments.reader"), "desktop attachment reader")
+            try require(readerFrame.insetBy(dx: -1, dy: -1).contains(errorFrame),
+                        "unavailable preview state must stay inside the visible reader")
             try await captureWindowThemes("desktop-attachment-preview-missing", window: window)
-            try await press("desktop.attachment.preview.back")
-            try await wait("missing-copy Back restores the same filtered library") {
-                self.controls.entries["desktop.attachment.preview"] == nil
-                    && self.controls.value("desktop.attachments.list.\(eventID)") == "1/15"
-                    && self.controls.value("desktop.attachments.list.search.\(eventID)") == "материал 15"
-            }
+            try await expect("desktop.attachments.list.\(eventID)", "1/15")
+            try await expect("desktop.attachments.list.search.\(eventID)", "материал 15")
         } catch {
             let verificationError = error
             do { try manager.moveItem(at: backup, to: ownedCopy) }
@@ -4451,6 +5023,12 @@ final class DesktopSmokeRuntime {
         try manager.moveItem(at: backup, to: ownedCopy)
         let restoredBytes = try Data(contentsOf: ownedCopy)
         try require(restoredBytes == originalBytes, "reader open-error fixture damaged the owned file copy")
+        try await press("desktop.attachment.preview.previous")
+        try await expect("desktop.attachment.preview.canvas", "ready")
+        try await press(row)
+        try await expect("desktop.attachment.preview", attachment.id.uuidString)
+        try await expect("desktop.attachment.preview.canvas", "ready")
+        try await expect("desktop.attachments.list.search.\(eventID)", "материал 15")
     }
 
     private func verifyRemovedDesktopLibraryOwner(sources: [URL]) async throws {
@@ -4469,20 +5047,21 @@ final class DesktopSmokeRuntime {
         try await press("desktop.attachments.all.\(event.id)")
         try await expect("desktop.attachments.list.\(event.id)", "5/5")
         let host = try value(desktopWindow(), "desktop library owner window")
-        let readerSheet = try await requireDesktopAttachmentSheet(event: event, host: host)
+        try await requireDesktopReaderSelection(attachments[0], index: 0, count: attachments.count,
+                                                renderer: "image", host: host)
         let deleted = await store.delete(event.id)
         try require(deleted, "cannot delete desktop library owner")
         try await wait("desktop library closes when its owning event disappears") {
             guard let selected = self.controls.value("desktop.inspector"), let selectedID = UUID(uuidString: selected) else {
                 return false
             }
-            return host.attachedSheet == nil && !readerSheet.isVisible && readerSheet.sheetParent == nil && host.isVisible
+            return self.desktopReaderIsAbsent(host: host) && host.isVisible
                 && !self.store.active.contains(where: { $0.id == event.id }) && selectedID != event.id
                 && self.store.active.contains(where: { $0.id == selectedID })
         }
         let observation: [String: Any] = [
             "sheetAttached": host.attachedSheet != nil,
-            "retainedSheetVisible": readerSheet.isVisible,
+            "readerAbsent": desktopReaderIsAbsent(host: host),
             "retainedRegistryEntry": controls.entries["desktop.attachments.list.\(event.id)"] != nil,
             "deletedOwnerAbsent": !store.active.contains(where: { $0.id == event.id }),
             "selectionReconciled": controls.value("desktop.inspector") != event.id.uuidString
@@ -5989,8 +6568,7 @@ final class DesktopSmokeRuntime {
     }
 
     private func replaceFocusedText(control: String, text: String, inputWindow: NSWindow? = nil) async throws {
-        let editsDesktopSheet = (control.hasPrefix("editor.") && editorSession.desktopIsPresented)
-            || control.hasPrefix("desktop.attachments.list.search.")
+        let editsDesktopSheet = control.hasPrefix("editor.") && editorSession.desktopIsPresented
         if editsDesktopSheet {
             try await wait("native input sheet becomes key before focusing \(control)") {
                 guard let sheet = self.desktopWindow()?.attachedSheet else { return false }

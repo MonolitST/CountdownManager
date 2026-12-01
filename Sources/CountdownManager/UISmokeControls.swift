@@ -231,6 +231,7 @@ private struct UISmokeControlModifier: ViewModifier {
             || id.hasPrefix("editor.links") || id.hasPrefix("desktop.links.") || id.hasPrefix("panel.links.")
             || ["creation.week.cancel", "creation.week.confirm"].contains(id)
             || id.hasPrefix("desktop.attachments.indicator.") || id.hasPrefix("desktop.summary.")
+            || ["desktop.attachment.document.zoom-in", "desktop.attachment.document.zoom-out"].contains(id)
             || ["desktop.overview.header", "desktop.overview.date", "desktop.weather.overview"].contains(id)
     }
 

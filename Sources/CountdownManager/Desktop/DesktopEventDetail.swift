@@ -29,6 +29,7 @@ struct DesktopEventDetail: View {
     let openAttachment: (EventAttachment) -> Void
     let attachmentThumbnailURL: @MainActor (EventAttachment) async -> URL?
     let showAttachments: () -> Void
+    let attachmentEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -48,6 +49,7 @@ struct DesktopEventDetail: View {
             canMutate: canMutate, editorPresented: editorSession.desktopIsPresented,
             delete: delete, openLink: openLink, openAttachment: openAttachment,
             attachmentThumbnailURL: attachmentThumbnailURL, showAttachments: showAttachments,
+            attachmentEntryFocus: attachmentEntryFocus,
             actions: eventActions, identity: { eventIdentity }, checklist: { checklist }
         )
     }
@@ -157,6 +159,7 @@ struct DesktopRecordDetail: View {
     let openAttachment: (EventAttachment) -> Void
     let attachmentThumbnailURL: @MainActor (EventAttachment) async -> URL?
     let showAttachments: () -> Void
+    let attachmentEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -165,7 +168,8 @@ struct DesktopRecordDetail: View {
             owner: SavedMaterialOwner(record), note: record.note, search: search, heading: AppText.string("record.title"),
             canMutate: canMutate, editorPresented: editorPresented, delete: delete, openLink: openLink,
             openAttachment: openAttachment, attachmentThumbnailURL: attachmentThumbnailURL,
-            showAttachments: showAttachments, actions: recordActions, identity: { recordIdentity }
+            showAttachments: showAttachments, attachmentEntryFocus: attachmentEntryFocus,
+            actions: recordActions, identity: { recordIdentity }
         ) {
             if !record.subtasks.isEmpty {
                 DesktopSavedChecklist(ownerID: .record(record.id), subtasks: record.subtasks, search: search,
@@ -221,6 +225,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
     let openAttachment: (EventAttachment) -> Void
     let attachmentThumbnailURL: @MainActor (EventAttachment) async -> URL?
     let showAttachments: () -> Void
+    let attachmentEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding
     @ViewBuilder let actions: (Bool, @escaping () -> Void) -> Actions
     @ViewBuilder let identity: () -> Identity
     @ViewBuilder let checklist: () -> Checklist
@@ -246,7 +251,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
                     checklist()
                     SavedAttachmentSection(owner: owner, compact: false,
                                            open: openAttachment, thumbnailURL: attachmentThumbnailURL,
-                                           showAll: showAttachments)
+                                           showAll: showAttachments, desktopEntryFocus: attachmentEntryFocus)
                         .id(owner.id)
                     SavedLinkSection(owner: owner, surface: "desktop", open: openLink)
                 }

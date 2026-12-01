@@ -3,14 +3,28 @@
 Status: ACCEPTED
 Date: 2026-10-26
 
-## Context
+## Desktop attachment reader
+
+The desktop's fixed attachment sheet was superseded by the in-window reader. A file now has
+the retained desktop window's available area, with direct access to neighboring files through
+a hideable sidebar. The mini-panel continues to use its existing bounded Quick Look flow.
+This decision still governs the embedded Quick Look host on both surfaces.
+
+The desktop reader keeps URL resolution, file identity and external opening in the existing
+preview session and Store. PDFKit provides continuous document reading and selection.
+AppKit text and image views own their scrolling, selection where applicable and their
+format-specific scale. Keeping dedicated document state local to each renderer lets a new
+selection discard the previous document's tools and state. Quick Look continues to handle
+other files, including inputs outside the bounds of the dedicated renderers.
+
+## Original context and decision
+
 
 Saved attachments need a large preview and adjacent-file navigation while preserving the event,
 library query and scroll position. The desktop already owns a single native sheet and the
 mini-panel retains its internal hierarchy through hide/show. Saved files and their expiry remain
 owned by the existing Store/repository.
 
-## Decision
 
 Embed `QLPreviewView(.normal)` inside the existing attachment presentation. Countdown owns the
 filename, derived position, navigation and explicit external-open button. Each surface owns one
@@ -53,4 +67,4 @@ probe verified one renderer on show, zero on hide, a distinct non-autostart rend
 and `previewItem == nil` on the strongly retained old renderer after hide/close/shutdown.
 These probes establish the public resource boundary on that runtime, not playback behavior for
 every provider or execution on macOS 13. Integrated acceptance follows
-[the verification map](../VERIFICATION.md#attachment-shelf-and-embedded-quick-preview).
+[the verification map](../VERIFICATION.md#attachment-shelf-desktop-reader-and-mini-quick-look).

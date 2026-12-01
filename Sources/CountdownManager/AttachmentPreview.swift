@@ -27,6 +27,17 @@ package struct AttachmentPreviewSelection: Equatable {
     }
 }
 
+package enum AttachmentExternalOpenFailure {
+    case unavailable(String)
+    case launchFailed(String)
+
+    var message: String {
+        switch self {
+        case .unavailable(let message), .launchFailed(let message): message
+        }
+    }
+}
+
 /// Owns only the visible selection and its effects; saved files remain owned by Store.
 @MainActor
 package final class AttachmentPreviewSession: ObservableObject {
@@ -35,6 +46,7 @@ package final class AttachmentPreviewSession: ObservableObject {
     @Published package private(set) var url: URL?
     @Published package private(set) var isResolving = false
     @Published package private(set) var isOpeningExternally = false
+    @Published package private(set) var externalOpenError: String?
     @Published private(set) var rendererID = UUID()
     private var generation = UUID()
     private var resolveTask: Task<Void, Never>?
@@ -71,7 +83,7 @@ package final class AttachmentPreviewSession: ObservableObject {
         move(by: distance, in: SavedMaterialOwner(event), resolveURL: resolveURL)
     }
 
-    fileprivate func move(by distance: Int, in owner: SavedMaterialOwner, resolveURL: @escaping URLResolver) {
+    func move(by distance: Int, in owner: SavedMaterialOwner, resolveURL: @escaping URLResolver) {
         guard let selection, selection.matches(owner),
               let index = owner.attachments.firstIndex(where: { $0.id == selection.attachmentID }) else { return }
         let (next, overflow) = index.addingReportingOverflow(distance)
@@ -97,21 +109,37 @@ package final class AttachmentPreviewSession: ObservableObject {
         openExternally(in: SavedMaterialOwner(event), action: action)
     }
 
-    fileprivate func openExternally(in owner: SavedMaterialOwner,
-                                    action: @escaping @MainActor (EventAttachment, UUID) async -> Void) {
+    func openExternally(in owner: SavedMaterialOwner,
+                        action: @escaping @MainActor (EventAttachment, UUID) async -> Void) {
+        openExternally(in: owner, reportFailureFrom: { attachment, ownerID in
+            await action(attachment, ownerID)
+            return nil
+        })
+    }
+
+    package func openExternally(in owner: SavedMaterialOwner,
+                                reportFailureFrom action: @escaping @MainActor (EventAttachment, UUID) async -> AttachmentExternalOpenFailure?) {
         guard !isOpeningExternally, !isResolving, url != nil, let selection,
               selection.matches(owner),
               let attachment = owner.attachments.first(where: { $0.id == selection.attachmentID }) else { return }
         let request = generation
         isOpeningExternally = true
+        externalOpenError = nil
         externalTask = Task { @MainActor [weak self] in
             guard !Task.isCancelled else { return }
-            await action(attachment, owner.id)
+            let failure = await action(attachment, owner.id)
             guard !Task.isCancelled, let self, self.generation == request else { return }
+            switch failure {
+            case .unavailable?: self.url = nil
+            case .launchFailed(let message)?: self.externalOpenError = message
+            case nil: break
+            }
             self.isOpeningExternally = false
             self.externalTask = nil
         }
     }
+
+    func dismissExternalOpenError() { externalOpenError = nil }
 
     package func close() {
         invalidateEffects()
@@ -132,6 +160,7 @@ package final class AttachmentPreviewSession: ObservableObject {
         externalTask?.cancel()
         externalTask = nil
         isOpeningExternally = false
+        externalOpenError = nil
     }
 
     deinit {
@@ -277,7 +306,7 @@ struct AttachmentPreviewView: View {
 }
 
 /// A renderer belongs to one selected file and is never reused after Quick Look closes it.
-private struct AttachmentNativePreview: NSViewRepresentable {
+struct AttachmentNativePreview: NSViewRepresentable {
     let url: URL
 
     func makeNSView(context: Context) -> AttachmentPreviewHostView {
@@ -294,7 +323,7 @@ private struct AttachmentNativePreview: NSViewRepresentable {
 }
 
 /// The retained panel can hide without destroying SwiftUI. Its renderer must not play media while hidden.
-private final class AttachmentPreviewHostView: NSView {
+final class AttachmentPreviewHostView: NSView {
     private var url: URL
     private var preview: QLPreviewView?
     private var visibilityObservation: NSKeyValueObservation?

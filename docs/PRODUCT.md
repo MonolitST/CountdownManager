@@ -265,11 +265,10 @@ disabled, excluded from hit testing and hidden from accessibility while settings
 preserves the selected event, view, search and divider position. Settings has no independent window.
 The diagnostic Save dialog attaches to the settings sheet, which remains open until export finishes.
 Settings entry does not replace an active editor. The editor's outside-click protection is unchanged.
-Desktop Settings, file libraries and create/edit use the same native sheet presentation and
-system opening/closing animation. macOS owns timing and Reduce Motion behavior. The background
-remains inactive until native dismissal completes. Settings and file-library close buttons,
-Escape and clicks on the parent content outside the sheet share their dismissal path; the
-editor requires Save or Cancel. Losing a file library's owning event requests native dismissal.
+Desktop Settings and create/edit use the same native sheet presentation and system opening and
+closing animation. macOS owns timing and Reduce Motion behavior. The background remains inactive
+until native dismissal completes. The Settings close button, Escape and clicks on the parent content
+outside the sheet share their dismissal path. The editor requires Save or Cancel.
 
 Command-N opens an event or record editor for the current desktop section. The footer Settings button and Command-comma
 open the centered settings pane when no editor is active. Ordinary
@@ -742,21 +741,22 @@ retains its area, filename and file-type fallback. Each whole tile is one explic
 `Показать все N` appears above four desktop files or above three mini files and opens the complete
 saved collection. Expanding or collapsing the compact attachment
 section keeps its heading and count at the same horizontal positions, as the subtask disclosure does.
-All opens a separate bounded, read-only searchable list. Desktop uses the shared native
-sheet with the title `Вложение` on the left and a close button on the right, without a Back
-button or count in that header. The cross, `Escape`, or a click on the surrounding dimmed
-background closes it, as in desktop Settings. The dismissing click cannot activate an event
-or another control underneath; clicks inside the list do not dismiss it. The mini-panel keeps
-its internal screen with `Вложения` and the same plain left-chevron `Назад` control as
-mini-panel Settings, without a duplicate count in the header,
-preserving the retained panel rather than adding a popover. Both surfaces show `Файлов: N` in
-the footer while the trimmed search is empty and `Найдено: X из N` for a nonempty search.
-Search filters by filename only, with a clear action and a useful no-results state; it does
-not change saved order, counts, tasks or data. The complete list scrolls inside that surface,
-using 44-point desktop and 36-point mini previews. Closing/Back restores the same event and
-browsing context. Search state belongs to that presentation and resets for a different event.
-If the owning event is deleted or expires, its file library closes and normal visible-selection
-rules apply. Inactive parent content cannot receive input or remain interactive in accessibility.
+In the desktop window, a tile opens that file in the attachment reader. `Показать все N`
+opens the same reader on the first saved file. The reader fills the retained window and
+lets the user switch files directly in a sidebar with a filename search. Hiding the sidebar
+gives its space to the document. Search filters the sidebar only. The active file stays open
+and previous/next controls browse the full saved order without wrapping.
+`К карточке` or Escape returns to the same window section, selected item and browsing position.
+The reader applies equally to attachments of events and records.
+
+The mini-panel opens the separate bounded searchable list on its internal screen with
+`Вложения` and the plain left-chevron `Назад` control used by mini-panel Settings, without a
+duplicate count in the header. It shows `Файлов: N` for an empty trimmed query and
+`Найдено: X из N` while searching. It filters by filename, with a clear action and a no-results
+state, and scrolls within that screen using 36-point row previews. Back restores the same
+event or record and browsing context. Search state belongs to that presentation and resets for a
+different owner. If the owning event is deleted or expires, or the record is deleted, its file
+presentations close and normal visible-selection rules apply.
 The shared editor uses the same static preview/fallback presentation in fixed 36 × 36-point
 areas, both for imported files before Save and for saved files after reopening. It retains the
 full editable attachment list; preview availability does not affect Save, Cancel or file removal.
@@ -765,24 +765,34 @@ note, subtask and attachment sections have no secondary editor-entry buttons, in
 empty-note and empty-subtask states. Direct subtask checkboxes, file opening and
 `Показать все N` remain available without entering the editor. The compact attachment section
 also exposes no duplicate add/change button.
-Opening a saved attachment first shows a large, read-only native quick preview in the originating
-surface. Desktop reuses the single native sheet; the mini-panel uses an internal screen with
-its usual plain Back chevron. The preview shows the filename and one derived `i из N` position.
-Previous/next buttons and the unmodified Left/Right arrow keys traverse the entire event's saved
-order in both surfaces, including when opened from filtered search;
-they stop at the ends without wrapping. Legacy collections above 15 remain fully navigable.
-An explicit `Открыть в приложении` action launches the active local copy in its default application;
-previewing never autoplays video. macOS provides best-effort content or its native fallback for
-existing unsupported/corrupt files. A missing copy shows a readable unavailable state, retains its
-name and navigation, and disables external opening.
-Closing the top preview through Back/cross/Escape or the desktop backdrop returns to its source:
-the same event or the same mounted library with its query and scrolling context. The dismissal
-click cannot activate the background. The underlying source is inactive for input/accessibility
-while the preview is visible. Removing the selected attachment closes its preview to the valid
-source; removing the last file also closes the library. Deleting or expiring the owning event
-closes all its file presentations. Late asynchronous work cannot revive a closed preview or show
-an earlier file under a new filename. Preview browsing never changes JSON, saved order, task state
-or attachment copies, and creates no application-owned preview archive.
+Desktop PDF reading starts in fit-width mode. It sets one scale for the document so that its
+widest page fits the viewport, including documents with different page sizes. Scrolling through
+pages keeps that scale. The reader shows the current page and the zoom controls. Selecting
+fit width again or changing the viewport width recalculates the fit. Manual zoom can enlarge
+a narrower page and remains fixed while scrolling or resizing.
+PDF form fields are read-only in the desktop reader. To fill a form, use `Открыть в приложении`.
+Plain-text documents wrap to the viewport, are selectable, and offer adjustable text size and in-file
+search. Command-F focuses that search and selects the query. Return and Shift-Return move forward
+and backward while the search field has focus. Supported still images offer fit, 100% and zoom with
+two-axis scrolling when enlarged. Other file types and files unavailable to the dedicated renderers
+use best-effort native Quick Look. Document controls operate on the current file without modifying it.
+
+The mini-panel opens a read-only native quick preview on an internal screen with its plain Back
+chevron. The preview shows the filename and one `i из N` position. Previous/next buttons and the
+unmodified Left/Right arrow keys browse the full saved order, including when opened from a filtered
+list. Back or Escape returns to the same card or the mounted library with its query and scroll.
+Legacy collections above 15 remain fully navigable in both surfaces.
+
+An explicit `Открыть в приложении` action launches the active local copy in its default application.
+In the desktop reader, a launch failure belongs to the selected file and clears when selection changes.
+Previewing never autoplays video. macOS provides best-effort content or its native fallback for
+existing unsupported/corrupt files. A missing copy shows an unavailable state, retains its name and
+navigation, and disables external opening. Underlying source content is inactive for input and
+accessibility while the reader or preview is open. Removing the selected attachment closes the
+view to an available source. Removing the last file also closes the mini library. Deleting or
+expiring the owner closes its file presentations. Late asynchronous work cannot revive them or
+display an earlier file under a new filename. Browsing does not modify JSON, saved order, task
+state or attachment copies, and creates no application-owned preview archive.
 Missing copies remain identifiable and removable in the editor rather than disappearing silently
 or blocking unrelated event edits.
 
@@ -1221,8 +1231,8 @@ controls remain accessible. Explicitly reopening the panel during an update retu
 editor and running timer; its temporary ordinary window level allows later native update windows
 to appear above it. Ending the update session restores the normal panel level without reopening it.
 
-Read-only desktop Settings and attachment sheets must not silently prevent an otherwise safe
-update restart. The application restart-safety guard remains authoritative; editable sheets retain
+The read-only desktop Settings sheet and attachment reader allow an otherwise safe update
+restart. The application restart-safety guard remains authoritative; editable sheets retain
 their existing native protection.
 
 An update restart waits while any event editor is open, event persistence is loading/writing/recovering,

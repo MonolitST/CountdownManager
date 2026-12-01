@@ -7,7 +7,7 @@ mode="${1:-full}"
 capture_output_dir=""
 case "$mode" in
     fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|records|records-monkey) ;;
-    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|week-capture|event-copy-capture|subtask-transfer-capture|editor-stability-capture|localization-capture|records-capture|records-monkey-capture)
+    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|attachment-reader-capture|week-capture|event-copy-capture|subtask-transfer-capture|editor-stability-capture|localization-capture|records-capture|records-monkey-capture)
         if [[ $# -ne 2 ]]; then
             echo "Usage: ./verify.sh $mode <marked-output-directory>" >&2
             exit 64
@@ -19,7 +19,7 @@ case "$mode" in
         fi
         ;;
     *)
-        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|records|records-monkey|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|week-capture <directory>|event-copy-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>]" >&2
+        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|records|records-monkey|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|attachment-reader-capture <directory>|week-capture <directory>|event-copy-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>]" >&2
         exit 64
         ;;
 esac
@@ -92,6 +92,7 @@ run_smoke() {
     local stderr_path="$test_home/ui-smoke.stderr"
     local timeout_seconds=45
     local launch_arguments=("$launch_argument")
+    local open_options=(-n -W)
     if [[ "$launch_argument" == "--ui-smoke-localization" ]]; then
         if [[ "$language" == en ]]; then system_language=ru; else system_language=en; fi
         local bundle_identifier
@@ -106,6 +107,11 @@ run_smoke() {
     if [[ "$launch_argument" == "--ui-smoke-menu-identity-captures" || "$launch_argument" == "--ui-smoke-attachment-preview" || "$launch_argument" == "--ui-smoke-week-creation" || "$launch_argument" == "--ui-smoke-editor-stability" || "$launch_argument" == "--ui-smoke-event-copy" || "$launch_argument" == "--ui-smoke-subtask-transfer" ]]; then timeout_seconds=70; fi
     if [[ "$launch_argument" == "--ui-smoke-attachment-preview" ]]; then
         launch_arguments=(--ui-smoke-desktop --ui-smoke-attachment-preview)
+    fi
+    if [[ "$launch_argument" == "--ui-smoke-attachment-reader-capture" ]]; then
+        launch_arguments=(--ui-smoke-desktop --ui-smoke-attachment-reader-capture)
+        open_options+=(-g)
+        timeout_seconds=70
     fi
     if [[ "$launch_argument" == "--ui-smoke-week-creation" ]]; then
         launch_arguments=(--ui-smoke-desktop --ui-smoke-week-creation)
@@ -133,7 +139,7 @@ run_smoke() {
         echo "UISmoke requires a logged-in macOS Aqua session; gui/$(/usr/bin/id -u) is unavailable" >&2
         return 69
     fi
-    if ! run_with_timeout "$timeout_seconds" /usr/bin/open -n -W \
+    if ! run_with_timeout "$timeout_seconds" /usr/bin/open "${open_options[@]}" \
         --env "COUNTDOWN_MANAGER_TEST_HOME=$test_home" \
         --stdout "$stdout_path" \
         --stderr "$stderr_path" \
@@ -393,6 +399,18 @@ case "$mode" in
             copy_focused_desktop_evidence week captures week-smoke
         fi
         echo "PASS: focused native week creation in desktop and mini-panel"
+        ;;
+    attachment-reader-capture)
+        build_ui_app
+        if ! run_smoke attachment-reader-smoke --ui-smoke-attachment-reader-capture; then
+            copy_focused_desktop_evidence attachment-reader failed attachment-reader-smoke
+            exit 1
+        fi
+        test -s "$verify_root/attachment-reader-smoke/Captures/manifest.json"
+        mv "$verify_root/attachment-reader-smoke/desktop-reader-pdf-native-region.pdf" \
+            "$verify_root/attachment-reader-smoke/Captures/"
+        copy_focused_desktop_evidence attachment-reader captures attachment-reader-smoke
+        echo "PASS: native desktop attachment reader in a background test window"
         ;;
     attachments|attachments-capture)
         build_ui_app

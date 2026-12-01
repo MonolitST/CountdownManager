@@ -9,7 +9,6 @@ struct DesktopRootView: View {
         case week
         case textAttachment
         case settings
-        case attachments(SavedMaterialOwnerID)
     }
 
     private enum PendingAction {
@@ -52,8 +51,7 @@ struct DesktopRootView: View {
     @State private var selectedEventID: UUID?
     @State private var selectedRecordID: UUID?
     @StateObject private var attachmentPreview = AttachmentPreviewSession()
-    @State private var attachmentLibraryIsSource = false
-    @State private var attachmentPreviewWasPresented = false
+    @State private var attachmentEntry: DesktopAttachmentEntry?
     // Retain ownership through native dismissal so background actions cannot enter while the sheet is closing.
     @State private var presentedSheet: DesktopSheet?
     @State private var sheetIsClosing = false
@@ -69,6 +67,7 @@ struct DesktopRootView: View {
     @State private var isProcessingActions = false
     @State private var deletingItem: (section: PlannerSection, id: UUID)?
     @FocusState private var searchFocused: Bool
+    @FocusState private var attachmentEntryFocused: DesktopAttachmentEntry?
     @Environment(\.colorScheme) private var systemColorScheme
 
     private var colorScheme: ColorScheme {
@@ -95,7 +94,7 @@ struct DesktopRootView: View {
     }
     private var canMutate: Bool {
         creationIsAvailable(in: section) && (!store.hasPendingPersistence || isProcessingActions)
-            && !editorSession.hasActiveEditor && !showingSettings && !showingEditor && attachmentsOwnerID == nil
+            && !editorSession.hasActiveEditor && !showingSettings && !showingEditor && !showingAttachmentReader
             && !hasQueuedEditor
     }
     private var hasQueuedEditor: Bool {
@@ -107,33 +106,31 @@ struct DesktopRootView: View {
         }
     }
     private var canDrainActions: Bool {
-        attachmentsOwnerID == nil
+        !showingAttachmentReader
             && (!editorSession.hasActiveEditor || (editorSession.desktopIsPresented && hasQueuedEditor))
     }
     private var canPresentSettings: Bool {
-        !showingEditor && !showingSettings && !editorSession.hasActiveEditor && attachmentsOwnerID == nil
+        !showingEditor && !showingSettings && !editorSession.hasActiveEditor && !showingAttachmentReader
             && !store.hasPendingPersistence
     }
     private var canSwitchToPanel: Bool {
-        !showingEditor && !showingSettings && !editorSession.desktopIsPresented && attachmentsOwnerID == nil
+        !showingEditor && !showingSettings && !editorSession.desktopIsPresented && !showingAttachmentReader
     }
     private var canBrowseSelection: Bool {
-        !editorSession.subtaskTransferIsSaving && !store.isResolvingMaterials && !hasQueuedEditor && presentedSheet == nil
+        !editorSession.subtaskTransferIsSaving && !store.isResolvingMaterials && !hasQueuedEditor
+            && presentedSheet == nil && !showingAttachmentReader
     }
-    private var attachmentLibraryItem: SavedMaterialOwner? {
-        guard case let .attachments(ownerID) = presentedSheet,
-              let owner = store.savedMaterialOwner(ownerID), !owner.attachments.isEmpty else { return nil }
-        return owner
+    private var attachmentOwnerID: SavedMaterialOwnerID? {
+        guard let selection = attachmentPreview.selection else { return nil }
+        return selection.collection == .events ? .event(selection.eventID) : .record(selection.eventID)
     }
+    private var attachmentOwner: SavedMaterialOwner? { attachmentOwnerID.flatMap(store.savedMaterialOwner) }
+    private var showingAttachmentReader: Bool { attachmentPreview.selection != nil }
     private var showingEditor: Bool {
         presentedSheet == .editor || presentedSheet == .recordEditor || presentedSheet == .textAttachment
             || presentedSheet == .week
     }
     private var showingSettings: Bool { presentedSheet == .settings }
-    private var attachmentsOwnerID: UUID? {
-        if case let .attachments(ownerID) = presentedSheet { return ownerID.id }
-        return nil
-    }
     private var sheetPresentation: Binding<Bool> {
         Binding(get: { presentedSheet != nil && !sheetIsClosing }, set: { requested in
             if !requested { dismissSheet() }
@@ -147,7 +144,7 @@ struct DesktopRootView: View {
         VStack(spacing: 0) {
             desktopCommandBar
             Divider()
-            if let error = store.error, !showingEditor, attachmentsOwnerID == nil { errorBanner(error) }
+            if let error = store.error, !showingEditor, !showingAttachmentReader { errorBanner(error) }
             if editorSession.isPresented || editorSession.subtaskTransfer?.surface == .panel { panelEditorBanner }
             splitContent(collection, records: records)
             Divider()
@@ -156,9 +153,26 @@ struct DesktopRootView: View {
         .background(AuroraInstrument.canvas(for: colorScheme))
         .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
         .tint(AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
-        .disabled(presentedSheet != nil)
-        .allowsHitTesting(presentedSheet == nil)
-        .accessibilityHidden(presentedSheet != nil)
+        // Leave the split mounted at its original size to preserve both browsing positions.
+        .opacity(showingAttachmentReader ? 0 : 1)
+        .disabled(presentedSheet != nil || showingAttachmentReader)
+        .allowsHitTesting(presentedSheet == nil && !showingAttachmentReader)
+        .accessibilityHidden(presentedSheet != nil || showingAttachmentReader)
+        .overlay {
+            if let ownerID = attachmentOwnerID, let owner = attachmentOwner {
+                DesktopAttachmentReader(owner: owner, session: attachmentPreview, back: closeAttachmentReader,
+                    resolveURL: { [store] attachment, _ in await store.attachmentThumbnailURL(attachment, owner: ownerID) },
+                    openExternally: { [store] attachment, _ in await store.openAttachmentExternally(attachment, owner: ownerID) },
+                    errorBanner: {
+                        if let error = attachmentPreview.externalOpenError {
+                            errorBanner(error, dismiss: attachmentPreview.dismissExternalOpenError)
+                        } else if let error = store.error {
+                            errorBanner(error)
+                        }
+                    }
+                )
+            }
+        }
         .sheet(isPresented: sheetPresentation, onDismiss: finishSheetDismissal) {
             sheetContent
                 .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
@@ -191,26 +205,27 @@ struct DesktopRootView: View {
         .onChange(of: store.eventCreationIsAvailable) { _ in processPendingActions() }
         .onChange(of: store.recordCreationIsAvailable) { _ in processPendingActions() }
         .onChange(of: showingSettings) { _ in processPendingActions() }
-        .onChange(of: attachmentsOwnerID) { _ in processPendingActions() }
-        .onChange(of: attachmentLibraryItem?.id) { ownerID in
-            if ownerID == nil { dismissAttachments() }
-        }
-        .onChange(of: attachmentLibraryItem) { owner in attachmentPreview.reconcile(owner: owner) }
-        .onChange(of: attachmentPreview.selection) { preview in
-            if preview == nil {
-                if !attachmentLibraryIsSource {
-                    dismissAttachments()
-                } else if attachmentLibraryItem != nil {
-                    attachmentPreviewWasPresented = false
-                }
+        .onChange(of: showingAttachmentReader) { showing in
+            if !showing {
+                attachmentEntryFocused = attachmentEntry
+                attachmentEntry = nil
+                processPendingActions()
             }
+        }
+        .onChange(of: attachmentOwner) { owner in
+            guard showingAttachmentReader else { return }
+            attachmentPreview.reconcile(owner: owner)
+            if !showingAttachmentReader { attachmentEntry = nil }
         }
         .onChange(of: selectedID) { selectedID in
             if let transfer = editorSession.subtaskTransfer, transfer.surface == .desktop,
                transfer.eventID != selectedID {
                 editorSession.endSubtaskTransfer()
             }
-            if selectedID != attachmentsOwnerID { dismissAttachments() }
+            if let ownerID = attachmentOwnerID, ownerID.id != selectedID {
+                attachmentEntry = nil
+                attachmentPreview.close()
+            }
         }
         .onChange(of: isProcessingActions) { _ in processPendingActions() }
         .onReceive(store.$data) { _ in
@@ -280,66 +295,9 @@ struct DesktopRootView: View {
                 }
                 .accessibilityIdentifier("desktop.settings.pane")
                 .uiSmokeControl(id: "desktop.settings.pane")
-        case let .attachments(ownerID):
-            if let item = attachmentLibraryItem {
-                attachmentsSheet(owner: item, ownerID: ownerID)
-            } else {
-                unavailableAttachmentScreen
-                    .frame(width: attachmentPreviewWasPresented ? 640 : 540,
-                           height: attachmentPreviewWasPresented ? 560 : 540)
-            }
         case nil:
             EmptyView()
         }
-    }
-
-    private func attachmentsSheet(owner: SavedMaterialOwner, ownerID: SavedMaterialOwnerID) -> some View {
-        ZStack {
-            if attachmentLibraryIsSource {
-                AttachmentListView(owner: owner, compact: false, back: dismissAttachments,
-                                   open: { showAttachmentPreview($0, ownerID: ownerID, origin: .library) },
-                                   thumbnailURL: { [store] in
-                                       await store.attachmentThumbnailURL($0, owner: ownerID)
-                                   },
-                                   error: store.error, dismissError: { store.error = nil })
-                    .frame(width: 540, height: 540)
-                    .opacity(attachmentPreview.selection == nil ? 1 : 0)
-                    .disabled(attachmentPreview.selection != nil)
-                    .allowsHitTesting(attachmentPreview.selection == nil)
-                    .accessibilityHidden(attachmentPreview.selection != nil)
-            }
-            if attachmentPreview.selection != nil {
-                AttachmentPreviewView(owner: owner, compact: false, session: attachmentPreview,
-                                      back: closeAttachmentPreview,
-                                      resolveURL: { [store] attachment, _ in await store.attachmentThumbnailURL(attachment, owner: ownerID) },
-                                      openExternally: { [store] attachment, _ in await store.openSavedAttachment(attachment, owner: ownerID) },
-                                      error: store.error, dismissError: { store.error = nil })
-            } else if !attachmentLibraryIsSource {
-                unavailableAttachmentScreen
-            }
-        }
-            .frame(width: usesPreviewGeometry ? 640 : 540, height: usesPreviewGeometry ? 560 : 540)
-            .id(owner.id)
-            .background {
-                DesktopSheetBackdropDismissal(isEnabled: !sheetIsClosing, dismiss: closeTopAttachmentScreen)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("desktop.attachments.pane")
-            .uiSmokeControl(id: "desktop.attachments.pane")
-    }
-
-    private var usesPreviewGeometry: Bool {
-        attachmentPreview.selection != nil || (!attachmentLibraryIsSource && attachmentPreviewWasPresented)
-    }
-
-    private var unavailableAttachmentScreen: some View {
-        VStack(spacing: 12) {
-            Text(AppText.string("attachment.title")).font(.custom("Georgia", size: 21))
-            Text(AppText.string("attachment.unavailable")).font(.system(size: 13))
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AuroraPanelCanvas())
     }
 
     private func splitContent(_ collection: DesktopEventCollection, records: [UndatedRecord]) -> some View {
@@ -385,9 +343,10 @@ struct DesktopRootView: View {
                             delete: { deleteEvent(selection.id) },
                             toggleSubtask: { toggleSubtask(ownerID: .event(selection.id), subtaskID: $0) },
                             openLink: { store.openSavedLink($0, owner: .event(selection.id)) },
-                            openAttachment: { showAttachmentPreview($0, ownerID: .event(selection.id), origin: .summary) },
+                            openAttachment: { openAttachmentReader(.tile($0.id), ownerID: .event(selection.id)) },
                             attachmentThumbnailURL: { await store.attachmentThumbnailURL($0, owner: .event(selection.id)) },
-                            showAttachments: { presentAttachments(ownerID: .event(selection.id)) }
+                            showAttachments: { openAttachmentReader(.all, ownerID: .event(selection.id)) },
+                            attachmentEntryFocus: $attachmentEntryFocused
                         )
                         .id(selection.id)
                         .modifier(detailMaterialTarget(.event(selection.id)))
@@ -423,9 +382,10 @@ struct DesktopRootView: View {
                 return await store.reorderSubtask(owner: .record(record.id), move: move, to: index)
             },
             openLink: { store.openSavedLink($0, owner: .record(record.id)) },
-            openAttachment: { showAttachmentPreview($0, ownerID: .record(record.id), origin: .summary) },
+            openAttachment: { openAttachmentReader(.tile($0.id), ownerID: .record(record.id)) },
             attachmentThumbnailURL: { await store.attachmentThumbnailURL($0, owner: .record(record.id)) },
-            showAttachments: { presentAttachments(ownerID: .record(record.id)) }
+            showAttachments: { openAttachmentReader(.all, ownerID: .record(record.id)) },
+            attachmentEntryFocus: $attachmentEntryFocused
         )
     }
 
@@ -568,12 +528,13 @@ struct DesktopRootView: View {
                                             highContrast: accessibilitySettings.prefersHighContrast))
     }
 
-    private func errorBanner(_ error: String) -> some View {
-        HStack(alignment: .top) {
+    private func errorBanner(_ error: String, dismiss: (() -> Void)? = nil) -> some View {
+        let dismiss = dismiss ?? { store.error = nil }
+        return HStack(alignment: .top) {
             Text(error).font(.system(size: 12)).textSelection(.enabled)
             Spacer()
-            Button(AppText.string("common.ok")) { store.error = nil }
-                .uiSmokeControl(id: "desktop.error.dismiss", action: { store.error = nil })
+            Button(AppText.string("common.ok"), action: dismiss)
+                .uiSmokeControl(id: "desktop.error.dismiss", action: dismiss)
         }
         .padding(12)
         .background(Color.red.opacity(0.1))
@@ -599,51 +560,30 @@ struct DesktopRootView: View {
 
     private func resetFilters() { query.wrappedValue = "" }
 
-    private func presentAttachments(ownerID: SavedMaterialOwnerID) {
-        guard canMutate, !isProcessingActions, pendingActions.isEmpty, section == ownerID.plannerSection,
-              selectedID == ownerID.id, store.savedMaterialOwner(ownerID)?.attachments.isEmpty == false else { return }
+    private func openAttachmentReader(_ entry: DesktopAttachmentEntry, ownerID: SavedMaterialOwnerID) {
+        guard presentedSheet == nil, canMutate, !isProcessingActions, pendingActions.isEmpty,
+              section == ownerID.plannerSection, selectedID == ownerID.id,
+              let owner = store.savedMaterialOwner(ownerID), let first = owner.attachments.first else { return }
+        let attachmentID: UUID
+        let origin: AttachmentPreviewOrigin
+        switch entry {
+        case let .tile(id):
+            guard owner.attachments.contains(where: { $0.id == id }) else { return }
+            attachmentID = id
+            origin = .summary
+        case .all:
+            attachmentID = first.id
+            origin = .library
+        }
+        searchFocused = false
+        attachmentEntryFocused = nil
+        attachmentEntry = entry
+        attachmentPreview.open(owner: owner, attachmentID: attachmentID, origin: origin,
+            resolveURL: { [store] attachment, _ in await store.attachmentThumbnailURL(attachment, owner: ownerID) })
+    }
+
+    private func closeAttachmentReader() {
         attachmentPreview.close()
-        attachmentLibraryIsSource = true
-        attachmentPreviewWasPresented = false
-        presentedSheet = .attachments(ownerID)
-    }
-
-    private func showAttachmentPreview(_ attachment: EventAttachment, ownerID: SavedMaterialOwnerID,
-                                       origin: AttachmentPreviewOrigin) {
-        guard !sheetIsClosing, !isProcessingActions, pendingActions.isEmpty,
-              !editorSession.hasActiveEditor, let current = store.savedMaterialOwner(ownerID),
-              current.attachments.contains(where: { $0.id == attachment.id }) else { return }
-        let sheet = DesktopSheet.attachments(ownerID)
-        if origin == .summary {
-            guard presentedSheet == nil, canMutate, section == ownerID.plannerSection, selectedID == ownerID.id else { return }
-            attachmentLibraryIsSource = false
-            presentedSheet = sheet
-        } else {
-            guard presentedSheet == sheet, attachmentLibraryIsSource,
-                  attachmentPreview.selection == nil else { return }
-        }
-        attachmentPreviewWasPresented = true
-        attachmentPreview.open(owner: current, attachmentID: attachment.id, origin: origin,
-                               resolveURL: { [store] attachment, _ in await store.attachmentThumbnailURL(attachment, owner: ownerID) })
-    }
-
-    private func closeAttachmentPreview() {
-        guard !sheetIsClosing, attachmentPreview.selection != nil else { return }
-        if attachmentLibraryIsSource {
-            attachmentPreview.close()
-            attachmentPreviewWasPresented = false
-        } else {
-            dismissAttachments()
-        }
-    }
-
-    private func closeTopAttachmentScreen() {
-        if attachmentPreview.selection != nil { closeAttachmentPreview() } else { dismissAttachments() }
-    }
-
-    private func dismissAttachments() {
-        guard attachmentsOwnerID != nil else { return }
-        dismissSheet()
     }
 
     private func presentSettings() {
@@ -666,7 +606,6 @@ struct DesktopRootView: View {
 
     private func dismissSheet() {
         guard presentedSheet != nil, !sheetIsClosing else { return }
-        attachmentPreview.cancelPendingEffects()
         sheetIsClosing = true
     }
 
@@ -681,9 +620,6 @@ struct DesktopRootView: View {
         editing = nil
         editingRecord = nil
         copying = nil
-        attachmentPreview.close()
-        attachmentLibraryIsSource = false
-        attachmentPreviewWasPresented = false
         sheetIsClosing = false
         if wasEditor { editorSession.endDesktopEditor() }
         if presentWhatsNew {

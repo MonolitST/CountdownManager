@@ -48,6 +48,22 @@
 "attachment.preview.previous" = "Предыдущее вложение";
 "attachment.preview.unavailable" = "Копия недоступна";
 "attachment.previewItem" = "Просмотреть вложение: %1$@";
+"attachment.reader.actualSize" = "Фактический размер";
+"attachment.reader.back" = "К карточке";
+"attachment.reader.findText" = "Найти в тексте";
+"attachment.reader.fitWidth" = "По ширине";
+"attachment.reader.hideList" = "Скрыть список";
+"attachment.reader.image" = "Изображение";
+"attachment.reader.nextMatch" = "Следующее совпадение";
+"attachment.reader.noMatches" = "Нет совпадений";
+"attachment.reader.page" = "Страница %1$@ из %2$@";
+"attachment.reader.previousMatch" = "Предыдущее совпадение";
+"attachment.reader.showList" = "Показать список";
+"attachment.reader.textLarger" = "Увеличить размер текста";
+"attachment.reader.textSize" = "%1$@ пт";
+"attachment.reader.textSmaller" = "Уменьшить размер текста";
+"attachment.reader.zoomIn" = "Увеличить масштаб";
+"attachment.reader.zoomOut" = "Уменьшить масштаб";
 "attachment.removeItem" = "Убрать вложение: %1$@";
 "attachment.retainNotice" = "Прикреплённые копии останутся после даты события, пока вы не удалите событие или вложения. Исходные файлы сохранятся.";
 "attachment.retrySearch" = "Измените запрос или очистите поиск.";
@@ -56,7 +72,6 @@
 "attachment.showAll" = "Показать все %1$@";
 "attachment.title" = "Вложение";
 "attachment.titlePlural" = "Вложения";
-"attachment.unavailable" = "Вложение больше недоступно";
 
 "calendar.day.few" = "дня";
 "calendar.day.many" = "дней";

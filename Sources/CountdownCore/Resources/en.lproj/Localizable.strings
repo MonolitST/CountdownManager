@@ -48,6 +48,22 @@
 "attachment.preview.previous" = "Previous Attachment";
 "attachment.preview.unavailable" = "Saved Copy Unavailable";
 "attachment.previewItem" = "Preview attachment: %1$@";
+"attachment.reader.actualSize" = "Actual Size";
+"attachment.reader.back" = "Back to Card";
+"attachment.reader.findText" = "Find in Text";
+"attachment.reader.fitWidth" = "Fit Width";
+"attachment.reader.hideList" = "Hide List";
+"attachment.reader.image" = "Image";
+"attachment.reader.nextMatch" = "Next Match";
+"attachment.reader.noMatches" = "No matches";
+"attachment.reader.page" = "Page %1$@ of %2$@";
+"attachment.reader.previousMatch" = "Previous Match";
+"attachment.reader.showList" = "Show List";
+"attachment.reader.textLarger" = "Increase Text Size";
+"attachment.reader.textSize" = "%1$@ pt";
+"attachment.reader.textSmaller" = "Decrease Text Size";
+"attachment.reader.zoomIn" = "Zoom In";
+"attachment.reader.zoomOut" = "Zoom Out";
 "attachment.removeItem" = "Remove attachment: %1$@";
 "attachment.retainNotice" = "Attached copies will stay after the event date until you delete the event or its attachments. Your original files will be kept.";
 "attachment.retrySearch" = "Try a different search or clear the search field.";
@@ -56,7 +72,6 @@
 "attachment.showAll" = "Show All %1$@";
 "attachment.title" = "Attachment";
 "attachment.titlePlural" = "Attachments";
-"attachment.unavailable" = "Attachment Unavailable";
 
 "calendar.day.few" = "days";
 "calendar.day.many" = "days";

@@ -402,24 +402,20 @@ and a maximum width of 490 points. Preview canvases are 88 points high; filename
 three equal columns, 8-point gaps and 68-point-high canvases, with two-line compact filenames.
 A single file uses only the first column. Whole tiles are native buttons; canvas geometry remains
 fixed through loading/failure. The bounded raster request must fit the shelf rather than enlarge
-the old 44-point thumbnail. All-files rows retain 44-point desktop / 36-point mini previews;
-the shared editor retains 36 points. Photos use a thumbnail,
-PDFs show the whole first page within that area, and movies show one static frame with a small
-video indication. Other formats also request a best-effort native preview; unavailable or failed
-previews use a file-type fallback. The reserved
-area stays fixed during loading and failure. The whole tile or row remains one explicit preview action;
-the decorative preview adds no separate keyboard focus or playback control.
-Above four desktop files or above three mini files, `Показать все N` opens the complete bounded
-searchable library. Saved order is unchanged. Desktop uses the shared
-native sheet with the simple header `Вложение` at left and a cross at right, with no
-header count or Back button. It shares the desktop Settings dismissal pattern: the cross,
-`Escape`, or the surrounding dimmed backdrop closes it. The backdrop consumes the click
-without selecting a background event, while the pane's empty interior does not dismiss it.
-The mini-panel keeps its internal screen with `Вложения` and the same plain left-chevron Back
-control as its Settings screen, also without a header count. Both footers show `Файлов: N` for an empty trimmed query and `Найдено: X из N` while
-searching. Search, clear and a no-results message stay within that surface. It has its own scrolling, and closing/Back returns to the same event/context.
-The library is read-only apart from explicit file opening; editing stays in the shared editor.
-Its filename search does not change file order or event data, and resets for a different event.
+a compact row thumbnail. Mini all-files rows and the shared editor retain 36-point previews.
+Photos use a thumbnail, PDFs show the whole first page, and movies show one static frame with a
+small video indication. Other formats request a best-effort native preview. Loading and failure
+keep the reserved area and the file-type fallback. The whole tile or row is one preview action.
+
+Above four desktop files or above three mini files, `Показать все N` exposes the full saved
+collection. Desktop opens the reader with the first file selected. The reader uses the retained
+desktop window. Its top bar holds `К карточке`, the sidebar visibility control, the filename
+and the native external-open action. A filename filter and file rows occupy the sidebar.
+Rows use the existing file symbols and filename/size treatment, with a clear selected state.
+The reader body uses the available width. Hide the sidebar to make more room for the file.
+The mini-panel keeps its internal screen with `Вложения`, the Settings-style plain left
+chevron and the derived footer count. Search, clear, no results and scrolling stay inside
+the mini screen. Both file collections use saved order and remain read-only.
 The shared editor keeps its full editable list and 36-point previews before Save and after
 reopening. Preview loading/failure does not change the row area or disable editing.
 Editor symbols occupy a fixed 18-point-wide column; filenames and size labels align across
@@ -441,15 +437,19 @@ use the event's pencil to edit that saved event. The copy symbol opens a new-eve
 including empty sections. Direct subtask checkboxes, file opening and `Показать все N` remain.
 Attachment rows can be added or removed in the shared editor before Save, with
 Cancel preserving saved files. Long names truncate with their full name available as help.
-Saved files first open a large quick preview; a separate `Открыть в приложении` action launches
-their default application. Desktop reuses its native sheet; mini uses an internal 390 × 540 screen
-with its usual plain Back chevron. Both use a Georgia `Вложение` heading, filename and one `i из N`
-position, flexible native preview canvas and fixed previous/next/external-open controls.
-Arrows traverse the entire event in saved order, without wrap; first/last disable the relevant
-arrow. Closing the top view returns to its originating event or mounted library/query.
-The desktop backdrop consumes its input and uses the same top-view close behavior as the cross.
-Missing files retain filename/navigation and an unavailable state; native unsupported-file fallback
-keeps external-open available. Videos do not autoplay.
+Saved desktop files open directly in the reader. PDF keeps its own page colors and uses
+a document toolbar with zoom, document-wide fit width and page position. All pages share the
+same scale in the continuous vertical reader. Plain text follows
+the app appearance with selectable, wrapped text, a size control and an in-file search with match
+navigation. Command-F focuses the search field, and Return or Shift-Return changes the match.
+Still images preserve their content colors and offer fit, 100% and zoom. Native file browsing
+and document scrolling retain separate controls. `К карточке` and Escape return to the
+retained browsing surface. The mini preview uses its internal 390 × 540 screen, Georgia
+`Вложение` heading, plain Back chevron, filename and `i из N` position. Its navigation uses
+the same saved-order boundaries and returns to the originating card or library.
+A separate `Открыть в приложении` action launches the default app. Missing copies keep
+their filename/navigation and unavailable state. Other formats use the native fallback.
+Videos do not autoplay.
 Only the editor and deletion confirmation explain that copied attachments are deleted with
 the event on expiry when retention is off, or on explicit deletion, while originals remain untouched.
 The third event option `Сохранять после даты события` explains that the event and its files remain
@@ -507,13 +507,12 @@ instant ordering and button appearance.
 
 The mini-panel's fixed list footer carries local-storage reassurance, an `Открыть основное окно` button, a small settings gear, and Quit. The window button opens or brings forward the retained desktop window. The gear symbol is 14 points in a 22-point activation area. Mini-panel settings has an explicit back control and a Georgia heading. The desktop settings pane instead has its Georgia heading on the left and an `xmark` close control on the right; Escape and backdrop clicks also dismiss it. Settings groups are functional labels with native controls; update and diagnostic rows are actions without navigation arrows. Inactive list content is removed from interaction and accessibility while the editor or settings is active.
 
-Desktop Settings, file libraries, create/edit and the week preview share one native SwiftUI sheet mechanism,
+Desktop Settings, create/edit and the week preview share one native SwiftUI sheet mechanism,
 including system appearance and opening/closing animation. macOS owns timing and Reduce Motion.
-The underlying event interface remains inactive until native dismissal finishes. Settings/files
-close through their cross, Escape or an outside click on parent content; editor dismissal
-retains its explicit Save/Cancel policy. The week preview similarly finishes only through Create
-or Cancel and shares the cross-surface editing reservation. Diagnostic Save is nested under Settings and blocks
-Settings dismissal while export is active.
+The underlying event interface remains inactive until native dismissal finishes. Settings closes
+through its cross, Escape or an outside click on parent content. Editor dismissal uses explicit
+Save or Cancel. The week preview uses Create or Cancel and shares the cross-surface editing
+reservation. Diagnostic Save is nested under Settings and blocks dismissal while export is active.
 
 The language setting uses the same native pop-up style as appearance, with options named `English`
 and `Русский`. Selecting a language updates the labels within the current Settings surface immediately.

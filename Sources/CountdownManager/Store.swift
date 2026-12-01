@@ -194,25 +194,27 @@ extension Store {
     }
 
     func openSavedAttachment(_ attachment: EventAttachment, owner: SavedMaterialOwnerID) async {
-        guard !Task.isCancelled else { return }
+        if let failure = await openAttachmentExternally(attachment, owner: owner), !Task.isCancelled {
+            error = failure.message
+        }
+    }
+
+    func openAttachmentExternally(_ attachment: EventAttachment, owner: SavedMaterialOwnerID) async -> AttachmentExternalOpenFailure? {
+        guard !Task.isCancelled else { return nil }
         guard attachmentIsActive(attachment, owner: owner) else {
-            error = owner.unavailableAttachment
-            return
+            return .unavailable(owner.unavailableAttachment)
         }
         do {
             let url = try await repository.attachmentURL(for: attachment, in: owner.collection)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return nil }
             guard attachmentIsActive(attachment, owner: owner) else {
-                error = owner.unavailableAttachment
-                return
+                return .unavailable(owner.unavailableAttachment)
             }
-            if !NSWorkspace.shared.open(url) {
-                error = AppText.string("store.openAttachmentFailed")
-            }
+            return NSWorkspace.shared.open(url) ? nil : .launchFailed(AppText.string("store.openAttachmentFailed"))
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled else { return nil }
             recordDiagnostic("attachments.open failure category=storage")
-            self.error = AppText.string("store.attachmentCopyUnavailable")
+            return .unavailable(AppText.string("store.attachmentCopyUnavailable"))
         }
     }
 

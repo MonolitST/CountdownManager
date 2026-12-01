@@ -181,6 +181,7 @@ struct SavedAttachmentSection: View {
     let open: (EventAttachment) -> Void
     var thumbnailURL: (@MainActor (EventAttachment) async -> URL?)?
     var showAll: () -> Void = {}
+    var desktopEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding?
     @State private var expanded = false
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
@@ -235,6 +236,7 @@ struct SavedAttachmentSection: View {
                             .accessibilityIdentifier("attachments.open.\(owner.id.uuidString).\(attachment.id.uuidString)")
                             .uiSmokeControl(id: "\(surface).attachments.open.\(owner.id.uuidString).\(attachment.id.uuidString)",
                                             action: { open(attachment) })
+                            .desktopAttachmentFocus(desktopEntryFocus, equals: .tile(attachment.id))
                         }
                     }
                     .frame(maxWidth: compact ? .infinity : 490, alignment: .leading)
@@ -247,6 +249,7 @@ struct SavedAttachmentSection: View {
                             ))
                             .accessibilityIdentifier("\(surface).attachments.all.\(owner.id.uuidString)")
                             .uiSmokeControl(id: "\(surface).attachments.all.\(owner.id.uuidString)", action: showAll)
+                            .desktopAttachmentFocus(desktopEntryFocus, equals: .all)
                     }
                 }
             }

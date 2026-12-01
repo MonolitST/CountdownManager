@@ -125,37 +125,51 @@ private func testPreviewExternalOpenGuards(fixture: PreviewSessionFixture) async
     let resolver: AttachmentPreviewSession.URLResolver = { attachment, eventID in
         await gate.resolve(attachment, eventID: eventID)
     }
-    let external: @MainActor (EventAttachment, UUID) async -> Void = { attachment, eventID in
+    let external: @MainActor (EventAttachment, UUID) async -> AttachmentExternalOpenFailure? = { attachment, eventID in
         _ = await externalGate.resolve(attachment, eventID: eventID)
+        return attachment.id == first.id ? .unavailable("First copy disappeared") : .launchFailed("Second attachment failed")
     }
     session.open(event: event, attachmentID: first.id, origin: .summary, resolveURL: resolver)
     await requirePreviewEventually("external guard resolver starts") { gate.requests.count == 1 }
-    session.openExternally(in: event, action: external)
+    session.openExternally(in: SavedMaterialOwner(event), reportFailureFrom: external)
     precondition(!session.isOpeningExternally && externalGate.requests.isEmpty,
                  "Opening externally is unavailable while the copy is still resolving")
     gate.finish(0, with: fixture.url(for: first))
     await requirePreviewEventually("external action becomes available") { !session.isResolving }
-    session.openExternally(in: fixture.events[1], action: external)
+    session.openExternally(in: SavedMaterialOwner(fixture.events[1]), reportFailureFrom: external)
     precondition(!session.isOpeningExternally, "A foreign event cannot open the selected copy")
-    session.openExternally(in: event, action: external)
-    session.openExternally(in: event, action: external)
+    session.openExternally(in: SavedMaterialOwner(event), reportFailureFrom: external)
+    session.openExternally(in: SavedMaterialOwner(event), reportFailureFrom: external)
     await requirePreviewEventually("one external action starts despite a double click") { externalGate.requests.count == 1 }
     precondition(session.isOpeningExternally)
     session.open(event: event, attachmentID: second.id, origin: .library, resolveURL: resolver)
     await requirePreviewEventually("replacement invalidates previous external action") { gate.requests.count == 2 }
     gate.finish(1, with: fixture.url(for: second))
     await requirePreviewEventually("replacement resolves") { !session.isResolving }
-    session.openExternally(in: event, action: external)
+    session.openExternally(in: SavedMaterialOwner(event), reportFailureFrom: external)
     await requirePreviewEventually("replacement external action starts") { externalGate.requests.count == 2 }
     externalGate.finish(0, with: nil)
     await requirePreviewEventually("old external action finishes late") { externalGate.completed.contains(0) }
     precondition(session.isOpeningExternally,
                  "An old external completion must not unlock a newer file's action")
+    precondition(session.externalOpenError == nil, "A late failure must not appear under a different attachment")
+    precondition(session.url == fixture.url(for: second), "A late unavailable result must not clear the current copy")
     precondition(externalGate.requests.map(\.attachmentID) == [first.id, second.id])
     externalGate.finish(1, with: nil)
     await requirePreviewEventually("current external action unlocks after completion") { !session.isOpeningExternally }
+    precondition(session.externalOpenError == "Second attachment failed")
+    precondition(session.url == fixture.url(for: second), "An app launch failure must leave the readable copy visible")
+    session.move(by: -1, in: event) { attachment, _ in fixture.url(for: attachment) }
+    precondition(session.externalOpenError == nil, "Navigating must dismiss the previous attachment's failure")
+    await requirePreviewEventually("return resolves the first copy") { session.url == fixture.url(for: first) }
+    session.openExternally(in: SavedMaterialOwner(event), reportFailureFrom: { _, _ in
+        .unavailable("First copy disappeared")
+    })
+    await requirePreviewEventually("current unavailable result finishes") { !session.isOpeningExternally }
+    precondition(session.url == nil && session.selection?.attachmentID == first.id,
+                 "A confirmed missing copy must release the current file and preserve the selected row")
     session.close()
-    session.openExternally(in: event, action: external)
+    session.openExternally(in: SavedMaterialOwner(event), reportFailureFrom: external)
     precondition(!session.isOpeningExternally && externalGate.requests.count == 2,
                  "A closed preview cannot launch a stale external action")
 }

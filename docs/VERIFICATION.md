@@ -34,8 +34,9 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Real UI Smoke | `./verify.sh ui` | Release build plus isolated in-process SwiftUI/AppKit runtime scenarios |
 | Desktop window Real UI Smoke | `./verify.sh desktop` | Focused isolated native desktop/panel shared-state, editor ownership, window retention and split-layout scenarios |
 | Desktop window captures | `./verify.sh desktop-capture <marked-output-directory>` | The same focused desktop scenarios, retained tested app, native PNGs and executable provenance manifest |
-| Attachment shelf and quick preview | `./verify.sh attachments` | Isolated native desktop/mini shelf boundaries, searchable-library return and embedded Quick Look workflows |
+| Attachment shelves and viewing | `./verify.sh attachments` | Isolated desktop reader, mini-panel Quick Look, shelves, file ownership and saved-source return |
 | Attachment captures | `./verify.sh attachments-capture <marked-output-directory>` | The same focused attachment workflows with retained tested app, native PNGs and provenance manifest |
+| Desktop attachment reader captures | `./verify.sh attachment-reader-capture <marked-output-directory>` | Native read-focused smoke and PNGs from an isolated background window, without foreground input |
 | Editor workflows | `./verify.sh editor` | Focused native row deletion/subsequent input, field focus, Save/Cancel/reopen and weekday date changes; also included in `ui`/`full` |
 | Desktop editor appearance stability | `./verify.sh editor-stability` | Focused isolated ordinary-editor open/Cancel cycles against a dense generic desktop fixture; card drawing, native geometry, modal exclusion and saved-byte preservation |
 | Desktop editor stability captures | `./verify.sh editor-stability-capture <marked-output-directory>` | The same focused stability scenario with native PNGs, transition diagnostics, provenance manifest and retained tested app; failure evidence is kept separately |
@@ -814,7 +815,7 @@ No product persistence/lifecycle assertions were skipped. See
 
 ### Attachment evidence
 
-#### Attachment shelf and embedded quick preview
+#### Attachment shelf, desktop reader and mini Quick Look
 
 After strict SwiftLint and `fast`, run `./verify.sh attachments` or
 `./verify.sh attachments-capture <marked-output-directory>`. This uses the existing isolated
@@ -826,26 +827,57 @@ separate marked test homes, full launch arguments, result files and stall diagno
 `AttachmentPreviewChecks.swift` exercises the actual transient session through controlled URL
 continuations, same-ID close/reopen, stale completion, missing/non-file URL, external-action
 deduplication/cancellation, independent surfaces and four reproducible seeds of 180 commands.
+It checks that a confirmed missing copy releases the current renderer URL, a late result cannot
+clear another selection, and a system launch failure preserves the readable copy.
 It checks identity/origin against an independent expected-ID oracle after each command and
 compares file bytes plus canonical file inventory. `AttachmentThumbnailChecks.swift` also
 requires a genuinely larger shelf raster and enforces the bounded pixel budget.
 
 The focused native route covers saved shelves at 0/1/3/4/6/15, two/three columns, fixed canvas
-and caption geometry, the mini threshold above three, saved order and existing editor/library
-sizes. It scrolls the real viewport before asserting lazy cells, and uses one window coordinate
-system for containment. Preview checks cover native Quick Look binding, explicit unavailable
-state, navigation boundaries, retained filtered query and nonzero library scroll, source return,
-current-file removal, owning-event deletion, hidden renderer release/recreation, file-tree bytes
-and original preservation. A separate hosted desktop root with an injected clock exercises
-expiry while its preview is open and durable cleanup with a surviving event. This is not a
-test that changes the system clock or waits for a real midnight.
+and caption geometry, the mini threshold above three, and saved order. It scrolls the viewport
+before asserting lazy cells and uses one window coordinate system for containment. Desktop
+assertions use the retained window rather than an attachment-sheet frame. Check both tile and
+Show All entry, sidebar filename filtering and clearing, selecting a search result, full saved-order
+navigation, hiding/showing the list, and return to the same selected card. Cover a real
+multi-page PDF, large or detailed still image, and long plain text with a known repeated phrase.
+Require native document content, zoom and PDF page position, image 100%, and text
+size/search/selection behavior where the route can observe them. Fit-width coverage measures the
+widest page in a mixed-width document and a page fitting below 10%. A small, high-page-count
+PDF exercises the Quick Look admission route. An image that fits below 10% checks that one zoom-in
+step can be reversed. A short panorama between two tall pages exercises both directions of actual
+native scrolling at fitted and manual zoom, plus active-page preservation during zoom and resize.
+A wide viewport reproduces the recorded mixed-width document geometry. The background run sends
+precise wheel events in both directions and checks scale, viewport movement and page indicators
+during input and after it stops. It verifies direct and momentum phase encoding separately. AppKit
+enters a tracking loop for phased delivery in an unordered window, so the background run sends
+unphased events to the scroll view. A physical trackpad drag and its inertia remain separate
+acceptance cases. The image check drives the native scroll view along both axes at 100% scale.
+An editable AcroForm fixture exercises PDFKit's native accessibility action on a checkbox and an
+attempt to set a text field on a later page. The reader shows the fields and rejects edits.
+Reopening preserves both original values and the file bytes.
 
-Focused external XCUITest cases are `testDesktopAttachmentPreviewClicksEscapeAndFilteredReturn`
-and `testMiniAttachmentPreviewBackAndMissingCopyRecovery`. They perform actual file/arrow/Back
-clicks, Escape, direct and library-origin backdrop clicks, search after returning, unavailable
-copy recovery and byte comparisons. Internal smoke actions do not substitute for those inputs.
-The same external cases exercise unmodified Left/Right navigation, first/last boundaries,
-the full saved order from filtered search, and recovery from an unavailable copy in the mini-panel.
+The mini-panel continues to exercise the bounded list, retained query and scroll, and embedded
+Quick Look. Check explicit unavailable state, navigation boundaries, selected-file removal,
+owner deletion, hidden Quick Look renderer release/recreation, file-tree bytes and originals.
+The desktop route also removes an already open copy, requests external opening, checks the
+unavailable state, and restores the file to verify recovery when selected again.
+A separate hosted desktop root with an injected clock exercises expiry while the reader is open
+and durable cleanup with a surviving event. The system clock stays unchanged.
+
+The desktop and mini attachment XCUITest cases deliver ordinary clicks and Escape to the real UI.
+The desktop cases cover direct selection while the reader remains open, return to the underlying
+card, focus-sensitive navigation, and the TXT search keyboard route. The mini case covers Back and
+unmodified Left/Right.
+Use the actual external run to assess key delivery; internal smoke invokes registered actions.
+
+The background capture command launches the same release build with a marked profile and an
+unshown native window. It can render the document in-process and check reader controls and layout
+without activating the app. It does not cover physical input, native window activation, or the
+provider-backed Quick Look viewport. The PDFKit page tiles are absent from the cached window
+image. A native print from the mounted PDF view records its fitted text separately. Keep the
+result and manifest with current captures and distinguish the PDF print from a window screenshot.
+The background route also delivers an AppKit Command-F event carrying the Russian layout's normal
+character and its Command-translated character, without switching the system input source.
 Desktop forecast geometry requires date and forecast to share a row without a middle dot,
 including available, missing and disabled forecast states.
 
@@ -864,14 +896,12 @@ All source files, copies and preferences in these checks are temporary fixtures.
 
 #### Native sheets, shared editor previews and favorite metadata — contract and historical 1.16.0 acceptance
 
-Desktop Settings, file libraries and create/edit must all attach through the same native SwiftUI
-sheet mechanism. Verify native attachment, usable settings/files/editor bounds, close/reopen and
-native dismissal completion. Settings/files keep their cross and Escape paths; a physical click
-on the parent content outside the sheet must dismiss once without activating the background,
-while interior clicks keep it open. Editor outside clicks, Escape and parent close must preserve
-its draft until Save/Cancel. Keep route/editor guards until native `onDismiss`, rather than using
-a fixed delay or treating a retained hidden native window as an active sheet. Verify owner
-removal/expiry, repeated dismissal, shared palette and native Reduce Motion behavior.
+Desktop Settings and create/edit attach through the same native SwiftUI sheet mechanism. Verify
+native attachment, usable Settings/editor bounds, close/reopen and native dismissal completion.
+Settings keeps its cross and Escape paths. A physical click outside Settings must dismiss once
+while consuming the click; interior clicks keep it open. Editor outside clicks, Escape and parent
+close preserve its draft until Save/Cancel. Route/editor guards last until native `onDismiss`.
+The 1.16.0 evidence below also covers the former attachment sheet.
 
 Diagnostic Save must be a nested native panel under Settings. During export, cross, Escape and
 parent clicks must leave both Settings and its nested Save panel intact. Cancel/reopen must

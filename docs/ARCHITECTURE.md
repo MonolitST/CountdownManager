@@ -153,8 +153,8 @@ NSApplication / AppDelegate
 ├── DesktopWindowController (lazy, retained)
 │   └── NSWindow / NSHostingController<DesktopRootView>
 │       ├── window-local section and layout, with independent event and record search/selection
-│       ├── native split browser + event details
-│       └── one native sheet: EditorView / SettingsView / attachment library + quick preview
+│       ├── retained split browser + item details, with an in-window attachment reader
+│       └── one native sheet for editors, week creation and Settings
 └── NSPanel (one strong reference, session lifetime, transient visibility)
     └── NSHostingController (one instance, stable root)
         └── CountdownManagerRootView
@@ -300,48 +300,49 @@ before Save; reopening resolves their saved copies. Preview preparation remains 
 rejects cancelled or stale results.
 Preview failure leaves the filename and explicit viewing action available.
 Saved summaries derive `Показать все N` from the corresponding four/three-file threshold.
-The complete list belongs to a separate bounded presentation: the desktop native
-sheet or an internal panel screen whose plain left-chevron Back control matches mini-panel
-Settings. `DesktopRootView` owns the desktop library's
-event identity and presents the shared `AttachmentListView`; its title is `Вложение` with a
-right-side close button. Cross, Escape and backdrop dismissal share the same state boundary.
-The dimmed backdrop consumes dismissal input while the pane consumes its empty interior,
-following the desktop Settings pattern. Its filename query and scrolling are transient
-presentation state, never another saved file collection; event selection resets that state.
-Closing returns to the same event/browser context. Header counts are omitted on both surfaces;
-the derived footer uses `Файлов: N` for an empty trimmed query and `Найдено: X из N` otherwise.
-Search filters only displayed identities and cannot mutate attachments
-or checklist completion. The editor keeps the full editable collection.
-Removing/expiring the library's owning event dismisses that presentation rather than retaining
-a stale owner. The ordinary underlying interface remains mounted but inactive for input and accessibility.
-`AttachmentPreviewSession` owns only transient event/attachment selection, origin and cancellable
-URL/external-open work. Selection uses stable IDs; adjacent files derive from the current saved
-event rather than a second attachment collection. A generation token rejects late results after
-navigation, close or reopen. Each surface owns its session; Store/repository retain data ownership.
-The shared quick-preview view embeds `QLPreviewView` for the selected repository-owned URL.
-Its previous/next buttons assign unmodified Left/Right keyboard shortcuts to the same session
-actions, so both input routes share saved-order navigation and boundary validation.
-It disables autoplay, creates a renderer per selected identity and explicitly closes it on
-dismantling; a closed Quick Look renderer is never reused. URL resolution is distinguished from
-native content rendering, because Quick Look has no public ready/error callback for this host.
-Missing URL has an application-owned unavailable state; existing unsupported content retains the
-native fallback. Explicit external opening uses Store validation again. There is no persisted
-preview cache or extra imported copy. Library state stays mounted but inactive behind its preview;
-closing returns to that same query/context. Owner removal/expiry closes both; removal of the
-selected attachment closes its preview to the surviving source.
-The renderer/window lifecycle rationale and observed platform limits are recorded in
-[the embedded quick-preview decision](decisions/attachment-quick-preview.md).
-`DesktopRootView` uses one SwiftUI `.sheet` for its optional `DesktopSheet` route: editor,
-week preview, Settings or an attachment-owning event ID. A closing request makes the presentation binding
-false while retaining the route until native `onDismiss`; background guards and editor-session
-ownership therefore survive the system closing animation. There is no custom animation or
-guessed dismissal timer; macOS owns presentation timing and Reduce Motion.
-`DesktopSheetBackdropDismissal` is a noninteractive AppKit background view inside Settings/files.
-Its scoped local left-mouse-down monitor consumes only clicks in the direct parent content while
-that native sheet is attached. It ignores clicks inside the sheet, other windows and nested-sheet
-activity. Diagnostics also disables Settings dismissal. Monitor lifetime ends on view detachment,
-representable dismantling or deallocation. Editor content has no outside-click bridge and retains
-its protected Save/Cancel policy. Removing or expiring a file owner requests native dismissal.
+The desktop shelf and full-list action open `DesktopAttachmentReader` in the retained window.
+`DesktopRootView` keeps the ordinary browser and inspector mounted and makes them inactive
+for input and accessibility while the reader is open. The reader's sidebar visibility and
+filename filter are transient. Its selected file belongs to the window's
+`AttachmentPreviewSession`, whose owner is resolved from the session's event or record ID and
+collection. The sidebar and document read the Store's current attachment metadata. They never
+own another saved collection or change its order.
+
+Both surfaces retain independent `AttachmentPreviewSession` instances. The session owns the
+selection, origin and cancellable URL/external-open work. A generation token rejects late
+results after navigation, close or reopen. Explicit external opening validates the file through
+Store again. Removal and expiry reconcile against the current owner; a missing copy retains the
+active filename and navigation and offers the unavailable state.
+
+`DesktopAttachmentDocument` renders supported text, PDFs and still images with format-specific
+controls. Its state is scoped to the current session generation. AppKit owns document scrolling
+and selection. The loader checks PDF size and the Core Graphics page count off the main actor
+before opening a dedicated PDFKit view. Files over 128 MiB or 2,000 PDF pages use the same
+non-autoplaying Quick Look host as the mini preview. The page count is checked again against
+the PDFKit document before it is mounted. The reader marks form widgets read-only on the loaded
+document, then disallows form entry at document level before handing it to the PDFKit view. It checks
+for cancellation between batches of pages and never writes the prepared document to storage. PDFKit
+keeps one continuous vertical document with a shared scale. The fit scale comes from the widest
+displayed page. Opening, the Fit control and viewport width changes can recalculate it. Native
+clip movement updates the page indicator from viewport geometry and never writes scale, insets
+or scroll position. The reader extends the scroll range at the document ends when the displayed
+edge pages are short. Zoom and resizing restore a position on the active page.
+The reader creates no persisted preview cache or extra imported copy.
+
+The mini-panel keeps its separate `AttachmentListView` and `AttachmentPreviewView` screens.
+The list remains mounted with its query and scrolling while its preview is visible.
+Unmodified Left/Right and the mini preview buttons use the same bounded saved-order navigation.
+The embedded `QLPreviewView` closes on replacement, actual window hiding/closing or dismantling.
+A closed Quick Look renderer is never reused. URL resolution confirms the copy; successful
+native rendering needs its own evidence. See [the preview decision](decisions/attachment-quick-preview.md).
+
+`DesktopRootView` uses one SwiftUI `.sheet` for the editor, week preview, text-attachment
+composer and Settings. A close request clears the presentation binding and retains the route
+until native `onDismiss`, so guards and editor ownership survive the system closing animation.
+macOS owns presentation timing and Reduce Motion. `DesktopSheetBackdropDismissal` uses a
+scoped local left-mouse-down monitor for Settings; it consumes only clicks in the direct parent
+content while that sheet is attached. Diagnostics disables Settings dismissal. Editor content
+keeps its protected Save/Cancel policy.
 
 `DesktopEventBrowser.eventButton` retains a native SwiftUI `Button` and uses the standard
 `.borderless` style for its already-painted `DesktopEventCard` label. The targeted style probe
@@ -781,9 +782,9 @@ safety before consuming the continuation once. `willInstallUpdate` marks update 
 `applicationShouldTerminate` cancels it if activity appears in the remaining installation window.
 Explicit application Quit clears that update-specific flag before its normal termination request.
 
-`DesktopSheetTerminationPolicy` configures only the attached desktop sheet window. Read-only
-Settings and file sheets set `preventsApplicationTerminationWhenModal` to false, so Sparkle's quit
-event reaches `applicationShouldTerminate`. Editable event/text sheets retain true. The bridge
+`DesktopSheetTerminationPolicy` configures only the attached desktop sheet window. The read-only
+Settings sheet sets `preventsApplicationTerminationWhenModal` to false, so Sparkle's quit event
+reaches `applicationShouldTerminate`. Editable event/text sheets retain true. The bridge
 applies on window attachment and context updates, without scanning windows or introducing an
 update-specific dismissal coordinator. Existing editor/persistence/timer/export safety remains authoritative.
 

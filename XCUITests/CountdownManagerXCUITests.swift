@@ -2371,7 +2371,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: source), bytes, "Every operation must preserve the original")
     }
 
-    func testDesktopAttachmentPreviewClicksEscapeAndFilteredReturn() throws {
+    func testDesktopAttachmentReaderClicksEscapeAndFilteredNavigation() throws {
         let files = try writeQuickPreviewFixture()
         let before = try Data(contentsOf: dataURL)
         app.launch()
@@ -2387,102 +2387,122 @@ final class CountdownManagerXCUITests: XCTestCase {
         for _ in 0..<4 where !tile.isHittable { detailScroll.swipeUp() }
         XCTAssertTrue(tile.isHittable)
         tile.click()
+
         let prefix = "desktop.attachment.preview"
-        let preview = app.descendants(matching: .any).matching(identifier: "desktop.attachments.pane").firstMatch
-        let previewBack = app.buttons[prefix + ".back"]
-        XCTAssertTrue(previewBack.waitForExistence(timeout: 3))
-        XCTAssertTrue(preview.exists, "The actual native attachment pane must be accessible")
-        XCTAssertEqual(preview.frame.width, 640, accuracy: 2)
-        XCTAssertEqual(preview.frame.height, 560, accuracy: 2)
-        XCTAssertTrue(preview.staticTexts[files[0].name].exists)
-        XCTAssertTrue(preview.staticTexts["1 из 6"].exists)
-        XCTAssertFalse(app.buttons[prefix + ".previous"].isEnabled)
-        XCTAssertFalse(selected.exists, "A preview must hide the inactive detail from accessibility")
-        app.buttons[prefix + ".next"].click()
-        XCTAssertTrue(preview.staticTexts[files[1].name].waitForExistence(timeout: 3))
-        app.buttons[prefix + ".previous"].click()
-        XCTAssertTrue(preview.staticTexts[files[0].name].waitForExistence(timeout: 3))
+        let document = "desktop.attachment.document"
+        let reader = main.descendants(matching: .any).matching(identifier: "desktop.attachments.reader").firstMatch
+        let title = reader.staticTexts[prefix + ".name"]
+        let back = reader.buttons[prefix + ".back"]
+        let previous = reader.buttons[prefix + ".previous"]
+        let next = reader.buttons[prefix + ".next"]
+        let sidebar = reader.buttons[prefix + ".sidebar"]
+        let search = reader.textFields["desktop.attachments.list.search.\(eventID)"]
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        XCTAssertTrue(reader.exists)
+        XCTAssertGreaterThan(reader.frame.width, main.frame.width * 0.92)
+        XCTAssertGreaterThan(reader.frame.height, main.frame.height * 0.80)
+        XCTAssertEqual(title.label, files[0].name)
+        XCTAssertFalse(previous.isEnabled)
+        XCTAssertFalse(selected.exists, "The retained browser must be absent from accessibility while reading")
+
+        let actualSize = reader.buttons[document + ".actual-size"]
+        XCTAssertTrue(actualSize.waitForExistence(timeout: 4))
+        actualSize.click()
+        next.click()
+        XCTAssertEqual(title.label, files[1].name)
+        let zoomIn = reader.buttons[document + ".zoom-in"]
+        XCTAssertTrue(zoomIn.waitForExistence(timeout: 4))
+        zoomIn.click()
+        reader.buttons[document + ".fit-width"].click()
+        attachQuickPreviewScreenshot("Desktop attachment reader with PDF", element: reader)
+        XCTAssertTrue(search.exists, "Filename search remains available alongside the document")
+        sidebar.click()
+        XCTAssertTrue(waitForAbsence(search))
+        XCTAssertEqual(title.label, files[1].name, "Hiding the sidebar must preserve the chosen document")
+        sidebar.click()
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+
         activateForKeyboardInput()
-        app.typeKey(.leftArrow, modifierFlags: [])
-        XCTAssertTrue(preview.staticTexts["1 из 6"].exists, "Left at the first file must not wrap")
-        app.typeKey(.rightArrow, modifierFlags: [])
-        XCTAssertTrue(preview.staticTexts[files[1].name].waitForExistence(timeout: 3),
-                      "Right must navigate without first focusing an arrow button")
-        try checkPreviewKeysAfterContentClick(preview: preview, files: files, index: 1)
-        app.typeKey(.leftArrow, modifierFlags: [])
-        XCTAssertTrue(preview.staticTexts[files[0].name].waitForExistence(timeout: 3))
-        try checkPreviewKeysAfterContentClick(preview: preview, files: files, index: 0)
-        attachQuickPreviewScreenshot("Desktop quick preview 1.18.1", element: preview)
         app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitForAbsence(previewBack))
+        XCTAssertTrue(waitForAbsence(back))
         XCTAssertTrue(selected.waitForExistence(timeout: 3))
         XCTAssertEqual(selected.frame.minX, inspectorX, accuracy: 2)
-        tile.click()
-        XCTAssertTrue(previewBack.waitForExistence(timeout: 3))
-        try clickQuickPreviewBackdrop(main: main, preview: preview)
-        XCTAssertTrue(waitForAbsence(previewBack), "A direct preview must close on a physical click outside its sheet")
-        XCTAssertTrue(selected.waitForExistence(timeout: 3))
-        XCTAssertEqual(selected.frame.minX, inspectorX, accuracy: 2,
-                       "The backdrop click must preserve the selected event and divider")
+        XCTAssertTrue(tile.isHittable, "Returning must preserve the attachment detail's scrolling context")
         XCTAssertEqual(try Data(contentsOf: dataURL), before)
 
         let all = app.buttons["desktop.attachments.all.\(eventID)"]
         XCTAssertTrue(all.waitForExistence(timeout: 3))
         for _ in 0..<4 where !all.isHittable { detailScroll.swipeUp() }
         all.click()
-        let search = app.textFields["desktop.attachments.list.search.\(eventID)"]
         XCTAssertTrue(search.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.label, files[0].name, "Show All opens the first file in the same desktop reader")
         replace(search, with: "06")
-        let filteredFile = app.buttons["desktop.attachments.list.open.\(eventID).\(files[5].id)"]
+        let filteredFile = reader.buttons["desktop.attachments.list.open.\(eventID).\(files[5].id)"]
         XCTAssertTrue(filteredFile.waitForExistence(timeout: 3))
         filteredFile.click()
-        XCTAssertTrue(previewBack.waitForExistence(timeout: 3))
-        XCTAssertTrue(preview.staticTexts["6 из 6"].exists)
-        attachQuickPreviewAXSnapshot("Desktop preview with retained filtered library", element: preview)
-        XCTAssertFalse(search.exists, "The retained library search must leave accessibility while hidden")
-        XCTAssertFalse(app.buttons[prefix + ".next"].isEnabled)
+        XCTAssertEqual(title.label, files[5].name)
+        XCTAssertFalse(next.isEnabled)
+        XCTAssertTrue(search.exists, "The selected file and its filtered list must be visible together")
+        XCTAssertEqual(search.value as? String, "06")
         activateForKeyboardInput()
         app.typeKey(.rightArrow, modifierFlags: [])
-        XCTAssertTrue(preview.staticTexts["6 из 6"].exists, "Right at the last file must not wrap")
+        XCTAssertEqual(title.label, files[5].name, "Right at the last file must not wrap")
         app.typeKey(.leftArrow, modifierFlags: [])
-        XCTAssertTrue(preview.staticTexts[files[4].name].waitForExistence(timeout: 3),
-                      "Keyboard arrows must traverse the full saved array, not just one search result")
-        activateForKeyboardInput()
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitForAbsence(previewBack))
-        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.label, files[4].name, "When a file row has focus, Left browses the full saved order")
         XCTAssertEqual(search.value as? String, "06")
         XCTAssertTrue(filteredFile.exists)
-        XCTAssertFalse(app.buttons["desktop.attachments.list.open.\(eventID).\(files[4].id)"].exists)
-        filteredFile.click()
-        XCTAssertTrue(previewBack.waitForExistence(timeout: 3))
-        try clickQuickPreviewBackdrop(main: main, preview: preview)
-        XCTAssertTrue(waitForAbsence(previewBack), "Library-origin preview must return on a physical backdrop click")
-        XCTAssertTrue(search.waitForExistence(timeout: 3), "Backdrop must return to the library instead of dismissing every layer")
-        XCTAssertEqual(search.value as? String, "06")
-        XCTAssertTrue(filteredFile.exists)
-        XCTAssertFalse(selected.exists, "Returning to the library must keep the underlying event inactive")
-        XCTAssertEqual(try Data(contentsOf: dataURL), before)
+        XCTAssertFalse(reader.buttons["desktop.attachments.list.open.\(eventID).\(files[4].id)"].exists)
+        attachQuickPreviewAXSnapshot("Desktop reader and filtered sidebar", element: reader)
+
         search.click()
-        search.typeText("7")
-        XCTAssertEqual(search.value as? String, "067", "Search must become usable again after closing preview")
-        activateForKeyboardInput()
-        app.typeKey(.escape, modifierFlags: [])
-        XCTAssertTrue(waitForAbsence(search))
+        app.typeKey(.rightArrow, modifierFlags: .command)
+        app.typeKey(.leftArrow, modifierFlags: [])
+        search.typeText("x")
+        XCTAssertEqual(search.value as? String, "0x6", "The file filter must retain its native insertion point")
+        XCTAssertEqual(title.label, files[4].name, "Left in the search field must edit text, not choose another file")
+        back.click()
+        XCTAssertTrue(waitForAbsence(reader))
         XCTAssertTrue(selected.waitForExistence(timeout: 3))
         XCTAssertEqual(selected.frame.minX, inspectorX, accuracy: 2)
         XCTAssertEqual(try Data(contentsOf: dataURL), before)
         try requireQuickPreviewFilesUnchanged(files)
     }
 
-    private func clickQuickPreviewBackdrop(main: XCUIElement, preview: XCUIElement) throws {
-        let offset = CGVector(dx: 20, dy: main.frame.height * 0.55)
-        let point = CGPoint(x: main.frame.minX + offset.dx, y: main.frame.minY + offset.dy)
-        XCTAssertTrue(main.frame.insetBy(dx: 4, dy: 40).contains(point),
-                      "The physical backdrop target must be inside parent content rather than window chrome")
-        XCTAssertFalse(preview.frame.insetBy(dx: -8, dy: -8).contains(point),
-                       "The physical backdrop target must lie outside the actual observed preview frame")
-        main.coordinate(withNormalizedOffset: .zero).withOffset(offset).click()
+    func testDesktopTXTFindKeyboardShortcuts() throws {
+        let files = try writeQuickPreviewFixture()
+        app.launch()
+        app.buttons["desktop.open"].click()
+        let main = app.windows["desktop.window"]
+        XCTAssertTrue(main.waitForExistence(timeout: 3))
+        let tile = main.buttons["attachments.open.\(eventID).\(files[2].id)"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        let detailScroll = main.scrollViews.containing(.button, identifier: tile.identifier).firstMatch
+        for _ in 0..<4 where !tile.isHittable { detailScroll.swipeUp() }
+        XCTAssertTrue(tile.isHittable)
+        tile.click()
+
+        let document = "desktop.attachment.document"
+        let textSearch = main.textFields[document + ".text-search"]
+        let status = main.staticTexts[document + ".match-status"]
+        let sidebarSearch = main.textFields["desktop.attachments.list.search.\(eventID)"]
+        XCTAssertTrue(textSearch.waitForExistence(timeout: 3))
+        activateForKeyboardInput()
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("preview")
+        XCTAssertTrue(waitForValue(textSearch, equals: "preview"), "Command-F must focus in-file search")
+        XCTAssertTrue(waitForLabel(status, containing: "1 из 3"))
+
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitForLabel(status, containing: "2 из 3"), "Return must move forward")
+        app.typeKey(.return, modifierFlags: .shift)
+        XCTAssertTrue(waitForLabel(status, containing: "1 из 3"), "Shift-Return must move backward")
+
+        sidebarSearch.click()
+        app.typeKey("f", modifierFlags: .command)
+        app.typeText("original")
+        XCTAssertTrue(waitForValue(textSearch, equals: "original"), "Command-F must select and replace the existing query")
+        XCTAssertTrue(waitForLabel(status, containing: "1 из 3"))
+        try requireQuickPreviewFilesUnchanged(files)
     }
 
     func testMiniAttachmentPreviewBackAndMissingCopyRecovery() throws {
@@ -2610,6 +2630,14 @@ final class CountdownManagerXCUITests: XCTestCase {
     }
 
     private func quickPreviewFixtureContent(number: Int) throws -> (fileExtension: String, bytes: Data) {
+        if number == 3 {
+            let text = """
+                Synthetic preview file 3. Original contents stay intact.
+                An original phrase follows the preview.
+                The final preview leaves original content intact.
+                """
+            return ("txt", Data(text.utf8))
+        }
         guard number <= 2 else {
             return ("txt", Data("Synthetic preview file \(number). Original contents stay intact.\n".utf8))
         }
