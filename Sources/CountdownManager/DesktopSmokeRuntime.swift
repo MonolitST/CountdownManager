@@ -172,6 +172,8 @@ final class DesktopSmokeRuntime {
                     try await verifyRecords()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-records-monkey") {
                     try await verifyRecordsMonkey()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-deletion") {
+                    try await verifyDeletionConfirmations()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-event-copy") {
                     try await verifyEventCopy()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-week-creation") {
@@ -842,6 +844,275 @@ final class DesktopSmokeRuntime {
             capture: { name, window in try self.capture(name, window: window) }
         )
         passed.append(contentsOf: try await scenario.run())
+    }
+
+    private func verifyDeletionConfirmations() async throws {
+        try await wait("isolated deletion fixture loaded") { !self.store.isLoading && !self.store.isLoadingRecords }
+        try require(store.active.isEmpty && store.records.isEmpty, "deletion capture requires an empty isolated profile")
+        let event = Countdown(title: "Кухня", date: store.today, emoji: "",
+                              subtasks: [try Subtask(text: "Уточнить размеры столешницы")])
+        let record = UndatedRecord(title: "Замеры кухни", note: "Размеры и материалы для заказа.",
+                                   subtasks: [try Subtask(text: "Сверить план с замерами")])
+        let eventSaved = await store.save(event, primary: false)
+        let recordSaved = await store.saveRecord(record)
+        let plan = TextAttachment(name: "План кухни.txt", text: "Ширина столешницы 240 см")
+        let planSaved = await store.appendMaterials(EventMaterials(textFile: plan), to: .record(record.id))
+        try require(eventSaved && recordSaved && planSaved, "cannot seed isolated deletion data")
+        let recordsURL = CountdownRepository.recordsFileURL(beside: configuration.dataURL)
+        let eventBytes = try Data(contentsOf: configuration.dataURL)
+        let recordBytes = try Data(contentsOf: recordsURL)
+        captureFixture = ["scenario": "inline-deletion", "data": "Synthetic Russian event, record and text attachment"]
+        defer { captureFixture = nil }
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
+        visualEnvironment.colorSchemeOverride = .dark
+
+        showDesktop()
+        let desktop = try value(desktopWindow(), "deletion desktop")
+        desktop.setContentSize(NSSize(width: 1040, height: 640))
+        try await wait("deletion desktop is key") { desktop.isVisible && desktop.isKeyWindow }
+        // Place the native divider for the resized window before taking the closed baseline.
+        _ = try await positionDivider(in: desktop, fraction: 0.61)
+        try await verifyDesktopDeletionConfirmation(event: event, record: record, window: desktop)
+
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
+        visualEnvironment.colorSchemeOverride = .dark
+        desktop.appearance = NSAppearance(named: .darkAqua)
+        try await press("desktop.panel")
+        let panel = try value(panelWindow(), "deletion mini-panel")
+        try await wait("deletion mini-panel is key") { panel.isVisible && panel.isKeyWindow }
+        do {
+            try await verifyEditorDeletionConfirmation(event: event, record: record, window: panel)
+        } catch {
+            try? capture("mini-editor-deletion-unready", window: panel)
+            throw error
+        }
+
+        let eventsAfterCancel = try Data(contentsOf: configuration.dataURL)
+        let recordsAfterCancel = try Data(contentsOf: recordsURL)
+        try require(eventsAfterCancel == eventBytes && recordsAfterCancel == recordBytes,
+                    "showing or cancelling a deletion changed persisted data")
+        try await press("record.delete.confirm")
+        try await wait("explicit record deletion commits and exits the editor") {
+            self.store.records.isEmpty && !self.store.hasPendingPersistence && !self.editorSession.hasActiveEditor
+        }
+        let persistedRecords = try await CountdownRepository(fileURL: configuration.dataURL).loadRecords()
+        let eventsAfterDelete = try Data(contentsOf: configuration.dataURL)
+        try require(persistedRecords.isEmpty && eventsAfterDelete == eventBytes,
+                    "explicit record deletion was not durable or changed the event")
+        passed.append("Explicit confirmation deletes the isolated record durably and preserves the event")
+
+        // A detached SwiftUI sheet can retain smoke registrations. Finish the mini editor before opening the sheet.
+        showDesktop()
+        try await wait("deletion desktop returns as the key window") { desktop.isKeyWindow && !panel.isVisible }
+        try await verifyDesktopEditorDeletionEscape(event: event, window: desktop)
+    }
+
+    private func verifyDesktopDeletionConfirmation(event: Countdown, record: UndatedRecord, window: NSWindow) async throws {
+        try await expect("desktop.inspector", event.id.uuidString)
+        let headerID = "desktop.detail.header"
+        let prefix = "desktop.delete"
+        try await wait("desktop detail and header laid out") {
+            self.controls.frame(headerID) != nil && self.controls.frame("desktop.detail.identity") != nil
+        }
+        let header = try value(controls.frame(headerID), "desktop detail header")
+        let identity = try value(controls.frame("desktop.detail.identity"), "closed desktop identity")
+        try require(!controls.press("\(prefix).confirm"), "closed desktop confirmation accepted input")
+        try capture("desktop-event-deletion-before", window: window)
+        captures[captures.count - 1]["eventIdentityY"] = identity.minY
+        try await captureDeletionReveal(in: window)
+        try await expect("\(prefix).title", "Удалить событие «Кухня»?")
+        try await requireDeletionLayout(prefix)
+        try await wait("desktop disclosure lands between its unchanged header and event identity") {
+            guard let button = self.controls.frame("\(prefix).confirm"),
+                  let revealedIdentity = self.controls.frame("desktop.detail.identity") else { return false }
+            return self.controls.frame(headerID) == header && revealedIdentity.minY > identity.minY + 25
+                && button.maxY <= revealedIdentity.minY
+        }
+        try await captureWindowThemes("desktop-event-deletion", window: window)
+        let button = try value(controls.frame(prefix + ".confirm"), "settled confirmation hit rectangle")
+        let staleConfirm = try value(controls.entries[prefix + ".confirm"]?.action, "settled confirmation action")
+        let staleCancel = try value(controls.entries[prefix + ".cancel"]?.action, "settled cancellation action")
+        try await press("\(prefix).cancel")
+        try await wait("direct event confirmation dismissed and event layout restored") {
+            self.controls.entries["\(prefix).confirm"]?.isEnabled != true
+                && self.controls.frame("desktop.detail.identity") == identity
+        }
+        try await verifyDesktopDeletionRevealInput(window: window, closedIdentity: identity, previousButton: button,
+                                                   staleConfirm: staleConfirm, staleCancel: staleCancel)
+        try await press("desktop.section.records")
+        try await press("desktop.record.\(record.id)")
+        try await press("desktop.record.detail.delete")
+        try await expect("desktop.record.delete.title", "Удалить запись «Замеры кухни»?")
+        try await requireDeletionLayout("desktop.record.delete")
+        try await press("desktop.record.delete.cancel")
+        try await wait("direct record confirmation dismissed") {
+            self.controls.entries["desktop.record.delete.confirm"]?.isEnabled != true
+        }
+        passed.append("Native desktop confirmations name the selected event or record and restore the inline layout after Cancel")
+    }
+
+    private func verifyDesktopDeletionRevealInput(
+        window: NSWindow, closedIdentity: CGRect, previousButton: CGRect,
+        staleConfirm: () -> Void, staleCancel: () -> Void
+    ) async throws {
+        let prefix = "desktop.delete"
+        let before = try Data(contentsOf: configuration.dataURL)
+        let root = try value(window.contentView, "confirmation content view")
+        let center = root.convert(CGPoint(x: previousButton.midX, y: previousButton.midY), to: nil)
+        let point = CGPoint(x: center.x, y: window.frame.height - center.y)
+        try await press("desktop.detail.delete")
+        try await Task.sleep(nanoseconds: 35_000_000)
+        let intermediate = try value(controls.frame("desktop.detail.identity"), "revealing event identity")
+        try require(intermediate.minY >= closedIdentity.minY && intermediate.minY < previousButton.midY,
+                    "early input missed the clipped region; closed=\(closedIdentity), sample=\(intermediate), button=\(previousButton)")
+        try require(!controls.press(prefix + ".confirm"), "the clipped confirmation accepted an early action")
+        staleConfirm()
+        try postReorderMouse(.leftMouseDown, at: point, in: window)
+        try postReorderMouse(.leftMouseUp, at: point, in: window)
+        try await requireDeletionLayout(prefix)
+        staleConfirm()
+        staleCancel()
+        try await Task.sleep(nanoseconds: 80_000_000)
+        try await requireDeletionLayout(prefix)
+        let after = try Data(contentsOf: configuration.dataURL)
+        try require(after == before, "a stale action or a click in the clipped confirmation changed saved bytes")
+        try await press(prefix + ".cancel")
+        passed.append("Desktop rejects actions from a prior prompt during and after reveal and a native click below visible bounds")
+    }
+
+    private func captureDeletionReveal(in window: NSWindow) async throws {
+        let started = ProcessInfo.processInfo.systemUptime
+        try require(controls.press("desktop.detail.delete"), "sampled desktop deletion action rejected")
+        for milliseconds in [40, 100, 165, 260] {
+            let delay = started + Double(milliseconds) / 1_000 - ProcessInfo.processInfo.systemUptime
+            try await Task.sleep(nanoseconds: UInt64(max(0.001, delay) * 1_000_000_000))
+            try capture("desktop-event-deletion-reveal-\(milliseconds)ms", window: window)
+            let capturedAt = captures[captures.count - 1]["observationUptime"] as? Double ?? started
+            captures[captures.count - 1]["requestedOffsetMilliseconds"] = milliseconds
+            captures[captures.count - 1]["elapsedMilliseconds"] = (capturedAt - started) * 1_000
+            captures[captures.count - 1]["eventIdentityY"] = controls.frame("desktop.detail.identity")?.minY
+        }
+    }
+
+    private func verifyEditorDeletionConfirmation(event: Countdown, record: UndatedRecord, window: NSWindow) async throws {
+        try await press("panel.section.events")
+        try await press("event.edit.\(event.id)")
+        try await press("event.delete")
+        try await expect("event.delete.title", "Удалить событие «Кухня»?")
+        try await expect("event.delete.explanation", "manual")
+        try await press("event.delete.cancel")
+        try await wait("event confirmation dismissed but editor still open") {
+            self.controls.entries["event.delete.confirm"]?.isEnabled != true && self.editorSession.hasActiveEditor
+        }
+        try await press("editor.cancel")
+        try await wait("event editor dismissed") { !self.editorSession.hasActiveEditor }
+        try await press("panel.section.records")
+        try await press("panel.record.edit.\(record.id)")
+        try await expect("editor.title", record.title)
+        try await wait("valid record form has a laid-out Save action") {
+            self.controls.entries["editor.save"]?.isEnabled == true && self.controls.frame("editor.save") != nil
+        }
+        let save = try value(controls.frame("editor.save"), "closed record editor Save")
+        try await press("record.delete")
+        try await expect("record.delete.title", "Удалить запись «Замеры кухни»?")
+        try await requireDeletionLayout("record.delete")
+        try await wait("record confirmation sits above the retained disabled Save action") {
+            guard let confirm = self.controls.frame("record.delete.confirm") else { return false }
+            return self.controls.entries["editor.save"]?.isEnabled == false
+                && self.controls.frame("editor.save") == save && confirm.maxY < save.minY
+        }
+        try await captureWindowThemes("editor-record-deletion", window: window)
+        try await captureRecordsContrast("editor-record-deletion", window: window)
+        let staleConfirm = try value(controls.entries["record.delete.confirm"]?.action, "prior record confirmation action")
+        let staleCancel = try value(controls.entries["record.delete.cancel"]?.action, "prior record cancellation action")
+        try await press("record.delete.cancel")
+        try await wait("record editor restored after Cancel") { self.controls.entries["editor.save"]?.isEnabled == true }
+        try await replaceFocusedText(control: "editor.title", text: "Черновик замеров", inputWindow: window)
+        try await press("record.delete")
+        try await expect("record.delete.title", "Удалить запись «Замеры кухни»?")
+        try await requireDeletionLayout("record.delete")
+        staleConfirm()
+        staleCancel()
+        try await Task.sleep(nanoseconds: 80_000_000)
+        try await requireDeletionLayout("record.delete")
+        try await expect("editor.title", "Черновик замеров")
+        try await verifyHeldDeletionEscape("record.delete", draft: "Черновик замеров", window: window)
+        try postDeletionEscape(.keyDown, repeating: false, to: window)
+        try postDeletionEscape(.keyUp, repeating: false, to: window)
+        try await wait("a distinct Escape immediately after autorepeat closes the mini editor") {
+            !self.editorSession.hasActiveEditor
+        }
+        try await press("panel.record.edit.\(record.id)")
+        try await expect("editor.title", record.title)
+        try await replaceFocusedText(control: "editor.title", text: "Черновик замеров", inputWindow: window)
+        try await press("record.delete")
+        try await requireDeletionLayout("record.delete")
+        try postDeletionEscape(.keyDown, repeating: false, to: window)
+        try postDeletionEscape(.keyUp, repeating: false, to: window)
+        try await waitForDeletionEscapeDismissal("record.delete")
+        try await press("record.delete")
+        try await wait("confirmation reopens in the same unsaved draft after Escape") {
+            self.controls.entries["record.delete.confirm"]?.isEnabled == true
+                && self.controls.value("editor.title") == "Черновик замеров" && self.editorSession.hasActiveEditor
+        }
+        passed.append("Mini editor retains its fixed footer, saved title and draft through Escape autorepeat under Reduce Motion")
+    }
+
+    private func verifyDesktopEditorDeletionEscape(event: Countdown, window: NSWindow) async throws {
+        try await press("desktop.section.events")
+        try await expect("desktop.inspector", event.id.uuidString)
+        try await press("desktop.detail.edit")
+        try await wait("desktop editor sheet is key") { window.attachedSheet?.isKeyWindow == true }
+        let sheet = try value(window.attachedSheet, "deletion editor sheet")
+        let draft = "Черновик события"
+        try await replaceFocusedText(control: "editor.title", text: draft, inputWindow: sheet)
+        try await press("event.delete")
+        try await requireDeletionLayout("event.delete")
+        try await verifyHeldDeletionEscape("event.delete", draft: draft, window: sheet)
+        try postDeletionEscape(.keyDown, repeating: false, to: sheet)
+        try postDeletionEscape(.keyUp, repeating: false, to: sheet)
+        try await wait("a second distinct Escape closes the desktop editor") {
+            !self.editorSession.hasActiveEditor && window.attachedSheet == nil && sheet.sheetParent == nil && !sheet.isVisible
+        }
+        passed.append("Desktop editor preserves the draft through Escape autorepeat and closes on a distinct press")
+    }
+
+    private func verifyHeldDeletionEscape(_ prefix: String, draft: String, window: NSWindow) async throws {
+        try postDeletionEscape(.keyDown, repeating: false, to: window)
+        try await waitForDeletionEscapeDismissal(prefix)
+        for _ in 0..<2 {
+            try postDeletionEscape(.keyDown, repeating: true, to: window)
+        }
+        try postDeletionEscape(.keyUp, repeating: false, to: window)
+        try await Task.sleep(nanoseconds: 80_000_000)
+        try require(editorSession.hasActiveEditor && controls.value("editor.title") == draft,
+                    "Escape autorepeat canceled the editor or discarded the draft")
+    }
+
+    private func waitForDeletionEscapeDismissal(_ prefix: String) async throws {
+        try await wait("Escape dismisses confirmation without closing the editor") {
+            self.controls.entries[prefix + ".confirm"]?.isEnabled != true
+                && self.controls.entries["editor.save"]?.isEnabled == true && self.editorSession.hasActiveEditor
+        }
+    }
+
+    private func postDeletionEscape(_ type: NSEvent.EventType, repeating: Bool, to window: NSWindow) throws {
+        let event = try value(NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: repeating, keyCode: 0x35),
+            "deletion Escape event")
+        NSApp.postEvent(event, atStart: false)
+    }
+
+    private func requireDeletionLayout(_ prefix: String) async throws {
+        try await wait("\(prefix) shows a distinct title and both actions") {
+            guard let title = self.controls.frame("\(prefix).title"), let cancel = self.controls.frame("\(prefix).cancel"),
+                  let confirm = self.controls.frame("\(prefix).confirm") else { return false }
+            return !title.isEmpty && !cancel.isEmpty && !confirm.isEmpty && title.maxY < cancel.minY
+                && title.maxY < confirm.minY && !cancel.intersects(confirm)
+                && self.controls.entries["\(prefix).cancel"]?.isEnabled == true
+                && self.controls.entries["\(prefix).confirm"]?.isEnabled == true
+        }
     }
 
     private func verifyRecords() async throws {
@@ -3842,7 +4113,7 @@ final class DesktopSmokeRuntime {
         try await clickChainDeleteButton(in: window)
         try await expect("desktop.delete.confirmation", copy.title)
         try await press("desktop.delete.cancel")
-        try await wait("copy delete cancelled") { self.controls.entries["desktop.delete.confirmation"] == nil }
+        try await wait("copy delete cancelled") { self.controls.entries["desktop.delete.confirm"]?.isEnabled != true }
         try await requireSavedEventChain([source, receiver, copy], primary: source.id)
         try await clickChainDeleteButton(in: window)
         try await expect("desktop.delete.confirmation", copy.title)
@@ -4374,13 +4645,26 @@ final class DesktopSmokeRuntime {
         try await press(prefix + "editor.save")
         try await wait("past retained Save closes editor") { window.attachedSheet == nil }
         try await press(prefix + "desktop.detail.edit")
-        try await press(prefix + "editor.keep")
-        try await press(prefix + "editor.save")
-        try await expect(prefix + "event.delete.explanation", "past-retention")
-        try require(fixture.active.contains { $0.id == favorite.id }, "unchecked retained event deleted without confirmation")
-        try await press(prefix + "event.delete.cancel")
+        try await wait("retention confirmation editor is attached and key") {
+            window.attachedSheet?.isKeyWindow == true && session.desktopIsPresented
+        }
+        let retentionSheet = try value(window.attachedSheet, "retention confirmation sheet")
         try await expect(prefix + "editor.keep", "on")
         try await press(prefix + "editor.keep")
+        try await expect(prefix + "editor.keep", "off")
+        try await press(prefix + "editor.save")
+        do {
+            try await expect(prefix + "event.delete.explanation", "past-retention")
+            try require(fixture.active.contains { $0.id == favorite.id }, "unchecked retained event deleted without confirmation")
+            try await press(prefix + "event.delete.cancel")
+        } catch {
+            try? capture("retention-confirmation-unready", window: retentionSheet)
+            throw Failure("\(error.localizedDescription); retention sheet isKey=\(retentionSheet.isKeyWindow) "
+                + "attached=\(window.attachedSheet === retentionSheet) editor=\(session.desktopIsPresented)")
+        }
+        try await expect(prefix + "editor.keep", "on")
+        try await press(prefix + "editor.keep")
+        try await expect(prefix + "editor.keep", "off")
         try await press(prefix + "editor.save")
         try await press(prefix + "event.delete.confirm")
         try await wait("confirmed retained event deletion commits") {
@@ -6251,7 +6535,7 @@ final class DesktopSmokeRuntime {
         try await expect("desktop.delete.confirmation", event.title)
         try require(!session.hasActiveEditor && window.attachedSheet == nil, "direct delete unnecessarily opened an editor or sheet")
         try await press("desktop.delete.cancel")
-        try await wait("direct deletion cancelled") { self.controls.entries["desktop.delete.confirmation"] == nil }
+        try await wait("direct deletion cancelled") { self.controls.entries["desktop.delete.confirm"]?.isEnabled != true }
         let afterCancelFile = try Data(contentsOf: fileURL)
         try require(fixture.data == beforeCancel && afterCancelFile == beforeCancelFile,
                     "delete cancellation changed saved data")
@@ -6268,7 +6552,7 @@ final class DesktopSmokeRuntime {
         try await press("desktop.event.\(replacement.id)")
         try await wait("selection switch drops old confirmation") {
             self.controls.entries["desktop.detail.\(replacement.id)"] != nil
-                && self.controls.entries["desktop.delete.confirmation"] == nil
+                && self.controls.entries["desktop.delete.confirm"]?.isEnabled != true
         }
         try require(fixture.data == beforeCancel, "switching delete target changed data")
         try await requireDivider(divider, in: window, after: "deletion confirmation selection switch")
@@ -6278,6 +6562,7 @@ final class DesktopSmokeRuntime {
         await gate.waitUntilBlocked()
         try await press("desktop.detail.delete")
         try await expect("desktop.delete.confirmation", event.title)
+        try await wait("explicit confirmation enabled") { self.controls.entries["desktop.delete.confirm"]?.isEnabled == true }
         let duplicateConfirm = try value(controls.entries["desktop.delete.confirm"]?.action, "captured confirm action")
         try await press("desktop.delete.confirm")
         duplicateConfirm()
@@ -6514,6 +6799,16 @@ final class DesktopSmokeRuntime {
                     "actions": "Production registry actions, AppKit field editor, retained native windows",
                     "limits": "No physical click, compositor timing, Spaces or VoiceOver claim"
                 ]
+            }
+        }
+        if ProcessInfo.processInfo.arguments.contains("--ui-smoke-deletion") {
+            manifest["scope"] = "Unreleased inline deletion confirmations in the desktop details and shared editor"
+            manifest["deletionConfirmation"] = [
+                "actions": "Production registry actions, native editor input and an in-process AppKit Escape event",
+                "limits": "Settled native layout; no physical click, compositor timing, Spaces or VoiceOver claim"
+            ]
+            if let url = Bundle.main.url(forResource: "NativeBuildProvenance", withExtension: "json") {
+                manifest["nativeBuildProvenance"] = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
             }
         }
         if ProcessInfo.processInfo.arguments.contains("--ui-smoke-subtask-transfer") {

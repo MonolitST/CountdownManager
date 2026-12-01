@@ -2789,11 +2789,12 @@ final class UISmokeRuntime {
         try await press("event.edit.\(item.id.uuidString)")
         try await waitForElement("editor.edit")
         try await press("event.delete")
-        try await waitForElement("event.delete.cancel")
         try await press("event.delete.cancel")
+        try await waitFor("retained confirmation stops accepting actions after Cancel") {
+            self.controls.entries["event.delete.confirm"]?.isEnabled != true
+        }
         try require(store.active.count == 1, "deletion Cancel removed event")
         try await press("event.delete")
-        try await waitForElement("event.delete.confirm")
         try await press("event.delete.confirm")
         try await waitFor("confirmed delete") { self.store.active.isEmpty && self.controls.entries["editor.edit"] == nil }
         pass("inline deletion confirmation preserves cancellation and persists explicit deletion")

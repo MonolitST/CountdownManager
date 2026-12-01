@@ -119,12 +119,17 @@
 "common.cancel" = "Cancel";
 "common.clear" = "Clear";
 "common.collapse" = "collapse";
-"common.delete" = "Delete";
 "common.expand" = "expand";
 "common.ok" = "OK";
 "common.selected" = "Selected";
 "common.text" = "Text";
 "common.unselected" = "Not selected";
+
+"deletion.cancel" = "Keep It";
+"deletion.confirmEvent" = "Delete the event “%1$@”?";
+"deletion.confirmRecord" = "Delete the record “%1$@”?";
+"deletion.eventWarning" = "The event, its subtasks, and its attachment copies will be permanently deleted. Your original files will be kept.";
+"deletion.recordWarning" = "The record, its subtasks, and its attachment copies will be permanently deleted. Your original files will be kept.";
 
 "desktop.accessibility.attachmentCount" = ". Attachments: %1$@";
 "desktop.accessibility.linkCount" = ". Links: %1$@";
@@ -140,10 +145,8 @@
 "desktop.browser.unavailableExplanation" = "Couldn’t access the event list. Your saved events are still intact.";
 "desktop.browser.upcoming" = "Upcoming";
 "desktop.chooseEvent" = "Choose an Event";
-"desktop.detail.confirmDelete" = "Delete “%1$@”?";
 "desktop.detail.copy" = "Duplicate Event";
 "desktop.detail.deleteNamed" = "Delete event: %1$@";
-"desktop.detail.deleteWarning" = "The event, its subtasks, and its attached copies will be permanently deleted. Your original files will be kept.";
 "desktop.detail.editHelp" = "Edit Event";
 "desktop.detail.favoriteHeading" = "Favorite Event";
 "desktop.detail.noSubtasks" = "This event has no subtasks yet.";
@@ -166,8 +169,7 @@
 "editor.allowedDate" = "Choose today or a future date.";
 "editor.autoTitle" = "Use Weekday as Title";
 "editor.byDate" = "By Date";
-"editor.cancelDeletion" = "Keep Event";
-"editor.clearRetentionWarning" = "This event date has passed. Turning off retention will delete the event, its subtasks, and its attached copies. Your original files will be kept.";
+"editor.clearRetentionWarning" = "This event date has passed. Turning off retention will permanently delete the event, its subtasks, and its attachment copies. Your original files will be kept.";
 "editor.copyDatePrompt" = "Choose a date for the duplicate.";
 "editor.copyPastDate" = "The original event date has passed. Choose today or a future date for the duplicate.";
 "editor.copySourceUnavailable" = "The original event is unavailable. Your draft is still here, but the event can’t be duplicated.";
@@ -175,7 +177,6 @@
 "editor.customTitle" = "Custom Title";
 "editor.date" = "Date";
 "editor.delete" = "Delete";
-"editor.deleteWarning" = "Permanently delete this event, its subtasks, and its attached copies? Your original files will be kept.";
 "editor.eventDatePrompt" = "Choose the event date.";
 "editor.eventWeather" = "Show weather for this day";
 "editor.expiryNotice" = "The event and its attached copies will be deleted after its date. Your original files will be kept.";
@@ -456,8 +457,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.attachmentReaderHeading" = "Read Attachments in the Main Window";
-"whatsNew.attachmentReaderText" = "Click a file in an event or record to open it. Find or switch files in the sidebar. PDF fit-to-width keeps the same zoom as you scroll. For plain text, use ⌘F to search or increase the type size. Images have zoom controls, and videos start when you press Play.";
+"whatsNew.deletionHeading" = "Clearer Deletion Confirmation";
+"whatsNew.deletionText" = "The confirmation names the event or record and explains what will be deleted. In the editor, Escape closes the confirmation and keeps your draft.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
@@ -470,7 +471,6 @@
 "desktop.accessibility.openRecord" = "Open record: %1$@";
 "desktop.browser.retryRecordSearch" = "Try a different word or show all records.";
 "desktop.browser.showAllRecords" = "Show All Records";
-"desktop.record.confirmDelete" = "Delete “%1$@”?";
 "desktop.record.deleteNamed" = "Delete record: %1$@";
 "desktop.record.edit" = "Edit Record";
 "desktop.record.noSelection" = "The selected record opens here.";
@@ -481,10 +481,8 @@
 "record.count.one" = "record";
 "record.create" = "Create Record";
 "record.delete" = "Delete Record";
-"record.deleteWarning" = "The record, its subtasks, and attachment copies will be deleted. The original files are kept.";
 "record.edit" = "Edit Record";
 "record.editNamed" = "Edit record: %1$@";
-"record.cancelDeletion" = "Keep Record";
 "record.editor.edit" = "Edit Record";
 "record.editor.new" = "New Record";
 "record.editor.noteLabel" = "Description · optional";

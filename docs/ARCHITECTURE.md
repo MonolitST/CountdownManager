@@ -189,7 +189,7 @@ own native close delegate, an `NSHostingController<WhatsNewView>` and no Store/t
 panel/desktop opening offers the unseen release; drag-hover and background startup do not.
 The delegate checks editor, native sheet, updater and shared persistence/import/export blockers
 before presentation. `WhatsNewHistory` records the release ID after `window.isVisible`, using
-the same isolated defaults selection as the rest of the runtime. `WhatsNewView.releaseID` is `1.30.0`.
+the same isolated defaults selection as the rest of the runtime. `WhatsNewView.releaseID` is `1.30.1`.
 Its release section introduces the desktop attachment reader.
 Manual menu entry bypasses only
 the seen check, never the blockers. Appearance subscription and accessibility settings are shared;
@@ -953,6 +953,7 @@ Files:
 - `Sources/CountdownManager/CountdownTimer.swift`
 - `Sources/CountdownManager/Views.swift`
 - `Sources/CountdownManager/AuroraInstrument.swift`
+- `Sources/CountdownManager/DeletionConfirmation.swift`
 
 `CountdownManagerRootView` is the stable SwiftUI root inside the retained hosting controller. It
 composes the 60-point timer strip with the 540-point `ManagerView`. The idle timer selector uses a
@@ -960,6 +961,15 @@ quiet accent surface and outline while Play retains a filled accent; the existin
 matched-geometry motion, keyboard focus and deadline owner are unchanged.
 
 `AuroraInstrument` supplies the shared warm light/dark palette, contrast variants and control backgrounds. Event rows compose a larger right-hand calendar leaf only for the explicit favorite and a smaller left-hand leaf for all other events. `CountdownRowPresentation.isFeatured` derives directly from `isPrimary`; no separate first-row or nearest-event identity controls prominence. Without a favorite, every row is compact, including today. `Store.primary` retains its existing favorite-or-nearest lookup for other callers; it does not decide row styling. The menu bar has an independent derived `StatusBarPresentation` in `Presentation.swift`: only the active explicit primaryID supplies an event, while empty/legacy calendar emoji selects K1 and absent favorite selects Mars. No saved selection state is introduced. Calendar labels and optional list emoji remain derived from `Presentation.swift`.
+
+`DeletionConfirmation` supplies the localized event/record prompt, native actions and shared
+appearance. `DeletionConfirmationDisclosure` derives geometry, hit testing and accessibility
+visibility from one animated fraction. `DesktopSavedDetail` and `EditorView` each own their
+confirmation state and return keyboard focus to the action that opened the card. Each disclosure
+has its own identity. Reveal completion and button actions must match the current identity,
+including after a cancelled disclosure or failed write. The editor filters Escape autorepeat
+before dispatching the cancel action. Persistence remains owned by `Store`, including the desktop
+write queue and the editor's separate past-retention confirmation path.
 
 Event rows use a 23-point Georgia featured title and a 54 × 65 right-hand calendar leaf; secondary
 rows use 14-point titles and 42 × 51 left-hand leaves. Additional emoji is composed with the title;

@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 mode="${1:-full}"
 capture_output_dir=""
 case "$mode" in
-    fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|records|records-monkey) ;;
-    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|attachment-reader-capture|week-capture|event-copy-capture|subtask-transfer-capture|editor-stability-capture|localization-capture|records-capture|records-monkey-capture)
+    fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey) ;;
+    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|attachment-reader-capture|week-capture|event-copy-capture|subtask-transfer-capture|editor-stability-capture|deletion-capture|localization-capture|records-capture|records-monkey-capture)
         if [[ $# -ne 2 ]]; then
             echo "Usage: ./verify.sh $mode <marked-output-directory>" >&2
             exit 64
@@ -19,7 +19,7 @@ case "$mode" in
         fi
         ;;
     *)
-        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|records|records-monkey|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|attachment-reader-capture <directory>|week-capture <directory>|event-copy-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>]" >&2
+        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|attachment-reader-capture <directory>|week-capture <directory>|event-copy-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|deletion-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>]" >&2
         exit 64
         ;;
 esac
@@ -125,7 +125,7 @@ run_smoke() {
     if [[ "$launch_argument" == "--ui-smoke-editor-stability" ]]; then
         launch_arguments=(--ui-smoke-desktop --ui-smoke-editor-stability)
     fi
-    if [[ "$launch_argument" == "--ui-smoke-records" || "$launch_argument" == "--ui-smoke-records-monkey" ]]; then
+    if [[ "$launch_argument" == "--ui-smoke-records" || "$launch_argument" == "--ui-smoke-records-monkey" || "$launch_argument" == "--ui-smoke-deletion" ]]; then
         launch_arguments=(--ui-smoke-desktop "$launch_argument")
         timeout_seconds=70
     fi
@@ -319,7 +319,7 @@ copy_focused_desktop_evidence() {
 }
 
 case "$mode" in
-    records|records-capture|records-monkey|records-monkey-capture)
+    deletion|deletion-capture|records|records-capture|records-monkey|records-monkey-capture)
         build_ui_app
         scenario="${mode%-capture}"
         echo "Verification: native $scenario"

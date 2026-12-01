@@ -119,12 +119,17 @@
 "common.cancel" = "Отмена";
 "common.clear" = "Очистить";
 "common.collapse" = "свернуть";
-"common.delete" = "Удалить";
 "common.expand" = "раскрыть";
 "common.ok" = "Понятно";
 "common.selected" = "Выбрано";
 "common.text" = "Текст";
 "common.unselected" = "Не выбрано";
+
+"deletion.cancel" = "Не удалять";
+"deletion.confirmEvent" = "Удалить событие «%1$@»?";
+"deletion.confirmRecord" = "Удалить запись «%1$@»?";
+"deletion.eventWarning" = "Событие, подзадачи и копии вложений будут удалены без возможности восстановления. Исходные файлы сохранятся.";
+"deletion.recordWarning" = "Запись, подзадачи и копии вложений будут удалены без возможности восстановления. Исходные файлы сохранятся.";
 
 "desktop.accessibility.attachmentCount" = ". Вложения: %1$@";
 "desktop.accessibility.linkCount" = ". Ссылки: %1$@";
@@ -140,10 +145,8 @@
 "desktop.browser.unavailableExplanation" = "Не удалось получить доступ к списку событий. Сохранённые данные не заменяются пустым списком.";
 "desktop.browser.upcoming" = "Впереди";
 "desktop.chooseEvent" = "Выберите событие";
-"desktop.detail.confirmDelete" = "Удалить «%1$@»?";
 "desktop.detail.copy" = "Создать копию события";
 "desktop.detail.deleteNamed" = "Удалить событие: %1$@";
-"desktop.detail.deleteWarning" = "Событие, все подзадачи и прикреплённые копии файлов будут удалены. Восстановить их нельзя. Исходные файлы сохранятся.";
 "desktop.detail.editHelp" = "Изменить событие";
 "desktop.detail.favoriteHeading" = "Избранное событие";
 "desktop.detail.noSubtasks" = "У этого события пока нет подзадач.";
@@ -166,8 +169,7 @@
 "editor.allowedDate" = "Можно выбрать сегодня или будущую дату.";
 "editor.autoTitle" = "Название по дате";
 "editor.byDate" = "По дате";
-"editor.cancelDeletion" = "Не удалять";
-"editor.clearRetentionWarning" = "Дата события уже прошла. Без сохранения событие, подзадачи и прикреплённые копии файлов будут удалены. Исходные файлы сохранятся.";
+"editor.clearRetentionWarning" = "Дата события уже прошла. Если отключить сохранение после даты, событие, подзадачи и копии вложений будут удалены без возможности восстановления. Исходные файлы сохранятся.";
 "editor.copyDatePrompt" = "Выберите дату для копии события.";
 "editor.copyPastDate" = "Дата исходного события уже прошла. Для копии можно выбрать сегодня или будущую дату.";
 "editor.copySourceUnavailable" = "Исходное событие больше недоступно. Черновик сохранён в этом окне. Создание копии недоступно.";
@@ -175,7 +177,6 @@
 "editor.customTitle" = "Своё название";
 "editor.date" = "Дата";
 "editor.delete" = "Удалить";
-"editor.deleteWarning" = "Удалить событие, подзадачи и прикреплённые копии файлов без возможности восстановления? Исходные файлы сохранятся.";
 "editor.eventDatePrompt" = "Выберите дату события.";
 "editor.eventWeather" = "Показывать погоду для этого дня";
 "editor.expiryNotice" = "После окончания даты событие и прикреплённые копии файлов будут удалены. Исходные файлы сохранятся.";
@@ -456,8 +457,8 @@
 "week.planned" = "Будет создан";
 "week.remaining" = "До конца недели";
 
-"whatsNew.attachmentReaderHeading" = "Просмотр вложений в большом окне";
-"whatsNew.attachmentReaderText" = "Нажмите на файл в событии или записи. В боковом списке можно искать файлы по имени и переключаться между ними. В PDF режим «По ширине» сохраняет масштаб при прокрутке. В TXT можно увеличить шрифт и открыть поиск через ⌘F. Изображения можно увеличивать, а видео запускается по кнопке воспроизведения.";
+"whatsNew.deletionHeading" = "Заметное подтверждение удаления";
+"whatsNew.deletionText" = "Подтверждение показывает имя события или записи и объясняет, что будет удалено. В редакторе Esc закрывает подтверждение и сохраняет черновик.";
 "whatsNew.title" = "Что нового";
 
 "app.name" = "Countdown Manager";
@@ -470,7 +471,6 @@
 "desktop.accessibility.openRecord" = "Открыть запись: %1$@";
 "desktop.browser.retryRecordSearch" = "Попробуйте другое слово или покажите все записи.";
 "desktop.browser.showAllRecords" = "Показать все записи";
-"desktop.record.confirmDelete" = "Удалить «%1$@»?";
 "desktop.record.deleteNamed" = "Удалить запись: %1$@";
 "desktop.record.edit" = "Редактировать запись";
 "desktop.record.noSelection" = "Здесь откроется выбранная запись.";
@@ -481,10 +481,8 @@
 "record.count.one" = "запись";
 "record.create" = "Создать запись";
 "record.delete" = "Удалить запись";
-"record.deleteWarning" = "Запись, подзадачи и копии вложений будут удалены. Исходные файлы сохранятся.";
 "record.edit" = "Редактировать запись";
 "record.editNamed" = "Редактировать запись: %1$@";
-"record.cancelDeletion" = "Не удалять";
 "record.editor.edit" = "Редактировать запись";
 "record.editor.new" = "Новая запись";
 "record.editor.noteLabel" = "Описание · необязательно";

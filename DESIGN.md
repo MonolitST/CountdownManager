@@ -132,7 +132,7 @@ components:
 
 ## Overview
 
-Release 1.30.0 uses the existing release-help section with the native `doc.text` symbol for the desktop attachment reader. The existing
+Release 1.30.1 uses the existing release-help section with the native `trash` symbol for deletion confirmation. The existing
 13-point body, 12-point semibold section labels, Graphite palette and native control families apply.
 
 The read-only `Что нового` window introduced in 1.19.0 reuses the Settings header (Georgia 21, 49-point
@@ -385,6 +385,18 @@ Title, note and subtask text fields use the native rounded-border bezel and nati
 The optional note field is always visible, including when empty. Its label is `Заметка · необязательно`, its placeholder is `Пара слов о событии`, and its counter starts at `0/150`. The label and counter use native caption and caption2 roles; the multiline native text field inherits the editor’s 13-point body text, reserves three lines, grows to six, then scrolls vertically. New notes save up to 150 graphemes. Longer input stays whole in the draft; the actual N/150 counter turns red and Save is disabled until shortened. Existing longer notes remain fully visible and may be preserved or shortened under the [saved-note allowance in PRODUCT.md](docs/PRODUCT.md#primary-interface). There is no note disclosure action.
 
 The `Значок` field is an outlined selection control with label, selected emoji or `Без значка`, disclosure chevron, and a separate clear target when selected. Clearing does not disclose the picker. Its inline picker uses eight compact presets followed by the larger catalog. Disclosure uses height and opacity over 200 ms; selected-value opacity takes 120 ms. Reduce Motion makes both immediate. The inline catalog uses the same paper surface and border language rather than a separate window.
+
+### Deletion confirmation
+
+Desktop details and the shared editor use the same inline card for events and records. The
+native trash symbol and a thin semantic red outline mark the card. A semibold title names the
+saved item, followed by secondary-ink text about permanent deletion and original files. The
+neutral Keep It button and the red-accented Delete Event or Delete Record button use distinct
+native button treatments. Increase Contrast strengthens the outline. The card transitions locally
+for 180 ms. Its actions become available at the fully visible endpoint, and focus moves to Keep It.
+Cancel returns focus to the action that opened the confirmation. On macOS 14 and later,
+pointer-triggered focus moves keep the standard button appearance, and keyboard interaction
+shows the native focus indicator. Reduce Motion makes the transition immediate.
 
 ### Attachments
 

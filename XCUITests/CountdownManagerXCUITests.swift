@@ -266,11 +266,13 @@ final class CountdownManagerXCUITests: XCTestCase {
         beta.click()
 
         let remove = desktop.buttons["Удалить запись: Beta"]
-        let cancel = desktop.buttons["Отмена"]
-        let confirm = desktop.buttons["Удалить"]
+        let cancel = desktop.buttons["desktop.record.delete.cancel"]
+        let confirm = desktop.buttons["desktop.record.delete.confirm"]
+        let confirmationTitle = desktop.staticTexts["desktop.record.delete.title"]
         XCTAssertTrue(remove.waitForExistence(timeout: 3))
         remove.click()
         XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        XCTAssertEqual(confirmationTitle.label, "Удалить запись «Beta»?")
         cancel.click()
         XCTAssertTrue(waitForAbsence(confirm))
         XCTAssertEqual(try Data(contentsOf: recordsURL), recordBytes)
@@ -1647,19 +1649,70 @@ final class CountdownManagerXCUITests: XCTestCase {
     }
 
     func testDeleteConfirmationCancelAndConfirm() throws {
+        let before = try Data(contentsOf: dataURL)
         app.launch()
         openEditor()
         let title = app.textFields["editor.title"]
-        replace(title, with: "Черновик перед удалением")
-        app.buttons["event.delete"].click()
+        let trash = app.buttons["event.delete"]
+        let confirm = app.buttons["event.delete.confirm"]
+        let heading = app.staticTexts["event.delete.title"]
+        replace(title, with: "707")
+        XCTAssertFalse(confirm.exists)
+        XCTAssertFalse(heading.exists)
+        trash.click()
         XCTAssertTrue(app.buttons["event.delete.cancel"].waitForExistence(timeout: 2))
-        app.buttons["event.delete.cancel"].click()
-        XCTAssertEqual(title.value as? String, "Черновик перед удалением")
-        app.buttons["event.delete"].click()
-        app.buttons["event.delete.confirm"].click()
+        XCTAssertEqual(heading.label, "Удалить событие «XCUITest Event»?")
+        assertSpaceCancelsDeletion(confirm)
+        XCTAssertEqual(title.value as? String, "707")
+        XCTAssertEqual(try Data(contentsOf: dataURL), before)
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Cancel should return keyboard focus to the trash button")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(confirm))
+        XCTAssertEqual(title.value as? String, "707")
+        trash.click()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        XCTAssertTrue(confirm.isHittable)
+        confirm.click()
         XCTAssertTrue(app.buttons["event.empty.today"].waitForExistence(timeout: 3))
         XCTAssertFalse(title.exists)
         XCTAssertTrue(try persistedItems().isEmpty)
+    }
+
+    func testDesktopDeletionConfirmKeyboardFocusAndEscape() throws {
+        let before = try Data(contentsOf: dataURL)
+        app.launch()
+        let open = app.buttons["desktop.open"]
+        XCTAssertTrue(open.waitForExistence(timeout: 4))
+        open.click()
+        let desktop = app.windows["desktop.window"]
+        XCTAssertTrue(desktop.waitForExistence(timeout: 4))
+        let trash = desktop.buttons["Удалить событие: XCUITest Event"]
+        let confirm = desktop.buttons["Удалить событие"]
+        let cancellation = desktop.buttons["Не удалять"]
+        let heading = desktop.staticTexts["Удалить событие «XCUITest Event»?"]
+        XCTAssertTrue(trash.waitForExistence(timeout: 3))
+        XCTAssertFalse(confirm.exists)
+        XCTAssertFalse(heading.exists)
+        trash.click()
+        XCTAssertTrue(cancellation.waitForExistence(timeout: 3))
+        XCTAssertTrue(heading.exists)
+        assertSpaceCancelsDeletion(confirm)
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Cancel should return focus to the desktop trash button")
+        desktop.textFields["desktop.search"].click()
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(confirm), "Escape should cancel from the focused desktop search field")
+        XCTAssertEqual(try Data(contentsOf: dataURL), before)
+    }
+
+    private func assertSpaceCancelsDeletion(_ confirmation: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let focus = app.debugDescription.split(separator: "\n")
+            .filter { $0.contains("Keyboard Focused") }
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(confirmation),
+                       "Space did not activate the safe action. Keyboard focus before Space: \(focus)", file: file, line: line)
     }
 
     func testRetentionCheckboxCancelSaveAndReopen() throws {
@@ -1722,7 +1775,8 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(explanation.waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons["event.delete.cancel"].isHittable)
         XCTAssertEqual(try Data(contentsOf: dataURL), original, "Requesting confirmation must not delete or save")
-        app.buttons["event.delete.cancel"].click()
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(explanation))
         XCTAssertEqual(title.value as? String, "Черновик сохранённого события")
         revealInEditor(keep, fullyInViewport: true)
         XCTAssertTrue(waitForCheckboxValue(keep, equals: "1"), "Cancel must restore retention and keep the rest of the draft")

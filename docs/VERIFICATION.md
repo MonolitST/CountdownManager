@@ -55,6 +55,8 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Event-copy captures | `./verify.sh event-copy-capture <marked-output-directory>` | The focused copy scenario plus native Light/Dark/Increase Contrast images, manifest and retained tested app |
 | Undated records | `./verify.sh records` | Focused native record creation, scoped search, checklist, editing, and dated-event navigation using an isolated profile |
 | Record captures | `./verify.sh records-capture <marked-output-directory>` | The same focused scenario with native window and mini-panel captures, executable manifest and retained app |
+| Inline deletion | `./verify.sh deletion` | Isolated desktop and shared-editor confirmations, named targets, settled layout, Escape, draft preservation and durable explicit record deletion |
+| Inline deletion captures | `./verify.sh deletion-capture <marked-output-directory>` | The same focused scenario with native Light/Dark captures and executable provenance |
 | Record stress sequence | `./verify.sh records-monkey` | Reproducible adversarial sequence across both native surfaces with durable state assertions |
 | Record stress captures | `./verify.sh records-monkey-capture <marked-output-directory>` | The same sequence with captures, executable manifest and retained app |
 | Localization captures | `./verify.sh localization-capture <marked-output-directory>` | Native desktop, mini-panel and Settings captures for both languages with isolated events and the tested app |
@@ -1182,6 +1184,13 @@ edit/delete action bounds are checked in narrow and larger windows. The suite se
 native `NSSplitView` divider to nondefault legal positions and checks retention across selection,
 mutation, mode/search, editor/settings, deletion and empty-state transitions. Collection cards
 with different titles/forecast eligibility are checked for bottom-aligned relative labels.
+
+The focused `deletion-capture` route exercises both saved-item details and both editor modes
+with synthetic data. It checks rejection of early pointer input and stale actions, Escape key
+sequences with autorepeat and explicit deletion. AppKit render samples show the local reveal;
+their observation times do not measure compositor animation timing. The focused XCUITest cases
+check native accessibility in the closed and settled open states, plus keyboard activation of
+the cancel action and return to its origin.
 
 Favorite-action palette checks inspect rendered icon regions for selected/unselected events in
 Dark and Light captures. The filled star must contain accent pixels, while the outline star,

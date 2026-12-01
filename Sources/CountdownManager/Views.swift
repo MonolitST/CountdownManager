@@ -1325,11 +1325,13 @@ struct EditorView: View {
     @State private var isSaving = false
     @State private var isImportingAttachments = false
     @StateObject private var attachmentSession: EditorAttachmentSession
-    @State private var confirmingDeletion = false
+    @State private var deletionPhase: DeletionConfirmationPhase = .closed
+    @State private var showsDeletionFocusEffect = true
     @State private var removingPastRetention = false
     @State private var emojiPicker: EditorEmojiPickerState = .closed
     @State private var noteFocusRequest = 0
     @FocusState private var focusedField: EditorFocusTarget?
+    @FocusState private var deletionFocus: DeletionConfirmationFocus?
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @EnvironmentObject private var appPreferences: ApplicationPreferences
     @Environment(\.colorScheme) private var colorScheme
@@ -1427,6 +1429,8 @@ struct EditorView: View {
     }
 
     private var deletionID: String { isRecord ? "record.delete" : "event.delete" }
+    private var confirmingDeletion: Bool { deletionPhase != .closed }
+    private var deletionConfirmationPresented: Bool { confirmingDeletion && !isUnavailable }
 
     private var emojiPage: Int { emojiPicker.pageIndex }
     private var emojiPickerAnimation: Animation? {
@@ -1558,6 +1562,7 @@ struct EditorView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(editorID)
         .uiSmokeControl(id: editorID)
+        .onExitCommand(perform: handleExitCommand)
         .task {
             await Task.yield()
             let initialFocus: EditorFocusTarget = copySource == nil ? .title : .date
@@ -1748,7 +1753,12 @@ struct EditorView: View {
                     .accessibilityIdentifier("editor.unavailable")
                     .uiSmokeControl(id: "editor.unavailable")
             }
-            if confirmingDeletion && !isUnavailable { deletionControls }
+            DeletionConfirmationDisclosure(
+                phase: deletionConfirmationPresented ? deletionPhase : .closed,
+                onRevealed: finishDeletionReveal
+            ) {
+                deletionControls
+            }
             Divider()
             HStack(spacing: 9) {
                 if (item != nil || originalRecord != nil) && !isUnavailable {
@@ -1759,6 +1769,9 @@ struct EditorView: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .deletionConfirmationFocus(
+                        $deletionFocus, equals: .trigger, showsEffect: $showsDeletionFocusEffect, activate: requestDeletion
+                    )
                     .accessibilityIdentifier(deletionID)
                     .uiSmokeControl(id: deletionID, action: requestDeletion)
                     .disabled(isSaving || isImportingAttachments || confirmingDeletion)
@@ -1766,7 +1779,6 @@ struct EditorView: View {
                 Spacer(minLength: 0)
                 Button(AppText.string("common.cancel"), action: cancel)
                     .auroraSecondaryAction()
-                    .keyboardShortcut(confirmingDeletion && !isUnavailable ? nil : .cancelAction)
                     .accessibilityIdentifier("editor.cancel")
                     .uiSmokeControl(id: "editor.cancel", action: cancel)
                     .disabled(isSaving)
@@ -1775,6 +1787,7 @@ struct EditorView: View {
                     else { Text(AppText.string("editor.save")) }
                 }
                 .auroraPrimaryAction()
+                .deletionConfirmationFocus($deletionFocus, equals: .save, showsEffect: $showsDeletionFocusEffect, activate: save)
                 .keyboardShortcut(.defaultAction)
                 .accessibilityIdentifier("editor.save")
                 .uiSmokeControl(id: "editor.save", action: save)
@@ -1792,45 +1805,43 @@ struct EditorView: View {
         return copySource != nil ? AppText.string("editor.copySourceUnavailable") : AppText.string("editor.unavailable")
     }
 
-    private var deleteWarning: String {
-        if isRecord { return AppText.string("record.deleteWarning") }
-        return removingPastRetention ? AppText.string("editor.clearRetentionWarning") : AppText.string("editor.deleteWarning")
-    }
-
-    private var deletionControls: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(deleteWarning)
-                .font(.system(size: 11)).fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("\(deletionID).explanation")
-                .uiSmokeControl(id: "\(deletionID).explanation", value: { removingPastRetention ? "past-retention" : "manual" })
-            HStack(spacing: 16) {
-                Button(isRecord ? AppText.string("record.cancelDeletion") : AppText.string("editor.cancelDeletion"),
-                       action: cancelDeletion)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("\(deletionID).cancel")
-                    .uiSmokeControl(id: "\(deletionID).cancel", action: cancelDeletion)
-                Button(isRecord ? AppText.string("record.delete") : AppText.string("event.delete"),
-                       role: .destructive, action: delete)
-                    .accessibilityIdentifier("\(deletionID).confirm")
-                    .uiSmokeControl(id: "\(deletionID).confirm", action: delete)
-            }
-            .buttonStyle(.plain)
-            .font(.system(size: 11))
+    @ViewBuilder private var deletionControls: some View {
+        if let title = originalRecord?.title ?? (savedEvent ?? item)?.displayTitle {
+            DeletionConfirmation(
+                kind: isRecord ? .record : .event,
+                name: title,
+                controlPrefix: deletionID,
+                requestID: deletionPhase.requestID,
+                focus: $deletionFocus,
+                showsFocusEffect: $showsDeletionFocusEffect,
+                warningOverride: removingPastRetention ? AppText.string("editor.clearRetentionWarning") : nil,
+                explanationValue: removingPastRetention ? "past-retention" : "manual",
+                confirmDisabled: !deletionPhase.isReady,
+                cancel: cancelDeletion,
+                confirm: delete
+            )
+            .padding(.horizontal, 12)
+            .padding(.top, 4)
+            .padding(.bottom, 10)
+            .disabled(isSaving || isImportingAttachments)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
-                                            highContrast: accessibilitySettings.prefersHighContrast))
-        .disabled(isSaving || isImportingAttachments)
     }
 
-    private func delete() {
-        guard !isUnavailable, !isSaving, !isImportingAttachments, let id = originalRecord?.id ?? item?.id else { return }
+    private func finishDeletionReveal(_ requestID: UUID) {
+        guard deletionPhase == .revealing(requestID), deletionConfirmationPresented else { return }
+        deletionPhase = .ready(requestID)
+    }
+
+    private func delete(_ requestID: UUID) {
+        guard deletionPhase == .ready(requestID), !isUnavailable, !isSaving, !isImportingAttachments, composingText == nil,
+              let id = originalRecord?.id ?? item?.id else { return }
         isSaving = true
+        // A failed write leaves the visible prompt available for an explicit retry with new actions.
+        deletionPhase = .ready(UUID())
         Task {
             let deleted = if isRecord { await store.deleteRecord(id) } else { await store.delete(id) }
             if deleted {
+                deletionPhase = .closed
                 await attachmentSession.discard(in: store)
                 done()
             }
@@ -1839,14 +1850,26 @@ struct EditorView: View {
     }
 
     private func requestDeletion() {
+        guard !confirmingDeletion, !isUnavailable, !isSaving, !isImportingAttachments, composingText == nil,
+              item != nil || originalRecord != nil else { return }
+        showsDeletionFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
         removingPastRetention = false
-        confirmingDeletion = true
+        deletionPhase = .revealing(UUID())
     }
 
-    private func cancelDeletion() {
+    private func cancelDeletion(_ requestID: UUID) {
+        guard deletionPhase.requestID == requestID, deletionConfirmationPresented,
+              !isSaving, !isImportingAttachments else { return }
+        showsDeletionFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
+        let source: DeletionConfirmationFocus = removingPastRetention ? .save : .trigger
         if removingPastRetention { draft.keepsAfterDate = true }
         removingPastRetention = false
-        confirmingDeletion = false
+        deletionPhase = .closed
+        Task { @MainActor in
+            await Task.yield()
+            guard deletionPhase == .closed, !isUnavailable, !isSaving else { return }
+            deletionFocus = source
+        }
     }
 
     private var dateHelp: String {
@@ -2352,11 +2375,23 @@ struct EditorView: View {
 
     private func cancel() {
         guard !isSaving, composingText == nil else { return }
+        deletionPhase = .closed
         let logMode = isRecord ? (originalRecord == nil ? "record-new" : "record-edit")
             : (copySource != nil ? "copy" : item == nil ? "new" : "edit")
         DiagnosticLog.shared.record("editor.cancel mode=\(logMode)")
         attachmentSession.cancel()
         done()
+    }
+
+    private func handleExitCommand() {
+        guard !isSaving, composingText == nil else { return }
+        // Holding Escape should dismiss only the current confirmation, even after it closes.
+        if let event = NSApp.currentEvent, event.type == .keyDown, event.keyCode == 0x35, event.isARepeat { return }
+        if deletionConfirmationPresented, let requestID = deletionPhase.requestID {
+            cancelDeletion(requestID)
+        } else {
+            cancel()
+        }
     }
 
     private func beginTextComposition() {
@@ -2416,7 +2451,8 @@ struct EditorView: View {
         guard canSave else { return }
         if selectedDay < store.today, !draft.keepsAfterDate {
             removingPastRetention = true
-            confirmingDeletion = true
+            showsDeletionFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
+            deletionPhase = .revealing(UUID())
             return
         }
         let countdown = draft.countdown(id: item?.id ?? UUID(), date: selectedDay)

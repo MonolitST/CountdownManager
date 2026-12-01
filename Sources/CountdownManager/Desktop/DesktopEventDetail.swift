@@ -55,7 +55,11 @@ struct DesktopEventDetail: View {
     }
 
     @ViewBuilder
-    private func eventActions(confirmingDeletion: Bool, requestDeletion: @escaping () -> Void) -> some View {
+    private func eventActions(
+        confirmingDeletion: Bool, focus: FocusState<DeletionConfirmationFocus?>.Binding,
+        showsFocusEffect: Binding<Bool>,
+        requestDeletion: @escaping () -> Void
+    ) -> some View {
         AuroraSymbolAction(symbolName: presentation.isPrimary ? "star.fill" : "star",
             surface: .desktop, tone: presentation.isPrimary ? .accent : .ink,
             accessibilityLabel: presentation.isPrimary ? AppText.string("event.unfavorite") : AppText.string("event.favorite"),
@@ -86,6 +90,7 @@ struct DesktopEventDetail: View {
             .help(AppText.string("event.delete"))
             .accessibilityIdentifier("desktop.detail.delete")
             .uiSmokeControl(id: "desktop.detail.delete", action: requestDeletion)
+            .deletionConfirmationFocus(focus, equals: .trigger, showsEffect: showsFocusEffect, activate: requestDeletion)
             .disabled(!canMutate || confirmingDeletion)
     }
 
@@ -184,7 +189,11 @@ struct DesktopRecordDetail: View {
     }
 
     @ViewBuilder
-    private func recordActions(confirmingDeletion: Bool, requestDeletion: @escaping () -> Void) -> some View {
+    private func recordActions(
+        confirmingDeletion: Bool, focus: FocusState<DeletionConfirmationFocus?>.Binding,
+        showsFocusEffect: Binding<Bool>,
+        requestDeletion: @escaping () -> Void
+    ) -> some View {
         let editLabel = AppText.string("desktop.record.edit")
         AuroraSymbolAction(symbolName: "pencil", surface: .desktop, tone: .ink,
                            accessibilityLabel: editLabel, action: edit)
@@ -200,6 +209,7 @@ struct DesktopRecordDetail: View {
             .help(AppText.string("record.delete"))
             .accessibilityIdentifier("desktop.record.detail.delete")
             .uiSmokeControl(id: "desktop.record.detail.delete", action: requestDeletion)
+            .deletionConfirmationFocus(focus, equals: .trigger, showsEffect: showsFocusEffect, activate: requestDeletion)
             .disabled(!canMutate || confirmingDeletion)
     }
 
@@ -226,23 +236,28 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
     let attachmentThumbnailURL: @MainActor (EventAttachment) async -> URL?
     let showAttachments: () -> Void
     let attachmentEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding
-    @ViewBuilder let actions: (Bool, @escaping () -> Void) -> Actions
+    @ViewBuilder let actions: (Bool, FocusState<DeletionConfirmationFocus?>.Binding, Binding<Bool>, @escaping () -> Void) -> Actions
     @ViewBuilder let identity: () -> Identity
     @ViewBuilder let checklist: () -> Checklist
-    @State private var confirmingDeletion = false
+    @State private var deletionPhase: DeletionConfirmationPhase = .closed
+    @State private var showsDeletionFocusEffect = true
+    @FocusState private var deletionFocus: DeletionConfirmationFocus?
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
 
     private var isEvent: Bool { owner.collection == .events }
+    private var confirmingDeletion: Bool { deletionPhase != .closed }
 
     var body: some View {
         let detailID = isEvent ? "desktop.detail.\(owner.id)" : "desktop.record.detail.\(owner.id)"
         VStack(spacing: 0) {
             header
             Divider()
-            if confirmingDeletion {
+            DeletionConfirmationDisclosure(phase: deletionPhase, onRevealed: finishDeletionReveal) {
                 deletionConfirmation
-                Divider()
+                    .padding(.horizontal, 16)
+                    .padding(.top, 10)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -262,8 +277,21 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
                                             highContrast: accessibilitySettings.prefersHighContrast))
+        .background {
+            if let requestID = deletionPhase.requestID, isEnabled && canMutate {
+                // Escape is available from the window's search field while the card is still opening.
+                Button(AppText.string("deletion.cancel")) { cancelDeletion(requestID) }
+                    .keyboardShortcut(.cancelAction)
+                    .focusable(false)
+                    .frame(width: 0, height: 0)
+                    .opacity(0)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
         .accessibilityIdentifier(detailID)
         .uiSmokeControl(id: detailID)
+        .onDisappear { deletionPhase = .closed }
         .uiSmokeControl(id: "desktop.inspector", value: { owner.id.uuidString })
     }
 
@@ -275,7 +303,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
-            actions(confirmingDeletion, requestDeletion)
+            actions(confirmingDeletion, $deletionFocus, $showsDeletionFocusEffect, requestDeletion)
         }
         .font(.system(size: 16, weight: .regular))
         .padding(.horizontal, 24)
@@ -303,42 +331,47 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
 
     private var deletionConfirmation: some View {
         let controlPrefix = isEvent ? "desktop.delete" : "desktop.record.delete"
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(isEvent ? AppText.string("desktop.detail.confirmDelete", owner.displayTitle)
-                : AppText.string("desktop.record.confirmDelete", owner.displayTitle))
-                .font(.system(size: 13, weight: .semibold))
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(isEvent ? AppText.string("desktop.detail.deleteWarning") : AppText.string("record.deleteWarning"))
-                .font(.system(size: 12))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 12) {
-                Button(AppText.string("common.cancel")) { confirmingDeletion = false }
-                    .accessibilityIdentifier("\(controlPrefix).cancel")
-                    .uiSmokeControl(id: "\(controlPrefix).cancel", action: { confirmingDeletion = false })
-                Button(AppText.string("common.delete"), role: .destructive, action: confirmDeletion)
-                    .accessibilityIdentifier("\(controlPrefix).confirm")
-                    .uiSmokeControl(id: "\(controlPrefix).confirm", action: confirmDeletion)
-                    .disabled(!canMutate)
-            }
-            .buttonStyle(.bordered)
-        }
-        .padding(.horizontal, 24)
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        return DeletionConfirmation(
+            kind: isEvent ? .event : .record,
+            name: owner.displayTitle,
+            controlPrefix: controlPrefix,
+            requestID: deletionPhase.requestID,
+            focus: $deletionFocus,
+            showsFocusEffect: $showsDeletionFocusEffect,
+            confirmDisabled: !deletionPhase.isReady || !canMutate,
+            cancel: cancelDeletion,
+            confirm: confirmDeletion
+        )
         .accessibilityIdentifier("\(controlPrefix).confirmation")
         .uiSmokeControl(id: "\(controlPrefix).confirmation", value: { owner.displayTitle })
     }
 
     private func requestDeletion() {
         guard canMutate, !confirmingDeletion else { return }
-        confirmingDeletion = true
+        showsDeletionFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
+        deletionPhase = .revealing(UUID())
     }
 
-    private func confirmDeletion() {
-        guard canMutate, confirmingDeletion else { return }
-        confirmingDeletion = false
+    private func finishDeletionReveal(_ requestID: UUID) {
+        guard deletionPhase == .revealing(requestID) else { return }
+        deletionPhase = .ready(requestID)
+    }
+
+    private func cancelDeletion(_ requestID: UUID) {
+        guard deletionPhase.requestID == requestID else { return }
+        showsDeletionFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
+        deletionPhase = .closed
+        Task { @MainActor in
+            await Task.yield()
+            guard deletionPhase == .closed, isEnabled, canMutate else { return }
+            deletionFocus = .trigger
+        }
+    }
+
+    private func confirmDeletion(_ requestID: UUID) {
+        guard deletionPhase == .ready(requestID), isEnabled, canMutate else { return }
+        deletionPhase = .closed
+        deletionFocus = nil
         delete()
     }
 }

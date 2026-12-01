@@ -774,7 +774,7 @@ struct DesktopRootView: View {
     }
 
     private func deleteEvent(_ eventID: UUID) {
-        guard section == .events, canMutate, !deletionIsPending(eventID, in: .events),
+        guard section == .events, selectedEventID == eventID, canMutate, !deletionIsPending(eventID, in: .events),
               store.active.contains(where: { $0.id == eventID }) else { return }
         pendingActions.append(.delete(eventID: eventID))
         processPendingActions()

@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.30.0 uses the read-only `What’s New` / `Что нового` screen to introduce the desktop
-attachment reader and its file navigation, PDF fit, and text, image and video controls. The release-help window
+Release 1.30.1 uses the read-only `What’s New` / `Что нового` screen to show how to recognise and
+dismiss the confirmation for deleting an event or record. The release-help window
 was introduced in 1.19.0. It is offered once on the first safe explicit opening of the panel or desktop after installing this release, including a first installation.
 Background/login startup and material-drag hover never trigger it. An active event/text editor,
 native sheet, loading, material import, persistence, diagnostics export or updater UI defers it
@@ -224,7 +224,8 @@ overflow menu; accessible names and hover help identify the actions. An unselect
 uses the same neutral primary ink as pencil, copy and trash. Only the selected filled star uses accent
 color. This state-based color rule is desktop-only. Trash opens an
 inline confirmation naming the target event and warning that deletion cannot be undone. Only
-explicit confirmation deletes it; Cancel or selecting another event does not change saved data.
+explicit confirmation deletes it; choosing Keep It, pressing Escape while the confirmation owns
+the shortcut, or selecting another event does not change saved data.
 Successful deletion follows the existing visible-selection rules, including an empty collection
 after the final event. The shared editor and persistence guards also apply to this route; a failed
 save reports the error and retains the event. Mini-panel deletion still uses its existing editor.
@@ -289,7 +290,8 @@ existing content limits and checklist behavior apply. Saved records use the shar
 [drag and paste material intake](#adding-materials-by-drag-and-paste). Editing uses the existing shared editor
 reservation and explicit Save/Cancel behavior. Record details omit calendar, countdown, weather,
 favorite, and retention controls. The move-to-date subtask action belongs to dated events.
-Removing a record requires confirmation. Completing every subtask leaves the record available.
+Removing a record requires the same named inline confirmation as an event, in desktop details or
+the shared editor. Completing every subtask leaves the record available.
 
 Records keep their type and remain available until explicitly deleted. A new record appears first.
 Drag a card to move it to another slot. Neighboring cards move out of the way while the pointer
@@ -1142,7 +1144,15 @@ Cancel explicitly abandons the current unsaved editing action and returns to the
 
 ### Delete
 
-Deleting an event is an explicit destructive action and requires confirmation before removal. Cancelling confirmation preserves the editor and draft. Successful deletion ends editing of that event and returns to the list; a failed deletion retains the working context and reports the error.
+Deleting an event or record requires explicit confirmation. The inline block names the saved
+item and explains that the item, its subtasks and attachment copies are permanently deleted.
+Original files are kept. The block appears below the desktop details header or just above the
+shared editor footer. It opens and closes with a short local transition and switches immediately
+with Reduce Motion. Confirmation controls become available after the block is fully visible.
+Keyboard focus moves to Keep It and returns to the opening control on cancellation. In the
+editor, Keep It or Escape dismisses the confirmation and preserves the draft. Holding Escape
+dismisses one level. Successful deletion ends editing and returns to the list. A failed deletion
+retains the working context and reports the error.
 
 Timer deletion is a separate lightweight action and does not require event-style confirmation.
 
