@@ -1,0 +1,29 @@
+{
+  "sourceCommit": "f795d10f2429e2f49634396c585ffc9325d33ec8",
+  "version": "1.30.0",
+  "build": "58",
+  "executableSHA256": "860b9bdb65a23668549ff943d28101af3b973e891d73ff91430a9b899d67ae33",
+  "source": "app extracted from the signed release ZIP on marked isolated profiles",
+  "releaseHelpSetup": "Two initial Russian runs timed out between status-item toggles. The final Swift source waits for window activation, dismissal and a valid status-item screen anchor. Both localized release-package runs passed.",
+  "fastGatePassed": true,
+  "swiftLintPassed": true,
+  "fastGateSource": "0e3964c577768a6fd476134f7c8540c955914ffa; changes to the tagged commit are confined to release documentation and screenshots",
+  "scenarios": {
+    "reader": {
+      "receipt": "DesktopSmoke\n✓ native PDFKit opened two textual pages; fit width, zoom, page changes, and sidebar width behaved in the offscreen window; its viewport print retained source text\n✓ native precise pixel scrolling traverses mixed PDF pages both ways at one scale during motion and settling; phase encoding checked separately\n✓ offscreen TXT uses a native selectable, wrapped and read-only text view and enlarges from 16 to 18 pt; standard and increased contrast captured\n✓ native wheel scroll traverses the short panorama at fitted and manual zoom; zoom and resize keep the active panorama\n✓ panoramic PDF fits below ten percent, twenty-thousand-page PDF uses Quick Look, and initial panoramic image zoom is reversible\n✓ visible second-page AcroForm controls reject accessibility press and text replacement before and after reopening\n✓ offscreen production reader opened the record's files, rendered the source raster at 100%, and returned without ordering a window or changing JSON or copies\nPASS: 7/7"
+    },
+    "attachments": {
+      "receipt": "DesktopSmoke\n✓ 0/1/3/4/6/15 attachments: hidden empty sections, desktop two-column/mini three-column shelves and searchable desktop reader sidebar with close/reopen, mini Back and owner-removal cleanup\n✓ note/preparation/files order and matching headings; both editors show 36pt previews and aligned names, while editor15/15 admission guard, fourteen-file retry and Cancel preserve durable fifteen files\n✓ desktop reader uses the full window and displays native PDF text with fit width, zoom and page navigation; full-size scrollable raster; selectable wrapped text with font scaling/search; and non-autostart Quick Look fallback\n✓ collapse expands document area; filename filter stays active while reading; previous/next span the full saved order and stop at its ends\n✓ quick preview photo/PDF/video requests, bounded saved-order navigation, independent mini return and retained filtered library query preserve event JSON\n✓ hidden mini releases its native renderer/item; reopening creates a new non-autostart renderer for the same identity; owned file bytes and inventory remain unchanged\n✓ current-file removal restores the same mounted card; owner deletion releases renderer and owned copies while preserving originals\n✓ hosted native injected-clock expiry closes the real preview and cleans only expired owned copies; system-midnight/Spaces remain separate manual acceptance\n✓ same desktop reader opens an undated record's own file and returns to its record without touching JSON or file bytes\nPASS: 9/9"
+    },
+    "whats-new-ru": {
+      "receipt": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1"
+    },
+    "whats-new-en": {
+      "receipt": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1"
+    }
+  },
+  "homepageImageSHA256": {
+    "desktop-attachment-reader-text-dark.png": "e0beb6197bcb39ee99f56446117175e903ff65c6b92199ec7035f1832dafc9eb",
+    "mini-attachment-previews-three-light.png": "04213239ec5585099086a23281d47a53e5dcb9758a51cece4fbfb0758cbd470f"
+  }
+}

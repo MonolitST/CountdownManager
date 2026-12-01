@@ -1,0 +1,12 @@
+{
+  "status": "matched previous public release and running",
+  "installedVersion": "1.29.0",
+  "installedBuild": "57",
+  "publishedVersion": "1.30.0",
+  "publishedBuild": "58",
+  "previousArchiveSHA256": "766ad3502491af373ff6c4a860dfa76d00e3a21e00d12bb56ee8a1c6b47786c8",
+  "installedExecutableSHA256": "781020bb65317d90ff670d7019e3344ef05e45e9523dc551def44439d1bd5c19",
+  "installedBundleEntriesCompared": 174,
+  "runningExecutableVerified": true,
+  "updateTriggeredByReleaseWorkflow": false
+}
