@@ -2,16 +2,16 @@
 
 ## Current published release
 
-[Countdown Manager 1.30.0 / build 58](https://github.com/MonolitST/CountdownManager/releases/tag/v1.30.0)
+[Countdown Manager 1.30.1 / build 59](https://github.com/MonolitST/CountdownManager/releases/tag/v1.30.1)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-01 Moscow time. It adds the desktop attachment reader for events and records.
-[Release status](releases/v1.30.0.md) and [release notes](releases/v1.30.0-notes.md).
+2026-12-01 Moscow time. It improves deletion confirmation for events and records.
+[Release status](releases/v1.30.1.md) and [release notes](releases/v1.30.1-notes.md).
 
-The annotated tag targets main source `f795d10f2429e2f49634396c585ffc9325d33ec8`.
-[Public verification](images/v1.30.0/publication.json) and
-[package evidence](images/v1.30.0/PROVENANCE.md) record the signed assets and README.
-The verified previous release, 1.29.0 / build 57, remained installed and running for the owner to update.
-[Handoff](images/v1.30.0/handoff.json).
+The annotated tag targets reviewed main commit `8db3fe8ad0c1a4d4746e26cead305b9cbaef7a03`.
+[Public verification](images/v1.30.1/publication.json) and
+[package evidence](images/v1.30.1/PROVENANCE.md) record the signed assets and README.
+The verified previous release, 1.30.0 / build 58, remained installed and running for the owner to update.
+[Handoff](images/v1.30.1/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
