@@ -82,7 +82,7 @@ final class SubtaskTransferSmokeScenario {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake, weather: weather,
             accessibilitySettings: accessibility, visualEnvironment: visualEnvironment, appPreferences: appearance,
-            showPanel: {}, switchToPanel: {},
+            showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: desktopScope
         ), editorSession: session)

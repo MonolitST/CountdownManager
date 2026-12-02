@@ -58,6 +58,14 @@ struct ManagerView: View {
     let diagnosticsContext: () -> DiagnosticExportContext
     var showDesktop: () -> Void = {}
     var showWhatsNew: () -> Void = {}
+    @ObservedObject var onboarding: OnboardingSession = .inactive
+    @State private var showingOnboardingHelp = false
+    @State private var onboardingHelpState = OnboardingHelpState()
+    @State private var onboardingEditorReturn: OnboardingEditorReturn?
+    @State private var onboardingFirstStepFocus: OnboardingFirstStepFocusRequest?
+    @State private var onboardingSavedItem: SavedMaterialOwnerID?
+    @FocusState private var onboardingFavoriteFocus: UUID?
+    @FocusState private var onboardingHelpFocused: Bool
     @State private var textAttachmentRequest: TextAttachmentRequest?
     @State private var editing: Countdown?
     @State private var recordEditor: RecordEditorRequest?
@@ -93,8 +101,34 @@ struct ManagerView: View {
     private var sectionSelection: Binding<PlannerSection> {
         Binding(get: { section }, set: { next in
             guard canSelectSection else { return }
+            if section != next { onboarding.abandonTip(on: .panel) }
             section = next
         })
+    }
+
+    private var listScreenCovered: Bool {
+        showingEditor || showingSettings || attachmentListOwner != nil || showingOnboardingHelp
+    }
+
+    private var visibleFavoriteLesson: UUID? {
+        guard !listScreenCovered, section == .events, !store.isHandlingMaterials,
+              case let .favorite(id)? = onboarding.tip(on: .panel) else { return nil }
+        return id
+    }
+
+    private var onboardingActions: Set<OnboardingAction> {
+        var actions: Set<OnboardingAction> = [.timer]
+        if canEditRecord { actions.insert(.record) }
+        if store.eventCreationIsAvailable && !store.hasPendingPersistence && !editorSession.hasActiveEditor {
+            actions.insert(.countdown)
+        }
+        return actions
+    }
+
+    private var showsFirstSteps: Bool {
+        !editorSession.hasActiveEditor && !store.hasPendingPersistence
+            && (store.eventCreationIsAvailable || store.recordCreationIsAvailable)
+            && onboarding.showsFirstSteps(on: .panel)
     }
 
     var body: some View {
@@ -116,10 +150,19 @@ struct ManagerView: View {
             }
             ZStack {
                 listScreen
-                    .opacity(showingEditor || showingSettings || attachmentListOwner != nil ? 0 : 1)
-                    .disabled(showingEditor || showingSettings || attachmentListOwner != nil)
-                    .allowsHitTesting(!showingEditor && !showingSettings && attachmentListOwner == nil)
-                    .accessibilityHidden(showingEditor || showingSettings || attachmentListOwner != nil)
+                    .opacity(listScreenCovered ? 0 : 1)
+                    .disabled(listScreenCovered)
+                    .allowsHitTesting(!listScreenCovered)
+                    .accessibilityHidden(listScreenCovered)
+                if showingOnboardingHelp {
+                    OnboardingHelpView(onDesktop: false, state: $onboardingHelpState,
+                        isActive: !showingEditor && !showingSettings, enabledActions: onboardingActions,
+                        choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp)
+                    .opacity(showingEditor || showingSettings ? 0 : 1)
+                    .disabled(showingEditor || showingSettings)
+                    .allowsHitTesting(!showingEditor && !showingSettings)
+                    .accessibilityHidden(showingEditor || showingSettings)
+                }
                 if let ownerID = attachmentListOwnerID, let item = attachmentListOwner, !showingEditor, !showingSettings {
                     attachmentScreen(item: item, ownerID: ownerID)
                     .id(item.id)
@@ -143,6 +186,7 @@ struct ManagerView: View {
                 }
                 if showingEditor, let weekCreation {
                     WeekDayCreationView(store: store, week: weekCreation, didCreate: { events in
+                        if !events.isEmpty { onboarding.finishFirstSteps() }
                         if NSApp.isActive, let event = events.first {
                             weather.didSaveEvent(event, activeEvents: store.active)
                         } else {
@@ -151,7 +195,12 @@ struct ManagerView: View {
                     }, cancel: finishEditor)
                 }
                 if showingEditor, let recordEditor {
-                    EditorView(store: store, record: recordEditor.record, didSave: { _ in }, done: finishEditor)
+                    EditorView(store: store, record: recordEditor.record, didSave: { record in
+                        revealOnboardingSave(.record(record.id))
+                        closeOnboardingHelp()
+                        onboarding.savedRecord(id: record.id, firstTaskID: record.subtasks.first?.id,
+                                                hasCompletedTask: record.subtasks.contains(where: \.isCompleted), on: .panel)
+                    }, done: finishEditor)
                 }
                 if showingEditor, textAttachmentRequest == nil, weekCreation == nil, recordEditor == nil {
                     EditorView(
@@ -161,6 +210,10 @@ struct ManagerView: View {
                         dayPreset: dayPreset,
                         selectDayDate: selectDayDate,
                         didSave: { event in
+                            revealOnboardingSave(.event(event.id))
+                            closeOnboardingHelp()
+                            onboarding.savedEvent(id: event.id, isNew: editing == nil,
+                                                  favoriteID: store.data.primaryID, on: .panel)
                             if NSApp.isActive {
                                 weather.didSaveEvent(event, activeEvents: store.active)
                             } else {
@@ -172,13 +225,16 @@ struct ManagerView: View {
                 }
             }
         }
-        .frame(width: 390, height: 540)
+        .frame(width: 390)
+        .frame(maxHeight: .infinity)
         .background(AuroraPanelCanvas())
         .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
         .tint(plannerAccent)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("root.window")
         .uiSmokeControl(id: "root.window", value: { rootIdentity.uuidString })
+        .uiSmokeControl(id: "panel.onboarding.firstSteps.focusRequest",
+                        value: { onboardingFirstStepFocus?.action.rawValue ?? "none" })
         .onChange(of: store.data) { _ in
             closeUnavailableAttachmentList()
             if !store.hasPendingPersistence {
@@ -187,6 +243,15 @@ struct ManagerView: View {
         }
         .onChange(of: store.records) { _ in closeUnavailableAttachmentList() }
         .onChange(of: section) { _ in showingDayChoices = false }
+        .onChange(of: showingEditor) { showing in
+            if showing { onboarding.abandonTip(on: .panel) }
+        }
+        .onChange(of: visibleFavoriteLesson) { id in
+            onboardingFavoriteFocus = id
+        }
+        .onChange(of: onboarding.isOpen(on: .panel)) { isOpen in
+            if !isOpen { onboardingFirstStepFocus = nil }
+        }
         .onChange(of: store.today) { _ in
             closeUnavailableAttachmentList()
             editorSession.reconcileSubtaskTransfer(items: store.data.items, today: store.today)
@@ -222,17 +287,25 @@ struct ManagerView: View {
             Divider()
             ZStack {
                 eventList
-                    .opacity(section == .events ? 1 : 0)
-                    .disabled(section != .events)
-                    .allowsHitTesting(section == .events)
+                    .opacity(section == .events && !showsFirstSteps ? 1 : 0)
+                    .disabled(section != .events || showsFirstSteps)
+                    .allowsHitTesting(section == .events && !showsFirstSteps)
                     .accessibilityElement(children: section == .events ? .contain : .ignore)
-                    .accessibilityHidden(section != .events)
+                    .accessibilityHidden(section != .events || showsFirstSteps)
                 recordList
-                    .opacity(section == .records ? 1 : 0)
-                    .disabled(section != .records)
-                    .allowsHitTesting(section == .records)
+                    .opacity(section == .records && !showsFirstSteps ? 1 : 0)
+                    .disabled(section != .records || showsFirstSteps)
+                    .allowsHitTesting(section == .records && !showsFirstSteps)
                     .accessibilityElement(children: section == .records ? .contain : .ignore)
-                    .accessibilityHidden(section != .records)
+                    .accessibilityHidden(section != .records || showsFirstSteps)
+                if showsFirstSteps {
+                    OnboardingFirstStepsView(onDesktop: false, isActive: !listScreenCovered,
+                        isReplay: onboarding.isReplaying(on: .panel), enabledActions: onboardingActions,
+                        focusRequest: $onboardingFirstStepFocus, choose: chooseOnboardingAction) {
+                        onboardingFirstStepFocus = nil
+                        onboarding.skipFirstSteps()
+                    }
+                }
             }
             Divider()
             footer
@@ -290,7 +363,7 @@ struct ManagerView: View {
                     creationButton(AppText.string("record.create"), id: "panel.record.create", action: createRecord)
                         .disabled(!canEditRecord)
                 }
-                ScrollView {
+                savedItemsScroll(for: .records) {
                     PlannerCardFlowLayout(feedProgress: 1) {
                         ForEach(store.records) { recordCard($0) }
                         RecordDropGap(smokeID: "panel.record.order-gap")
@@ -306,7 +379,7 @@ struct ManagerView: View {
     }
 
     private func savedCardList<Cards: View>(for section: PlannerSection, @ViewBuilder cards: () -> Cards) -> some View {
-        ScrollView {
+        savedItemsScroll(for: section) {
             VStack(spacing: 10, content: cards)
                 .padding(.horizontal, 12)
                 .padding(.bottom, 12)
@@ -315,6 +388,24 @@ struct ManagerView: View {
                     value: section == .events ? store.data.primaryID : nil
                 )
         }
+    }
+
+    private func savedItemsScroll<Content: View>(
+        for section: PlannerSection, @ViewBuilder content: () -> Content
+    ) -> some View {
+        let scrollContent = content()
+        return ScrollViewReader { proxy in
+            ScrollView { scrollContent }
+                .onAppear { revealSavedItem(in: section, with: proxy) }
+                .onChange(of: onboardingSavedItem) { _ in revealSavedItem(in: section, with: proxy) }
+                .onChange(of: listScreenCovered) { _ in revealSavedItem(in: section, with: proxy) }
+        }
+    }
+
+    private func revealSavedItem(in section: PlannerSection, with proxy: ScrollViewProxy) {
+        guard !listScreenCovered, let target = onboardingSavedItem, target.panelSection == section else { return }
+        proxy.scrollTo(target.id, anchor: .top)
+        onboardingSavedItem = nil
     }
 
     private var emptyRecordList: some View {
@@ -551,15 +642,23 @@ struct ManagerView: View {
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: noteSpacing) {
                 header()
+                if !record, onboarding.tip(on: .panel) == .favorite(owner.id), !store.isHandlingMaterials {
+                    OnboardingHintView(kind: .favorite, controlPrefix: "panel.onboarding.tip.favorite",
+                                       alignment: .trailing, pointerInset: 74) {
+                        onboarding.dismissTip(.favorite(owner.id))
+                    }
+                }
                 itemNote(note, controlPrefix: record ? "record.note" : "event.note", id: owner.id)
             }
             if !owner.subtasks.isEmpty {
-                SubtaskChecklistView(store: store, owner: owner, editorSession: editorSession, section: $section)
+                SubtaskChecklistView(store: store, owner: owner, editorSession: editorSession, section: $section,
+                                     onboarding: onboarding)
                     .padding(.top, 8)
             }
             savedMaterialSections(material, ownerID: ownerID)
         }
         .modifier(PlannerCardSurface())
+        .id(owner.id)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier)
         .uiSmokeControl(id: identifier, value: { material.displayTitle })
@@ -744,6 +843,9 @@ struct ManagerView: View {
                     ? AppText.string("panel.removeFavoriteNamed", item.displayTitle) : AppText.string("panel.favoriteNamed", item.displayTitle),
                 action: { togglePrimary(item.id) })
             .help(presentation.isPrimary ? AppText.string("panel.removeFavorite") : AppText.string("panel.favorite"))
+            .accessibilityHint(visibleFavoriteLesson == item.id ? OnboardingHintKind.favorite.message : "")
+            .onboardingLessonFocus(when: visibleFavoriteLesson == item.id,
+                                   selection: $onboardingFavoriteFocus, equals: item.id) { togglePrimary(item.id) }
             .accessibilityIdentifier("event.primary.\(item.id.uuidString)")
             .accessibilityValue(presentation.isPrimary ? AppText.string("common.selected") : AppText.string("common.unselected"))
             .uiSmokeControl(
@@ -772,6 +874,7 @@ struct ManagerView: View {
                 await store.clearPrimary()
             } else {
                 await store.makePrimary(id)
+                if store.data.primaryID == id { onboarding.learnedFavorite() }
             }
         }
     }
@@ -782,6 +885,17 @@ struct ManagerView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
             Spacer()
+            if onboarding.isAvailable {
+                Button(action: openOnboardingHelp) {
+                    Image(systemName: "questionmark.circle")
+                        .font(.system(size: 14))
+                        .frame(width: 22, height: 22)
+                }
+                .help(AppText.string("onboarding.help.title"))
+                .accessibilityLabel(AppText.string("onboarding.help.title"))
+                .onboardingHelpButtonFocus($onboardingHelpFocused, onDesktop: false, activate: openOnboardingHelp)
+                .disabled(editorSession.hasActiveEditor || store.isHandlingMaterials)
+            }
             Button(action: showDesktop) {
                 Image(systemName: "macwindow")
                     .font(.system(size: 14))
@@ -818,6 +932,7 @@ struct ManagerView: View {
 
     private func openSettings() {
         guard !editorSession.hasActiveEditor, attachmentListOwnerID == nil, !store.hasPendingPersistence else { return }
+        onboarding.abandonTip(on: .panel)
         attachmentPreview.close()
         attachmentListOwnerID = nil
         showingSettings = true
@@ -828,6 +943,7 @@ struct ManagerView: View {
               !store.isResolvingMaterials,
               attachmentListOwnerID == nil, let owner = store.savedMaterialOwner(ownerID),
               !owner.attachments.isEmpty else { return }
+        onboarding.abandonTip(on: .panel)
         attachmentPreview.close()
         attachmentLibraryIsSource = true
         attachmentListOwnerID = ownerID
@@ -908,10 +1024,72 @@ struct ManagerView: View {
         weekCreation = nil
         recordEditor = nil
         editorSession.endPanelEditor()
+        if let editorReturn = onboardingEditorReturn {
+            section = editorReturn.section
+            if let firstStep = editorReturn.firstStep, onboarding.isOpen(on: .panel) {
+                onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: firstStep)
+            }
+        }
+        onboardingEditorReturn = nil
         editing = nil
         copying = nil
         dayPreset = nil
         selectDayDate = false
+    }
+
+    private func openOnboardingHelp() {
+        guard !editorSession.hasActiveEditor, !store.isHandlingMaterials else { return }
+        onboardingFirstStepFocus = nil
+        onboarding.abandonTip(on: .panel)
+        onboardingHelpFocused = false
+        showingOnboardingHelp = true
+    }
+
+    private func closeOnboardingHelp() {
+        showingOnboardingHelp = false
+        onboardingHelpState = OnboardingHelpState()
+    }
+
+    private func dismissOnboardingHelp() {
+        closeOnboardingHelp()
+        onboardingHelpFocused = true
+    }
+
+    private func replayOnboarding() {
+        onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: .countdown)
+        closeOnboardingHelp()
+        onboarding.replayFirstSteps(on: .panel)
+    }
+
+    private func chooseOnboardingAction(_ action: OnboardingAction) {
+        guard !showingEditor, !showingSettings, attachmentListOwner == nil,
+              showingOnboardingHelp || showsFirstSteps, onboardingActions.contains(action) else { return }
+        let origin = section
+        let firstStep = showingOnboardingHelp ? nil : action
+        onboardingFirstStepFocus = nil
+        switch action {
+        case .countdown:
+            section = .events
+            createDay(preset: .tomorrow(after: store.today), selectDate: true)
+        case .record:
+            section = .records
+            createRecord()
+        case .timer:
+            closeOnboardingHelp()
+            onboarding.revealTimer()
+            return
+        }
+        if editorSession.isPresented {
+            onboardingEditorReturn = OnboardingEditorReturn(section: origin, firstStep: firstStep)
+        } else {
+            section = origin
+        }
+    }
+
+    private func revealOnboardingSave(_ item: SavedMaterialOwnerID) {
+        if onboardingEditorReturn != nil { onboardingSavedItem = item }
+        onboardingEditorReturn = nil
+        onboardingFirstStepFocus = nil
     }
 
     private func createRecord() {
@@ -1109,6 +1287,8 @@ private struct SubtaskChecklistView: View {
     let owner: Owner
     @ObservedObject var editorSession: EventEditorSession
     private let section: Binding<PlannerSection>
+    @ObservedObject private var onboarding: OnboardingSession
+    @FocusState private var onboardingCheckboxFocus: UUID?
 
     @ObservedObject private var disclosureState: SubtaskDisclosureState
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -1118,12 +1298,14 @@ private struct SubtaskChecklistView: View {
         store: Store,
         owner: Owner,
         editorSession: EventEditorSession,
-        section: Binding<PlannerSection>
+        section: Binding<PlannerSection>,
+        onboarding: OnboardingSession
     ) {
         self.store = store
         self.owner = owner
         self.editorSession = editorSession
         self.section = section
+        self.onboarding = onboarding
         _disclosureState = ObservedObject(wrappedValue: store.disclosureState(for: owner.materialID))
     }
 
@@ -1190,6 +1372,11 @@ private struct SubtaskChecklistView: View {
             .accessibilityIdentifier("subtasks.list")
         }
         .animation(disclosureAnimation, value: isExpanded)
+        .onAppear(perform: focusOnboardingCheckbox)
+        .onChange(of: visibleLessonCheckbox) { _ in focusOnboardingCheckbox() }
+        .onChange(of: owner.subtasks.contains(where: \.isCompleted)) { completed in
+            if completed, case .record = owner { onboarding.learnedChecklist() }
+        }
         .transaction { transaction in
             if accessibilitySettings.prefersReducedMotion {
                 transaction.animation = nil
@@ -1229,7 +1416,8 @@ private struct SubtaskChecklistView: View {
     }
 
     private func subtaskRow(_ subtask: Subtask, _ interaction: SubtaskReorderInteraction?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let tip = checklistTip(for: subtask)
+        return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 0) {
                 Toggle(isOn: Binding(
                     get: { subtask.isCompleted },
@@ -1255,6 +1443,10 @@ private struct SubtaskChecklistView: View {
                     : AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
                 .accessibilityLabel("\(subtask.isCompleted ? AppText.string("subtask.markIncomplete") : AppText.string("subtask.markComplete")): \(subtask.text)")
                 .accessibilityIdentifier("subtask.toggle.\(subtask.id.uuidString)")
+                .accessibilityHint(tip == nil ? "" : OnboardingHintKind.checklist.message)
+                .onboardingLessonFocus(when: tip != nil, selection: $onboardingCheckboxFocus, equals: subtask.id) {
+                    toggleSubtask(subtask.id)
+                }
                 .uiSmokeControl(
                     id: "subtask.toggle.\(subtask.id.uuidString)",
                     action: { toggleSubtask(subtask.id) },
@@ -1269,6 +1461,11 @@ private struct SubtaskChecklistView: View {
                                           subtask: subtask, surface: .panel)
                 }
             }
+            if let tip {
+                OnboardingHintView(kind: .checklist, controlPrefix: "panel.onboarding.tip.checklist") {
+                    onboarding.dismissTip(tip)
+                }
+            }
             if case .event = owner {
                 SubtaskTransferForm(store: store, editorSession: editorSession, eventID: owner.id,
                                     subtaskID: subtask.id, surface: .panel)
@@ -1276,6 +1473,23 @@ private struct SubtaskChecklistView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(subtask.isCompleted ? "subtask.completed" : "subtask.active")
+    }
+
+    private var visibleLessonCheckbox: UUID? {
+        guard owner.materialID.collection == .records, disclosureState.isExpanded, canToggleSubtask,
+              case let .checklist(recordID, taskID)? = onboarding.tip(on: .panel), recordID == owner.id,
+              owner.subtasks.contains(where: { $0.id == taskID && !$0.isCompleted }) else { return nil }
+        return taskID
+    }
+
+    private func focusOnboardingCheckbox() {
+        onboardingCheckboxFocus = visibleLessonCheckbox
+    }
+
+    private func checklistTip(for subtask: Subtask) -> OnboardingTip? {
+        let tip = OnboardingTip.checklist(recordID: owner.id, subtaskID: subtask.id)
+        return disclosureState.isExpanded && canToggleSubtask && !subtask.isCompleted
+            && onboarding.tip(on: .panel) == tip ? tip : nil
     }
 
     private var currentSubtasks: [Subtask] {

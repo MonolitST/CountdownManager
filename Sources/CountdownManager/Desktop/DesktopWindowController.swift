@@ -6,10 +6,19 @@ import CountdownCore
 final class DesktopWindowController: NSWindowController, NSWindowDelegate {
     private let hostingController: NSHostingController<DesktopRootView>
     private let editorSession: EventEditorSession
+    private let didRestore: () -> Void
+    private let didHide: () -> Void
     private var pasteAction: (() -> Void)?
 
-    init(rootView: DesktopRootView, editorSession: EventEditorSession) {
+    init(
+        rootView: DesktopRootView,
+        editorSession: EventEditorSession,
+        didRestore: @escaping () -> Void = {},
+        didHide: @escaping () -> Void = {}
+    ) {
         self.editorSession = editorSession
+        self.didRestore = didRestore
+        self.didHide = didHide
         hostingController = NSHostingController(rootView: rootView)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1140, height: 760),
@@ -55,10 +64,18 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate {
         window?.close()
     }
 
-    func hideForPanel() -> Bool {
-        guard !editorSession.desktopIsPresented, !editorSession.subtaskTransferIsSaving, let window, window.attachedSheet == nil else { return false }
+    func hideForPanel(afterPresenting presentPanel: () -> Bool) -> Bool {
+        guard !editorSession.desktopIsPresented, !editorSession.subtaskTransferIsSaving,
+              let window, window.attachedSheet == nil else { return false }
+        guard presentPanel() else {
+            if NSApp.isActive, window.isVisible, window.isOnActiveSpace, !window.isKeyWindow {
+                window.makeKeyAndOrderFront(nil)
+            }
+            return false
+        }
         if editorSession.subtaskTransfer?.surface == .desktop { editorSession.endSubtaskTransfer() }
         window.orderOut(nil)
+        didHide()
         DiagnosticLog.shared.record("desktop.hide-for-panel")
         return true
     }
@@ -69,6 +86,15 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         if editorSession.subtaskTransfer?.surface == .desktop { editorSession.endSubtaskTransfer() }
+        didHide()
         DiagnosticLog.shared.record("desktop.close")
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        didHide()
+    }
+
+    func windowDidDeminiaturize(_ notification: Notification) {
+        didRestore()
     }
 }

@@ -372,7 +372,10 @@ An empty query removes snippets and highlighting. The existing empty-search comp
 
 ### Timer Presets
 
-Seven fixed durations share a 32-point high row with 2-point gaps. The selected 5-point-corner surface carries accent tint, a one-point rule, and semibold text. A two-point inset focus outline distinguishes keyboard focus. Left/right commands move selection. The selection background slides with ease-in-out over 180 ms; labels update immediately. Reduce Motion makes selection immediate.
+Seven fixed durations share a 32-point high row with 2-point gaps. The selected 5-point-corner surface carries accent tint, a one-point rule, and semibold text. A tinted surface indicates keyboard focus. Left/right commands move selection. The selection background slides with ease-in-out over 180 ms; labels update immediately. Reduce Motion makes selection immediate.
+
+On ordinary first opening the idle timer shows the 30-minute selection without a preset focus
+outline. Choosing the timer lesson explicitly moves focus to the selected preset.
 
 ### Cards / Containers
 
@@ -385,6 +388,29 @@ Title, note and subtask text fields use the native rounded-border bezel and nati
 The optional note field is always visible, including when empty. Its label is `Заметка · необязательно`, its placeholder is `Пара слов о событии`, and its counter starts at `0/150`. The label and counter use native caption and caption2 roles; the multiline native text field inherits the editor’s 13-point body text, reserves three lines, grows to six, then scrolls vertically. New notes save up to 150 graphemes. Longer input stays whole in the draft; the actual N/150 counter turns red and Save is disabled until shortened. Existing longer notes remain fully visible and may be preserved or shortened under the [saved-note allowance in PRODUCT.md](docs/PRODUCT.md#primary-interface). There is no note disclosure action.
 
 The `Значок` field is an outlined selection control with label, selected emoji or `Без значка`, disclosure chevron, and a separate clear target when selected. Clearing does not disclose the picker. Its inline picker uses eight compact presets followed by the larger catalog. Disclosure uses height and opacity over 200 ms; selected-value opacity takes 120 ms. Reduce Motion makes both immediate. The inline catalog uses the same paper surface and border language rather than a separate window.
+
+### First steps and contextual help
+
+First Steps occupies the available list area of the mini-panel or the details pane in the main
+window. It uses a Georgia heading and the established Aurora action family to open the real
+editor or timer. The adjacent calendar, timer, browser and service actions keep their normal
+layout. How to Use in the footer opens a native searchable list of short task answers with a
+First Steps action and keyboard return from the editor. On macOS 14 and later, this flow uses
+a tinted surface for the focused button, topic, search field or lesson action. The native Help
+action uses the same tint when it is the first responder. The footer Help button opens in its
+neutral appearance and shows the tint when keyboard navigation brings focus to it.
+Help topics use one full-width disclosure target, with the chevron on the left and consistent
+leading alignment for all answers and their actions. A pointer click changes the chevron and
+answer visibility while the topic row stays neutral. Keyboard interaction can tint the focused
+topic. The search field uses a thin neutral border
+and a compact trailing clear button.
+
+A lesson uses one softly tinted in-flow message with a small pointer to the visible action. The
+star, first checklist checkbox and timer controls retain their native actions and accessible names.
+Each target exposes the same hint through accessibility, and the message has an explicit close
+button. The opening guide uses the native transient popover anchored to Mars; its two buttons open
+the established mini-panel and desktop window. Use the existing Light, Graphite and Increase
+Contrast colors and disable popover motion when Reduce Motion is enabled.
 
 ### Deletion confirmation
 

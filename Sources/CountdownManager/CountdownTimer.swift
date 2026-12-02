@@ -153,14 +153,23 @@ struct CountdownManagerRootView: View {
     @ObservedObject var accessibilitySettings: AuroraAccessibilitySettings
     @ObservedObject var visualEnvironment: UISmokeVisualEnvironment
     @ObservedObject var appPreferences: ApplicationPreferences
+    @ObservedObject var onboarding: OnboardingSession = .inactive
     @Environment(\.colorScheme) private var systemColorScheme
 
     var body: some View {
         VStack(spacing: 0) {
-            CountdownTimerStrip(timer: timer)
+            CountdownTimerStrip(timer: timer, onboarding: onboarding)
+            if timer.phase == .idle, onboarding.tip(on: .panel) == .timer {
+                OnboardingHintView(kind: .timer, controlPrefix: "panel.onboarding.tip.timer",
+                                   alignment: .trailing, pointerInset: 15) {
+                    onboarding.dismissTip(.timer)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            }
             ManagerView(store: store, updates: updates, editorSession: editorSession, keepAwake: keepAwake,
                         weather: weather, diagnosticsContext: makeDiagnosticsContext, showDesktop: showDesktop,
-                        showWhatsNew: showWhatsNew)
+                        showWhatsNew: showWhatsNew, onboarding: onboarding)
         }
         .frame(width: 390, height: 600)
         .background(AuroraPanelCanvas())
@@ -201,16 +210,27 @@ enum CountdownTimerStripLayout {
 struct CountdownTimerStrip: View {
     @ObservedObject var timer: CountdownTimer
     let layout: CountdownTimerStripLayout
+    @ObservedObject var onboarding: OnboardingSession
     @State private var selectedMinutes = 30
+    @FocusState private var countdownFocused: Bool
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
-    init(timer: CountdownTimer, layout: CountdownTimerStripLayout = .panel) {
+    @MainActor
+    init(timer: CountdownTimer, layout: CountdownTimerStripLayout = .panel, onboarding: OnboardingSession? = nil) {
         self.timer = timer
         self.layout = layout
+        self.onboarding = onboarding ?? .inactive
     }
 
     private var controlPrefix: String { layout == .desktop ? "desktop.timer" : "timer" }
+
+    private var wantsCountdownFocus: Bool { onboarding.timerFocusRequest == .countdown }
+
+    private var presetFocusRequest: UUID? {
+        guard case let .presets(request)? = onboarding.timerFocusRequest else { return nil }
+        return request
+    }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -227,6 +247,9 @@ struct CountdownTimerStrip: View {
                         accessibilitySettings.prefersReducedMotion ? nil : .easeOut(duration: 0.1),
                         value: remainingSeconds
                     )
+                    .focusable(wantsCountdownFocus)
+                    .focused($countdownFocused)
+                    .auroraKeyboardFocusEffect(wantsCountdownFocus && countdownFocused)
                     .accessibilityIdentifier(controlPrefix + ".running")
                     .uiSmokeControl(id: controlPrefix + ".running", value: { countdownTimerLabel(remainingSeconds) })
                 if layout == .panel { Spacer() }
@@ -241,6 +264,9 @@ struct CountdownTimerStrip: View {
                             highContrast: accessibilitySettings.prefersHighContrast
                         )
                     )
+                    .focusable(wantsCountdownFocus)
+                    .focused($countdownFocused)
+                    .auroraKeyboardFocusEffect(wantsCountdownFocus && countdownFocused)
                     .accessibilityIdentifier(controlPrefix + ".finished")
                     .uiSmokeControl(id: controlPrefix + ".finished")
                 if layout == .panel { Spacer() }
@@ -254,6 +280,23 @@ struct CountdownTimerStrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(controlPrefix)
         .uiSmokeControl(id: controlPrefix)
+        .onChange(of: onboarding.timerFocusRequest) { request in
+            if case .presets? = request, timer.phase != .idle {
+                onboarding.showExistingTimer()
+            }
+        }
+        .task(id: wantsCountdownFocus) {
+            guard wantsCountdownFocus else {
+                countdownFocused = false
+                return
+            }
+            // Focus the new label for an explicit request. Expiry alone must not move focus.
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            guard !Task.isCancelled else { return }
+            countdownFocused = true
+        }
     }
 
     private var auroraAppearance: AuroraTimerAppearance {
@@ -289,15 +332,16 @@ struct CountdownTimerStrip: View {
             AuroraTimerPresetSelector(
                 presets: countdownTimerPresetMinutes,
                 selection: $selectedMinutes,
-                controlIDPrefix: controlPrefix + ".duration"
+                controlIDPrefix: controlPrefix + ".duration",
+                focusRequest: presetFocusRequest,
+                onboardingHint: onboarding.tip(on: .panel) == .timer ? OnboardingHintKind.timer.message : nil,
+                releaseFocus: onboarding.releaseRestoredTimerFocus
             )
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier(controlPrefix + ".duration")
             .uiSmokeControl(id: controlPrefix + ".duration", value: { String(selectedMinutes) })
 
-            Button {
-                timer.start(minutes: selectedMinutes)
-            } label: {
+            Button(action: startTimer) {
                 Image(systemName: "play.fill")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
@@ -314,15 +358,24 @@ struct CountdownTimerStrip: View {
             .buttonStyle(.plain)
             .help(AppText.string("timer.start"))
             .accessibilityLabel(AppText.string("timer.startAccessibility"))
+            .accessibilityHint(onboarding.tip(on: .panel) == .timer ? OnboardingHintKind.timer.message : "")
             .accessibilityIdentifier(controlPrefix + ".start")
-            .uiSmokeControl(id: controlPrefix + ".start", action: { timer.start(minutes: selectedMinutes) })
+            .uiSmokeControl(id: controlPrefix + ".start", action: startTimer)
         }
     }
 
+    private func startTimer() {
+        timer.start(minutes: selectedMinutes)
+        onboarding.timerStarted()
+    }
+
+    private func deleteTimer() {
+        timer.delete()
+        onboarding.timerDeleted()
+    }
+
     private var deleteButton: some View {
-        Button(role: .destructive) {
-            timer.delete()
-        } label: {
+        Button(role: .destructive, action: deleteTimer) {
             Image(systemName: "trash")
                 .font(.system(size: 14))
                 .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
@@ -333,6 +386,6 @@ struct CountdownTimerStrip: View {
         .help(AppText.string("timer.remove"))
         .accessibilityLabel(AppText.string("timer.remove"))
         .accessibilityIdentifier(controlPrefix + ".delete")
-        .uiSmokeControl(id: controlPrefix + ".delete", action: { timer.delete() })
+        .uiSmokeControl(id: controlPrefix + ".delete", action: deleteTimer)
     }
 }

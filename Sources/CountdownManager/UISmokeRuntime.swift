@@ -28,6 +28,25 @@ struct UISmokeConfiguration {
     static let launchArgument = "--ui-smoke"
     static let desktopLaunchArgument = "--ui-smoke-desktop"
     static let localizationLaunchArgument = "--ui-smoke-localization"
+    static let onboardingLaunchArgument = "--ui-smoke-onboarding"
+    private static let onboardingStartPrefix = "--onboarding-start="
+
+    enum OnboardingScenario: String {
+        case mini
+        case desktop
+        case existing
+        case help
+        case helpLayout = "help-layout"
+    }
+
+    static var onboardingScenario: OnboardingScenario? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains(onboardingLaunchArgument) else { return nil }
+        let starts = arguments.filter { $0.hasPrefix(onboardingStartPrefix) }
+        if starts.isEmpty { return .mini }
+        guard starts.count == 1, let start = starts.first else { return nil }
+        return OnboardingScenario(rawValue: String(start.dropFirst(onboardingStartPrefix.count)))
+    }
     private static let localizationBundleIdentifier = "local.countdownmanager.localization-capture"
     private static let xcuiBundleIdentifier = "local.countdownmanager.ui-test"
     static var localizationWasRequested: Bool {
@@ -86,6 +105,7 @@ struct UISmokeConfiguration {
     static var wasRequested: Bool {
         ProcessInfo.processInfo.arguments.contains(launchArgument)
             || desktopWasRequested
+            || ProcessInfo.processInfo.arguments.contains(onboardingLaunchArgument)
             || ProcessInfo.processInfo.arguments.contains(collapseRegressionLaunchArgument)
             || ProcessInfo.processInfo.arguments.contains(editorScrollRegressionLaunchArgument)
             || editorWorkflowWasRequested
@@ -150,6 +170,12 @@ struct UISmokeConfiguration {
 
     static func load() throws -> UISmokeConfiguration? {
         let bundleIdentifier = Bundle.main.bundleIdentifier
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains(onboardingLaunchArgument) {
+            guard arguments.contains(desktopLaunchArgument), onboardingScenario != nil else {
+                throw Failure("onboarding smoke requires desktop mode and a valid start scenario")
+            }
+        }
         guard (bundleIdentifier == localizationBundleIdentifier) == localizationWasRequested else {
             throw Failure("localization capture requires its separate bundle and launch flag")
         }
@@ -231,7 +257,9 @@ struct UISmokeConfiguration {
             defaults: defaults,
             defaultsSuiteName: suiteName
         )
-        if compactCaptureWasRequested {
+        if onboardingScenario == .existing {
+            try configuration.seedExistingOnboardingFixture()
+        } else if compactCaptureWasRequested {
             try configuration.seedCompactCaptureFixture()
         } else if captureWasRequested && !weatherCaptureWasRequested && !emptyStateCaptureWasRequested && !completedCaptureWasRequested && !menuIdentityCaptureWasRequested && !automaticTitleCaptureWasRequested {
             try configuration.seedTodayCaptureFixture()
@@ -241,6 +269,22 @@ struct UISmokeConfiguration {
 
     var dataURL: URL {
         homeURL.appendingPathComponent("Application Support/CountdownManager/countdowns.json")
+    }
+
+    private func seedExistingOnboardingFixture() throws {
+        guard !FileManager.default.fileExists(atPath: dataURL.path) else {
+            throw Failure("the existing onboarding fixture needs a new isolated home")
+        }
+        guard let tomorrow = Day.calendar.date(byAdding: .day, value: 1, to: Date()) else {
+            throw Failure("cannot schedule the onboarding fixture")
+        }
+        let fixtures = ["Билеты", "Гостиница"].map { title in
+            Countdown(title: title, note: "Командировка", date: Day(tomorrow), emoji: "")
+        }
+        var data = CountdownData()
+        data.items = fixtures
+        try FileManager.default.createDirectory(at: dataURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(data).write(to: dataURL, options: .atomic)
     }
 
     private func seedCompactCaptureFixture() throws {

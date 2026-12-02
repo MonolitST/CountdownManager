@@ -78,6 +78,13 @@ private actor DesktopSmokeForecastGate {
     }
 }
 
+// Measure the column separately so a narrow hit target cannot move the test click inward.
+package func onboardingHelpPaddingPoint(column: CGRect, row: CGRect, title: CGRect) -> CGPoint? {
+    let point = CGPoint(x: column.maxX - 8, y: row.midY)
+    guard column.contains(point), row.contains(point), point.x > title.maxX + 4 else { return nil }
+    return point
+}
+
 @MainActor
 final class DesktopSmokeRuntime {
     private let configuration: UISmokeConfiguration
@@ -98,6 +105,8 @@ final class DesktopSmokeRuntime {
     private let pressStatusItem: () -> Void
     private let whatsNewWindow: () -> NSWindow?
     private let showWhatsNew: () -> Void
+    private let presentOnboardingLocator: () -> Void
+    private let onboardingLocatorWindow: () -> NSWindow?
     private var captures: [[String: Any]] = []
     private var passed: [String] = []
     private var captureFixture: [String: String]?
@@ -112,7 +121,9 @@ final class DesktopSmokeRuntime {
          statusButton: @escaping () -> NSStatusBarButton?,
          showDesktop: @escaping () -> Void, hideDesktop: @escaping () -> Void, showPanel: @escaping () -> Void,
          pressStatusItem: @escaping () -> Void,
-         whatsNewWindow: @escaping () -> NSWindow?, showWhatsNew: @escaping () -> Void) {
+         whatsNewWindow: @escaping () -> NSWindow?, showWhatsNew: @escaping () -> Void,
+         presentOnboardingLocator: @escaping () -> Void = {},
+         onboardingLocatorWindow: @escaping () -> NSWindow? = { nil }) {
         self.configuration = configuration
         self.store = store
         self.timer = timer
@@ -131,6 +142,8 @@ final class DesktopSmokeRuntime {
         self.pressStatusItem = pressStatusItem
         self.whatsNewWindow = whatsNewWindow
         self.showWhatsNew = showWhatsNew
+        self.presentOnboardingLocator = presentOnboardingLocator
+        self.onboardingLocatorWindow = onboardingLocatorWindow
     }
 
     func start() {
@@ -145,6 +158,8 @@ final class DesktopSmokeRuntime {
             do {
                 if UISmokeConfiguration.localizationWasRequested {
                     try await verifyLocalizationPresentation()
+                } else if let onboardingScenario = UISmokeConfiguration.onboardingScenario {
+                    try await verifyOnboarding(onboardingScenario)
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-whats-new") {
                     try await verifyWhatsNew()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-material-intake") {
@@ -195,7 +210,7 @@ final class DesktopSmokeRuntime {
                 finish("DesktopSmoke\n" + passed.map { "✓ " + $0 }.joined(separator: "\n")
                        + "\nPASS: \(passed.count)/\(passed.count)", status: 0)
             } catch {
-                try? capture("failure-desktop")
+                try? capture("failure-desktop", window: NSApp.keyWindow ?? desktopWindow() ?? panelWindow())
                 finish("DesktopSmoke\nFAIL after \(passed.count) scenarios: \(error.localizedDescription)", status: 1)
             }
         }
@@ -550,7 +565,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: {},
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -1764,7 +1779,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake, weather: weather,
             accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment, appPreferences: appearance,
-            showPanel: {}, switchToPanel: {},
+            showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: scope
         ), editorSession: session)
@@ -1968,7 +1983,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: appearance, showPanel: {}, switchToPanel: {},
+            appPreferences: appearance, showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -2299,6 +2314,663 @@ final class DesktopSmokeRuntime {
         try await wait("week scroll returns to its original position") { abs(clip.bounds.minY - originalOrigin.y) < 1 }
     }
 
+    private func verifyOnboarding(_ scenario: UISmokeConfiguration.OnboardingScenario) async throws {
+        try await wait("onboarding profile loaded without background UI") { !self.store.isLoading }
+        try require(panelWindow()?.isVisible != true && desktopWindow()?.isVisible != true
+                    && onboardingLocatorWindow()?.isVisible != true && whatsNewWindow()?.isVisible != true,
+                    "background startup automatically opened a window")
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
+        captureFixture = ["scenario": "onboarding-\(scenario.rawValue)", "data": "Isolated synthetic profile"]
+        defer { captureFixture = nil }
+        if scenario == .existing {
+            try await verifyExistingOnboardingProfile()
+            return
+        }
+        if scenario == .help {
+            try await verifyOnboardingHelpAcceptance()
+            return
+        }
+        if scenario == .helpLayout {
+            try await captureInactiveOnboardingHelp()
+            return
+        }
+
+        try require(store.active.isEmpty && store.records.isEmpty, "first run must have no saved content")
+        let isDesktop = scenario == .desktop
+        let surface = isDesktop ? "desktop" : "panel"
+        if isDesktop {
+            try await openOnboardingDesktop()
+        } else {
+            try await wait("status item available for the mini-panel") { self.statusButton()?.window?.screen != nil }
+            showPanel()
+        }
+        try await wait("first-use entry hands off to the selected window") {
+            self.onboardingLocatorWindow()?.isVisible != true
+                && (isDesktop ? self.desktopWindow() : self.panelWindow())?.isKeyWindow == true
+        }
+        let window = try value(isDesktop ? desktopWindow() : panelWindow(), "first onboarding window")
+        if isDesktop { window.setContentSize(NSSize(width: 1120, height: 720)) }
+        try await wait("three onboarding choices laid out on \(surface)") {
+            ["countdown", "record", "timer", "dismiss"].allSatisfy {
+                self.controls.frame("\(surface).onboarding.firstSteps.\($0)") != nil
+            }
+        }
+        let countdownFrame = try value(controls.frame("\(surface).onboarding.firstSteps.countdown"), "two-line choice")
+        let recordFrame = try value(controls.frame("\(surface).onboarding.firstSteps.record"), "next choice")
+        try require(countdownFrame.height >= 40 && recordFrame.height >= 40 && !countdownFrame.intersects(recordFrame),
+                    "first-steps title and subtitle need their own nonoverlapping two-line button bounds")
+        try require(whatsNewWindow()?.isVisible != true, "release highlights interrupted first-use onboarding")
+        let help = "\(surface).onboarding.help"
+        try await captureWindowThemes("onboarding-\(surface)-first-steps", window: window) {
+            try self.require(self.controls.value(help) == "neutral", "Help drew an outline on ordinary first opening")
+        }
+        if !isDesktop {
+            try await expect("timer.duration", "30")
+            let focusedPreset = try value(controls.value("timer.duration.focus"), "first-open timer focus observation")
+            try require(focusedPreset == "none", "inactive timer took focus on first mini-panel opening: \(focusedPreset)")
+            passed.append("first mini-panel opening: 30 minutes selected with no timer preset focused")
+        }
+        try await verifyOnboardingCancel(on: surface)
+
+        if isDesktop {
+            try await verifyOnboardingRecord(in: window)
+            try await press("desktop.panel")
+            try await wait("the same profile opens mini without a second welcome") {
+                self.panelWindow()?.isKeyWindow == true
+                    && self.controls.entries["panel.onboarding.firstSteps.record"]?.isEnabled != true
+            }
+        } else {
+            try await verifyOnboardingEvent(in: window)
+            try await verifyPanelHelpHitAreas(in: window)
+            try await press("desktop.open")
+            try await wait("the same profile opens desktop without a second welcome") {
+                self.desktopWindow()?.isKeyWindow == true
+                    && self.controls.entries["desktop.onboarding.firstSteps.countdown"]?.isEnabled != true
+            }
+        }
+        try require(onboardingLocatorWindow()?.isVisible != true && whatsNewWindow()?.isVisible != true,
+                    "switching surfaces duplicated onboarding or highlights")
+        passed.append("fresh marked profile: quiet background launch and first \(surface) entry; Cancel restores the choices; Save teaches and completes once across both surfaces")
+    }
+
+    private static let helpAcceptanceTopics: [OnboardingHelpTopic] = [.timer, .countdown, .record]
+
+    private func verifyOnboardingHelpAcceptance() async throws {
+        try require(store.active.isEmpty && store.records.isEmpty, "help acceptance must start empty")
+        try await wait("status item is registered") { self.statusButton()?.window?.screen != nil }
+        showPanel()
+        try await wait("mini-panel is ready for Help input") { self.panelWindow()?.isKeyWindow == true }
+        let mini = try value(panelWindow(), "Help mini-panel")
+        try await exerciseOnboardingHelp("panel", in: mini)
+        try await press("desktop.open")
+        try await wait("desktop is ready for Help input") { self.desktopWindow()?.isKeyWindow == true }
+        let desktop = try value(desktopWindow(), "Help desktop")
+        desktop.setContentSize(NSSize(width: 960, height: 640))
+        try await exerciseOnboardingHelp("desktop", in: desktop)
+        try require(store.active.isEmpty && store.records.isEmpty, "help acceptance wrote a saved item")
+        passed.append("both windows: pointer input at the Help column edge, native action hit-tests, aligned answers and confirmed focus")
+    }
+
+    private func exerciseOnboardingHelp(_ surface: String, in window: NSWindow) async throws {
+        let help = "\(surface).onboarding.help"
+        try await press(help)
+        for topic in Self.helpAcceptanceTopics {
+            try await clickHelpTopic(topic, help: help, in: window)
+        }
+        captureFixture?["focus"] = "neutral topic headers after pointer expansion"
+        try await captureWindowThemes("help-\(surface)-pointer-topic", window: window) {
+            try self.require(self.controls.value("\(help).highlighted-topic") == "none",
+                             "a pointer-expanded Help topic kept its focus highlight")
+        }
+        try await clickHelpTopic(.countdown, expanding: false, help: help, in: window)
+        if #available(macOS 14.0, *) {
+            try await expect("\(help).focused-topic", OnboardingHelpTopic.countdown.rawValue)
+            let countdown = "\(help).topic.countdown"
+            try postOnboardingKey(" ", code: 0x31, modifiers: .shift, to: window)
+            try await Task.sleep(nanoseconds: 120_000_000)
+            try require(controls.value(countdown) == "collapsed", "Shift-Space opened the focused Help topic")
+            try postOnboardingKey("\r", code: 0x24, modifiers: .option, to: window)
+            try await Task.sleep(nanoseconds: 120_000_000)
+            try require(controls.value(countdown) == "collapsed", "Option-Return opened the focused Help topic")
+            try postOnboardingKey(" ", code: 0x31, repeating: true, to: window)
+            try await Task.sleep(nanoseconds: 120_000_000)
+            try require(controls.value(countdown) == "collapsed", "Repeated Space opened the focused Help topic")
+            try postOnboardingKey(" ", code: 0x31, to: window)
+            try await expect(countdown, "expanded")
+            try await expect("\(help).highlighted-topic", OnboardingHelpTopic.countdown.rawValue)
+            captureFixture?["focus"] = "countdown topic after keyboard expansion"
+            try await captureWindowThemes("help-\(surface)-focused-topic", window: window)
+            try await clickHelpTopic(.countdown, expanding: false, help: help, in: window)
+            try await clickHelpTopic(.countdown, help: help, in: window)
+        } else {
+            try await clickHelpTopic(.countdown, help: help, in: window)
+        }
+        try await requireHelpAnswerAlignment(help, in: window)
+        try await replaceFocusedText(control: "\(help).search", text: "", inputWindow: window)
+        let searchEditor = try value(window.firstResponder as? NSTextView, "Help search field editor")
+        let searchOwner = searchEditor.delegate as AnyObject?
+        captureFixture?["focus"] = "native search field editor after input"
+        try await captureWindowThemes("help-\(surface)-expanded-search", window: window) {
+            try self.require(window.firstResponder === searchEditor && (searchEditor.delegate as AnyObject?) === searchOwner,
+                             "Help search lost focus before the screenshot")
+            try self.requireHelpAnswersInCapture(help, in: window)
+        }
+
+        try await filterHelpToRecord(help, in: window)
+        let action = "\(help).open.record"
+        try await activateHitTestedHelpButton(action, help: help, in: window)
+        try await wait("the hit-tested Help action opens a real undated draft") {
+            self.editorSession.hasActiveEditor && self.controls.entries["editor.title"]?.isEnabled == true
+        }
+        try await press("editor.cancel")
+        try await wait("Cancel returns focus to the native Help button") {
+            !self.editorSession.hasActiveEditor && window.attachedSheet == nil
+                && (window.firstResponder as? NSButton)?.accessibilityIdentifier() == action
+        }
+        try await expect("\(help).search", "чек-лист")
+        try await expect("\(help).topic.record", "expanded")
+        captureFixture?["focus"] = "confirmed AppKit first responder: Help action after Cancel"
+        try await captureWindowThemes("help-\(surface)-return-focus", window: window) {
+            try self.require((window.firstResponder as? NSButton)?.accessibilityIdentifier() == action,
+                             "Help action lost focus before the screenshot")
+        }
+        if #available(macOS 14.0, *) {
+            try postOnboardingKey("\u{1b}", code: 0x35, to: window)
+            try await wait("Escape closes Help and shows keyboard focus on the footer button") {
+                self.controls.frame("\(help).search") == nil && self.controls.value(help) == "keyboard-focus"
+            }
+            captureFixture?["focus"] = "footer Help button after Escape"
+            try await captureWindowThemes("help-\(surface)-keyboard-footer", window: window)
+            try postOnboardingKey(" ", code: 0x31, to: window)
+            try await wait("Space on the focused footer button reopens Help") {
+                self.controls.frame("\(help).search") != nil
+            }
+        }
+        let close = try await helpInputFrame("\(help).dismiss", in: window)
+        let closePoint = CGPoint(x: close.midX, y: close.midY)
+        try postReorderMouse(.leftMouseDown, at: closePoint, in: window)
+        try postReorderMouse(.leftMouseUp, at: closePoint, in: window)
+        try await wait("clicking Close returns to a neutral footer") {
+            self.controls.frame("\(help).search") == nil && self.controls.value(help) == "neutral"
+        }
+    }
+
+    private func postOnboardingKey(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],
+                                   repeating: Bool = false, to window: NSWindow) throws {
+        let event = try value(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            characters: characters, charactersIgnoringModifiers: characters, isARepeat: repeating, keyCode: code),
+            "native Help keyboard event")
+        NSApp.postEvent(event, atStart: false)
+    }
+
+    private func captureInactiveOnboardingHelp() async throws {
+        try require(!NSApp.isActive, "background Help layout requires an inactive app")
+        for (surface, width, height) in [("panel", 390.0, 540.0), ("desktop", 321.0, 550.0)] {
+            var state = OnboardingHelpState()
+            state.expandedTopics = Set(Self.helpAcceptanceTopics)
+            let host = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                                styleMask: [.borderless], backing: .buffered, defer: false)
+            host.isReleasedWhenClosed = false
+            defer { host.close() }
+            let hosting = NSHostingController(rootView:
+                OnboardingHelpView(onDesktop: surface == "desktop", state: .constant(state), isActive: false,
+                                   choose: { _ in }, showFirstSteps: {}, dismiss: {})
+                    .environmentObject(accessibilitySettings)
+                    .environmentObject(appPreferences)
+                    .frame(width: width, height: height)
+            )
+            hosting.sizingOptions = []
+            host.contentViewController = hosting
+            let size = NSSize(width: width, height: height)
+            host.setContentSize(size)
+            host.contentView?.layoutSubtreeIfNeeded()
+            host.contentView?.display()
+            let help = "\(surface).onboarding.help"
+            try await requireHelpAnswerAlignment(help, in: host)
+            captureFixture?["focus"] = "none; isolated unordered Help view"
+            captureFixture?["viewport"] = "\(Int(width)) x \(Int(height)) pt"
+            try await captureWindowThemes("help-\(surface)-background-layout", window: host) {
+                let content = try self.value(host.contentView, "offscreen Help drawing view")
+                content.layoutSubtreeIfNeeded()
+                try self.require(content.bounds.size == size,
+                                 "Help capture viewport changed: \(content.bounds.size), expected \(size)")
+                try self.require(!host.isVisible && !host.isKeyWindow && !NSApp.isActive,
+                                 "background Help capture ordered or activated a window")
+                try self.requireHelpAnswersInCapture(help, in: host)
+            }
+        }
+        passed.append("background Help layout: all three answers align at mini and narrow desktop widths")
+    }
+
+    private func clickHelpTopic(_ topic: OnboardingHelpTopic, expanding: Bool = true, help: String, in window: NSWindow) async throws {
+        let row = "\(help).topic.\(topic.rawValue)"
+        try await expect(row, expanding ? "collapsed" : "expanded")
+        let column = try await helpInputFrame("\(help).topics", in: window)
+        let rowFrame = try await helpInputFrame(row, in: window)
+        let title = try await helpInputFrame("\(row).title", in: window)
+        let point = try value(onboardingHelpPaddingPoint(column: column, row: rowFrame, title: title),
+                              "click outside Help title at the trailing edge of \(row)")
+        try postReorderMouse(.leftMouseDown, at: point, in: window)
+        try postReorderMouse(.leftMouseUp, at: point, in: window)
+        try await expect(row, expanding ? "expanded" : "collapsed")
+        try await expect("\(help).highlighted-topic", "none")
+    }
+
+    private func requireHelpAnswerAlignment(_ help: String, in window: NSWindow) async throws {
+        let column = try await helpInputFrame("\(help).topics", in: window)
+        for topic in Self.helpAcceptanceTopics {
+            let row = "\(help).topic.\(topic.rawValue)"
+            let title = try await helpInputFrame("\(row).title", in: window)
+            let answer = try await helpInputFrame("\(row).answer", in: window)
+            try require(abs(answer.minX - title.minX) <= 1 && answer.maxX <= column.maxX + 1,
+                        "Help answer \(topic.rawValue) is misaligned or wider than the column: \(answer) vs \(title)")
+            if let action = topic.action {
+                let button = try await helpInputFrame("\(help).open.\(action.rawValue)", in: window)
+                try require(abs(button.minX - answer.minX) <= 1 && button.maxX <= column.maxX + 1,
+                            "Help action \(action.rawValue) is misaligned or wider than the column: \(button) vs \(answer)")
+            }
+        }
+    }
+
+    private func requireHelpAnswersInCapture(_ help: String, in window: NSWindow) throws {
+        let scroll = try value(controls.inputFrame("\(help).viewport", in: window), "Help scroll viewport")
+        let viewport = scroll.intersection(CGRect(origin: .zero, size: window.frame.size)).insetBy(dx: -1, dy: -1)
+        for topic in Self.helpAcceptanceTopics {
+            let id = "\(help).topic.\(topic.rawValue).answer"
+            let answer = try value(controls.inputFrame(id, in: window), "visible Help answer \(id)")
+            try require(viewport.contains(answer), "Help answer \(id) is outside its capture viewport: \(answer)")
+        }
+    }
+
+    private func helpInputFrame(_ id: String, in window: NSWindow) async throws -> CGRect {
+        try await wait("Help input frame: \(id)") { self.controls.inputFrame(id, in: window) != nil }
+        return try value(controls.inputFrame(id, in: window), "Help input frame for \(id)")
+    }
+
+    private func openOnboardingDesktop() async throws {
+        presentOnboardingLocator()
+        try await wait("reopen shows an onboarding locator or its native fallback") {
+            (self.onboardingLocatorWindow()?.isVisible == true
+                && self.controls.frame("onboarding.launch.message") != nil)
+                || self.desktopWindow()?.isKeyWindow == true
+        }
+        if let locator = onboardingLocatorWindow(), locator.isVisible {
+            try await captureWindowThemes("onboarding-launch-guide", window: locator)
+            try await press("onboarding.launch.desktop")
+            passed.append("explicit native reopen: launch guide hands off to the desktop")
+        } else {
+            passed.append("explicit native reopen: no admitted anchor; desktop fallback opens without a detached guide")
+        }
+    }
+
+    private func verifyOnboardingCancel(on surface: String) async throws {
+        let firstSteps = "\(surface).onboarding.firstSteps"
+        let choice = "\(firstSteps).record"
+        try await press(choice)
+        try await replaceFocusedText(control: "editor.title", text: "Черновик первой записи")
+        try await press("editor.cancel")
+        try await wait("Cancel returns to first steps without writing") {
+            !self.editorSession.hasActiveEditor && self.desktopWindow()?.attachedSheet == nil
+                && self.controls.entries[choice]?.isEnabled == true
+                && self.controls.value("\(surface).section") == "events"
+        }
+        try require(store.active.isEmpty && store.records.isEmpty, "Cancel created a saved onboarding item")
+        try await expect("\(firstSteps).focus", "record")
+        try await expect("\(firstSteps).focusRequest", "none")
+
+        let opensDesktop = surface == "panel"
+        try await press(opensDesktop ? "desktop.open" : "desktop.panel")
+        try await wait("the other surface becomes key after Cancel") {
+            (opensDesktop ? self.desktopWindow() : self.panelWindow())?.isKeyWindow == true
+        }
+        try await press(opensDesktop ? "desktop.panel" : "desktop.open")
+        try await wait("First Steps can be opened again after Cancel") {
+            (opensDesktop ? self.panelWindow() : self.desktopWindow())?.isKeyWindow == true
+                && self.controls.entries[choice]?.isEnabled == true
+        }
+        try await expect("\(firstSteps).focusRequest", "none")
+    }
+
+    private func verifyOnboardingEvent(in window: NSWindow) async throws {
+        try await press("panel.onboarding.firstSteps.countdown")
+        let title = "До поездки"
+        try await replaceFocusedText(control: "editor.title", text: title)
+        try await press("editor.save")
+        try await wait("new event from the mini editor is stored") {
+            self.store.active.contains { $0.title == title } && !self.editorSession.hasActiveEditor
+        }
+        let event = try value(store.active.first { $0.title == title }, "first event")
+        let id = event.id.uuidString
+        let favorite = "event.primary.\(id)"
+        let hint = "panel.onboarding.tip.favorite.message"
+        try await wait("favorite hint is adjacent to a real favorite affordance") {
+            self.controls.frame(hint) != nil && self.controls.frame(favorite) != nil
+        }
+        try require(store.data.primaryID == nil, "learning created an automatic favorite")
+        try await captureWindowThemes("onboarding-panel-favorite-tip", window: window)
+        try await press(favorite)
+        try await wait("explicit favorite save removes its hint") {
+            self.store.data.primaryID == event.id && self.controls.frame(hint) == nil
+        }
+        try require(controls.entries["panel.onboarding.firstSteps.countdown"]?.isEnabled != true,
+                    "successful Save did not complete onboarding")
+    }
+
+    private func verifyOnboardingRecord(in window: NSWindow) async throws {
+        try await press("desktop.onboarding.firstSteps.record")
+        let title = "Список перед поездкой"
+        try await replaceFocusedText(control: "editor.title", text: title)
+        try require(controls.entries["editor.date"] == nil, "first-record route has a date field")
+        let sheet = try value(window.attachedSheet, "first-record editor sheet")
+        let titleEditor = try value(sheet.firstResponder as? NSTextView, "native title field editor")
+        let titleField = try value(titleEditor.delegate, "native title field")
+        try await press("editor.subtask.add")
+        let fieldPrefix = "editor.subtask."
+        try await wait("first checklist field is registered and native focus leaves the title") {
+            let editor = sheet.firstResponder as? NSTextView
+            return sheet.isKeyWindow && editor?.isFieldEditor == true && editor?.delegate !== titleField
+                && self.controls.ids(withPrefix: fieldPrefix).contains { id in
+                    UUID(uuidString: String(id.dropFirst(fieldPrefix.count))) != nil
+                }
+        }
+        let field = try value(controls.ids(withPrefix: fieldPrefix).first { id in
+            UUID(uuidString: String(id.dropFirst(fieldPrefix.count))) != nil
+        }, "first checklist field")
+        let checklistEditor = try value(sheet.firstResponder as? NSTextView, "native checklist field editor")
+        checklistEditor.insertText("Купить билеты", replacementRange: checklistEditor.selectedRange())
+        try await expect(field, "Купить билеты")
+        try await expect("editor.title", title)
+        try await press("editor.save")
+        try await wait("first record and real checklist are saved") {
+            self.store.records.first?.title == title && self.desktopWindow()?.attachedSheet == nil
+        }
+        let record = try value(store.records.first, "first undated record")
+        let task = try value(record.subtasks.first, "saved first checklist item")
+        let toggle = "desktop.record.subtask.toggle.\(task.id)"
+        let hint = "desktop.onboarding.tip.checklist.message"
+        try await wait("first task hint appears next to the saved checklist") {
+            self.controls.frame(hint) != nil && self.controls.frame(toggle) != nil
+        }
+        try await captureWindowThemes("onboarding-desktop-checklist-tip", window: window)
+        try await press(toggle)
+        try await expect(toggle, "on")
+        try await wait("completed task retires its hint") { self.controls.frame(hint) == nil }
+        try require(store.active.isEmpty, "undated onboarding route changed the dated store")
+    }
+
+    private func verifyExistingOnboardingProfile() async throws {
+        let selectedEvent = try value(store.active.first { $0.title == "Гостиница" }, "existing event")
+        let bytes = try Data(contentsOf: configuration.dataURL)
+        presentOnboardingLocator()
+        try require(onboardingLocatorWindow()?.isVisible != true, "an established profile got the first-run locator")
+        try await wait("an existing profile receives release news") { self.whatsNewWindow()?.isVisible == true }
+        try await press("whatsnew.dismiss")
+        try await wait("release news closes without onboarding") {
+            self.desktopWindow()?.isKeyWindow == true
+                && self.whatsNewWindow()?.isVisible == false
+                && self.controls.entries["desktop.onboarding.firstSteps.countdown"]?.isEnabled != true
+        }
+        let query = "Командировка"
+        try await replaceFocusedText(control: "desktop.search", text: query)
+        try await press("desktop.event.\(selectedEvent.id)")
+        try await expect("desktop.inspector", selectedEvent.id.uuidString)
+        try await verifyOnboardingHelpAndTimer()
+        try await expect("desktop.search", query)
+        try await expect("desktop.inspector", selectedEvent.id.uuidString)
+        try require(whatsNewWindow()?.isVisible != true, "timer return repeated the release news")
+        let after = try Data(contentsOf: configuration.dataURL)
+        try require(bytes == after && store.records.isEmpty, "learning or help changed saved data")
+        timer.delete()
+        passed.append("existing profile: release notes once; native help search and replay; timer opens mini and restores the desktop's search and selection")
+        try await verifyRejectedOnboardingPanelPresentation(selection: selectedEvent.id, query: query)
+        try await verifyOnboardingGuidedSave(in: .events, query: query, title: "Командировка в Казань", expectedQuery: query)
+        try await verifyOnboardingGuidedSave(in: .events, query: query, title: "Новая встреча", expectedQuery: "")
+        try await verifyOnboardingGuidedSave(in: .records, query: "Покупки", title: "Покупки к поездке", expectedQuery: "Покупки")
+        try await verifyOnboardingGuidedSave(in: .records, query: "Покупки", title: "Читать вечером", expectedQuery: "")
+        passed.append("Help-guided Save preserves matching event and record search text or clears a nonmatching query to show the selected saved item")
+    }
+
+    private func verifyOnboardingGuidedSave(
+        in section: PlannerSection, query: String, title: String, expectedQuery: String
+    ) async throws {
+        let help = "desktop.onboarding.help"
+        let topic = section == .events ? "countdown" : "record"
+        try await press("desktop.section.\(section.rawValue)")
+        try await expect("desktop.section", section.rawValue)
+        try await replaceFocusedText(control: "desktop.search", text: query)
+        try await press(help)
+        try await press("\(help).topic.\(topic)")
+        try await press("\(help).open.\(topic)")
+        try await replaceFocusedText(control: "editor.title", text: title)
+        try await press("editor.save")
+        try await wait("guided Save in \(section.rawValue) closes the native editor") {
+            !self.editorSession.hasActiveEditor && self.desktopWindow()?.attachedSheet == nil
+                && !self.store.hasPendingPersistence
+        }
+        let savedID = section == .events ? store.active.first { $0.title == title }?.id
+            : store.records.first { $0.title == title }?.id
+        let id = try value(savedID, "guided Save for \(title)")
+        try await expect("desktop.search", expectedQuery)
+        try await expect("desktop.inspector", id.uuidString)
+        try require(controls.entries["\(help).search"]?.isEnabled != true,
+                    "successful guided Save kept Help in front of the saved item")
+    }
+
+    private func verifyRejectedOnboardingPanelPresentation(selection: UUID, query: String) async throws {
+        let session = EventEditorSession()
+        let helpSession = OnboardingSession(defaults: configuration.defaults, isEstablished: true,
+                                            releaseID: WhatsNewView.releaseID)
+        helpSession.didOpen(.desktop)
+        let updates = ApplicationUpdates(info: [:], enabled: false) { nil }
+        let scope = "rejected-onboarding."
+        let help = scope + "desktop.onboarding.help"
+        weak var presenter: DesktopWindowController?
+        var rejectedAttempts = 0
+        var hides = 0
+        let controller = DesktopWindowController(rootView: DesktopRootView(
+            store: store, updates: updates, editorSession: session, keepAwake: keepAwake,
+            weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
+            appPreferences: appPreferences, onboarding: helpSession, showPanel: {},
+            switchToPanel: { _ in
+                presenter?.hideForPanel {
+                    rejectedAttempts += 1
+                    return false
+                } == true
+            },
+            diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
+            smokeControlScope: scope
+        ), editorSession: session, didHide: { hides += 1 })
+        presenter = controller
+        let window = try value(controller.window, "rejected onboarding presentation desktop")
+        controller.show()
+        defer {
+            window.close()
+            showDesktop()
+        }
+        try await wait("rejected-presentation fixture is key") { window.isVisible && window.isKeyWindow }
+        try await replaceFocusedText(control: scope + "desktop.search", text: query, inputWindow: window)
+        try await press(scope + "desktop.event.\(selection.uuidString)")
+        try await expect(scope + "desktop.inspector", selection.uuidString)
+        try await press(help)
+        try await replaceFocusedText(control: "\(help).search", text: "Таймер", inputWindow: window)
+        try await press("\(help).topic.timer")
+        try await press("\(help).open.timer")
+        try require(rejectedAttempts == 1 && hides == 0 && window.isVisible && window.isKeyWindow,
+                    "a failed panel presentation hid or unfocused the desktop")
+        try await expect("\(help).search", "Таймер")
+        try await expect("\(help).topic.timer", "expanded")
+        try await expect("\(help).editor-return", "none")
+        try await expect(scope + "desktop.search", query)
+        try await press(scope + "desktop.settings")
+        try await wait("Settings opens over Help after a declined timer handoff") { window.attachedSheet?.isKeyWindow == true }
+        try await press(scope + "settings.close")
+        try await wait("Settings closes back to the same desktop") { window.attachedSheet == nil && NSApp.keyWindow === window }
+        try await expect("\(help).search", "Таймер")
+        try await expect("\(help).topic.timer", "expanded")
+        try require((window.firstResponder as? NSButton)?.accessibilityIdentifier() != "desktop.onboarding.help.open.timer",
+                    "closing unrelated Settings focused the declined Help action")
+        try await press("\(help).dismiss")
+        try await expect(scope + "desktop.inspector", selection.uuidString)
+        passed.append("a rejected mini-panel presentation keeps the desktop, Help topic, active query and selection available")
+    }
+
+    private func verifyPanelHelpHitAreas(in window: NSWindow) async throws {
+        let help = "panel.onboarding.help"
+        try await press(help)
+        try await filterHelpToRecord(help, in: window)
+        try await clickRecordHelpFromPadding(help, in: window)
+        try await wait("the hit-tested Help action opens the mini editor") {
+            self.editorSession.isPresented && self.controls.entries["editor.title"]?.isEnabled == true
+        }
+        try await press("editor.cancel")
+        try await wait("Cancel restores mini help after the padding click") {
+            !self.editorSession.hasActiveEditor && self.controls.entries["\(help).dismiss"]?.isEnabled == true
+        }
+        try await expect("\(help).topic.record", "expanded")
+        try await press("\(help).dismiss")
+        try require(store.records.isEmpty, "canceling the record launched from help changed saved data")
+        passed.append("native pointer events reach the mini Help topic edge; AppKit hit-testing locates its action bezel")
+    }
+
+    private func clickRecordHelpFromPadding(_ help: String, in window: NSWindow) async throws {
+        try await clickHelpTopic(.record, help: help, in: window)
+        try await activateHitTestedHelpButton("\(help).open.record", help: help, in: window)
+    }
+
+    private func filterHelpToRecord(_ help: String, in window: NSWindow) async throws {
+        try await replaceFocusedText(control: "\(help).search", text: "чек-лист", inputWindow: window)
+        try await wait("the filtered record topic is the first visible Help row") {
+            guard self.controls.entries["\(help).topic.timer"] == nil,
+                  self.controls.entries["\(help).topic.countdown"] == nil,
+                  let column = self.controls.inputFrame("\(help).topics", in: window),
+                  let row = self.controls.inputFrame("\(help).topic.record", in: window),
+                  let viewport = self.controls.inputFrame("\(help).viewport", in: window) else { return false }
+            return abs(row.minY - column.minY) <= 1 && viewport.insetBy(dx: -1, dy: -1).contains(row)
+        }
+    }
+
+    private func activateHitTestedHelpButton(_ id: String, help: String, in window: NSWindow) async throws {
+        let content = try value(window.contentView, "native Help content")
+        try await wait("enabled native Help button is attached: \(id)") {
+            self.nativeViews(NSButton.self, in: content).contains {
+                $0.accessibilityIdentifier() == id && $0.isEnabled && $0.window === window
+            }
+        }
+        let button = try value(nativeViews(NSButton.self, in: content).first { $0.accessibilityIdentifier() == id },
+                               "native Help button \(id)")
+        try require(button.alignment == .center, "expected a centered Help button title")
+        let frame = button.bounds
+        let click = CGPoint(x: frame.maxX - 5, y: frame.midY)
+        let titleRight = frame.midX + ceil(button.attributedTitle.size().width) / 2
+        try require(click.x > titleRight, "Help button padding click overlaps the actual title: \(id)")
+        let position = button.convert(click, to: nil)
+        let clipPoint = CGPoint(x: position.x, y: window.frame.height - position.y)
+        let viewport = try await helpInputFrame("\(help).viewport", in: window)
+        try require(viewport.contains(clipPoint), "Help button padding point is outside the scroll viewport: \(id)")
+        let windowHitPoint = content.superview?.convert(position, from: nil) ?? position
+        let windowHit = try value(content.hitTest(windowHitPoint), "Help padding must reach the native host")
+        // SwiftUI can resolve window hit-testing to the platform container that
+        // hosts the NSButton. Check the actual control's hit separately inside it.
+        try require(windowHit === button || button.isDescendant(of: windowHit) || windowHit.isDescendant(of: button),
+                    "Help padding hit an unrelated view: \(windowHit), expected host of \(id)")
+        let parent = try value(button.superview, "native Help button parent")
+        let buttonHit = button.hitTest(parent.convert(position, from: nil))
+        try require(buttonHit === button || buttonHit?.isDescendant(of: button) == true,
+                    "native button rejected the point outside its title: \(id)")
+        button.performClick(nil)
+    }
+
+    private func verifyOnboardingHelpAndTimer() async throws {
+        let prefix = "desktop.onboarding.help"
+        let window = try value(desktopWindow(), "desktop Help window")
+        try await press("desktop.onboarding.help")
+        try await filterHelpToRecord(prefix, in: window)
+        try await clickRecordHelpFromPadding(prefix, in: window)
+        try await wait("help action opens the actual native editor") { self.desktopWindow()?.attachedSheet?.isKeyWindow == true }
+        try await press("editor.cancel")
+        try await wait("native Cancel returns to the help topic's original section") {
+            self.desktopWindow()?.attachedSheet == nil && self.controls.value("desktop.section") == "events"
+        }
+        try await expect("\(prefix).search", "чек-лист")
+        try await expect("\(prefix).topic.record", "expanded")
+        try await replaceFocusedText(control: "\(prefix).search", text: "Таймер")
+        try await wait("help search limits native task results") {
+            self.controls.entries["\(prefix).topic.timer"]?.isEnabled == true
+                && self.controls.entries["\(prefix).topic.record"]?.isEnabled != true
+        }
+        try await press("\(prefix).firstSteps")
+        try await press("desktop.onboarding.firstSteps.dismiss")
+        try await press("desktop.onboarding.help")
+        try await press("\(prefix).topic.timer")
+        try await press("\(prefix).open.timer")
+        try await wait("timer instruction opens the actual mini-panel") {
+            self.panelWindow()?.isKeyWindow == true && self.controls.entries["timer.start"]?.isEnabled == true
+                && self.controls.entries["panel.onboarding.firstSteps.timer"]?.isEnabled != true
+        }
+        try await expect("timer.duration.focus", "30")
+        let timerPanel = try value(panelWindow(), "timer lesson mini-panel")
+        try await captureWindowThemes("onboarding-panel-timer-lesson", window: timerPanel)
+        try await press("settings.open")
+        try await wait("Settings replaces the guidance") {
+            self.controls.entries["settings.back"]?.isEnabled == true
+                && self.controls.frame("panel.onboarding.tip.timer.message") == nil
+        }
+        try await expect("timer.duration.focus", "none")
+        try await press("settings.back")
+        try await press("panel.onboarding.help")
+        try await press("panel.onboarding.help.topic.timer")
+        try await press("panel.onboarding.help.open.timer")
+        try await expect("timer.duration.focus", "30")
+        try await press("panel.onboarding.help")
+        try await expect("timer.duration.focus", "none")
+        try await press("panel.onboarding.help.dismiss")
+        try await expect("timer.duration.focus", "none")
+        try await press("panel.onboarding.help")
+        try await press("panel.onboarding.help.firstSteps")
+        try await wait("replay replaces the timer lesson") {
+            self.controls.entries["panel.onboarding.firstSteps.timer"]?.isEnabled == true
+                && self.controls.frame("panel.onboarding.tip.timer.message") == nil
+        }
+        try await expect("timer.duration.focus", "none")
+        try await captureWindowThemes("onboarding-panel-replay-after-timer", window: timerPanel)
+        try await press("panel.onboarding.firstSteps.timer")
+        try await expect("timer.duration.focus", "30")
+        try await press("panel.onboarding.tip.timer.dismiss")
+        try await expect("timer.duration.focus", "none")
+        try await press("panel.onboarding.firstSteps.timer")
+        try await expect("timer.duration.focus", "30")
+        try require(controls.frame("panel.onboarding.tip.timer.message") == nil, "dismissed timer hint returned")
+        try await press("timer.duration.10")
+        try await expect("timer.duration", "10")
+        let start = Date()
+        try await press("timer.start")
+        try await wait("ten-minute preset started the real timer") {
+            guard let deadline = self.timer.deadline else { return false }
+            return (599...606).contains(deadline.timeIntervalSince(start))
+        }
+        let runningDeadline = timer.deadline
+        try await press("desktop.open")
+        try await wait("desktop returns from the timer") { self.desktopWindow()?.isKeyWindow == true }
+        try require(timer.deadline == runningDeadline, "moving between windows altered the timer deadline")
+
+        try await press("desktop.onboarding.help")
+        try await press("\(prefix).topic.timer")
+        try await press("\(prefix).open.timer")
+        try await wait("the timer lesson can return to a running timer") { self.panelWindow()?.isKeyWindow == true }
+        try await press("timer.delete")
+        try await expect("timer.duration.focus", "10")
+        try await press("desktop.open")
+        try await wait("desktop is key after deleting the guided timer") { self.desktopWindow()?.isKeyWindow == true }
+        try await press("desktop.panel")
+        try await wait("ordinary mini-panel reopen after timer deletion") { self.panelWindow()?.isKeyWindow == true }
+        try await expect("timer.duration", "10")
+        try await expect("timer.duration.focus", "none")
+        try await captureWindowThemes("onboarding-panel-reopen-after-timer-deletion", window: timerPanel)
+        try await press("desktop.open")
+        try await wait("desktop remains available after the timer regression") { self.desktopWindow()?.isKeyWindow == true }
+    }
+
     private func verifyWhatsNew() async throws {
         try await wait("loaded isolated highlights store") { !self.store.isLoading }
         try require(whatsNewWindow()?.isVisible != true, "highlights opened during background startup")
@@ -2553,7 +3225,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: store, updates: updates, editorSession: editorSession,
             keepAwake: keepAwake, weather: weather, accessibilitySettings: accessibilitySettings,
-            visualEnvironment: visualEnvironment, appPreferences: appPreferences, showPanel: {}, switchToPanel: {},
+            visualEnvironment: visualEnvironment, appPreferences: appPreferences, showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) }
         ), editorSession: editorSession)
         let host = try value(controller.window, "offscreen attachment reader window")
@@ -3370,7 +4042,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: {},
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -4403,7 +5075,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: {},
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: scope
         ), editorSession: session)
@@ -4589,7 +5261,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: appearance, showPanel: {}, switchToPanel: {},
+            appPreferences: appearance, showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -5376,7 +6048,9 @@ final class DesktopSmokeRuntime {
         try require(abs(tasks.height - files.height) < 1.5, "preparation/attachment headings have inconsistent native type size")
     }
 
-    private func captureWindowThemes(_ name: String, window: NSWindow) async throws {
+    private func captureWindowThemes(
+        _ name: String, window: NSWindow, beforeCapture: (() throws -> Void)? = nil
+    ) async throws {
         for scheme in [ColorScheme.dark, .light] {
             visualEnvironment.colorSchemeOverride = scheme
             window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
@@ -5385,6 +6059,7 @@ final class DesktopSmokeRuntime {
                 try require(window.canBecomeKey && window.isKeyWindow && NSApp.keyWindow === window,
                             "week mini capture is not the key-capable active panel")
             }
+            try beforeCapture?()
             try capture("\(name)-\(scheme == .dark ? "dark" : "light")", window: window)
         }
     }
@@ -5706,7 +6381,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: fixtureUpdates, editorSession: session, keepAwake: keepAwake,
             weather: fixtureWeather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: {},
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: fixtureUpdates, weather: fixtureWeather) },
             smokeControlScope: "weather-fixture."
         ), editorSession: session)
@@ -5955,7 +6630,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: {},
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: scope
         ), editorSession: session)
@@ -6386,7 +7061,7 @@ final class DesktopSmokeRuntime {
             store: fixture, updates: fixtureUpdates, editorSession: session,
             keepAwake: keepAwake, weather: weather, accessibilitySettings: accessibilitySettings,
             visualEnvironment: visualEnvironment, appPreferences: ApplicationPreferences(defaults: defaults),
-            showPanel: {}, switchToPanel: {},
+            showPanel: {}, switchToPanel: { _ in false },
             diagnosticsContext: { makeDiagnosticExportContext(timer: finishedTimer, updates: fixtureUpdates, weather: self.weather) }
         ), editorSession: session)
         let window = try value(fixtureController.window, "controlled pending-action window")
@@ -6436,7 +7111,8 @@ final class DesktopSmokeRuntime {
         try await wait("reserved editor disables compact switching") { self.controls.entries["desktop.panel"]?.isEnabled == false }
         try require(!controls.press("desktop.panel"), "compact switch accepted a reserved editor")
         window.performClose(nil)
-        try require(window.isVisible && !fixtureController.hideForPanel(), "reserved editor allowed its parent window to hide")
+        let couldHide = fixtureController.hideForPanel(afterPresenting: { true })
+        try require(window.isVisible && !couldHide, "reserved editor allowed its parent window to hide")
         await gate.release()
         try await wait("queued editor after rapid writes") { window.attachedSheet != nil && !fixture.hasPendingPersistence }
         let expected = try value(fixture.active.first, "rapid-action result")
@@ -6788,6 +7464,18 @@ final class DesktopSmokeRuntime {
             "executableSHA256": digest, "captures": captures, "syntheticData": true,
             "scope": "Unreleased native desktop implementation; retained AppKit window render, not external desktop capture"
         ]
+        if let scenario = UISmokeConfiguration.onboardingScenario, scenario == .help || scenario == .helpLayout {
+            manifest["scope"] = "Countdown Manager onboarding Help acceptance"
+            manifest["helpAcceptance"] = [
+                "topicPointerEvents": scenario == .help ? "passed" : "not run; background layout only",
+                "buttonPadding": scenario == .help
+                    ? "AppKit host and native button hit tests outside title; native target/action passed" : "not run",
+                "answerAlignment": "passed",
+                "keyboardFocusReturn": scenario == .help ? "passed" : "not run; unordered windows",
+                "visualAcceptance": "pending review",
+                "visualCriteria": "Both widths and themes: common leading edge, focus indicated by a tinted surface"
+            ]
+        }
         let recordsMonkey = ProcessInfo.processInfo.arguments.contains("--ui-smoke-records-monkey")
         if ProcessInfo.processInfo.arguments.contains("--ui-smoke-records") || recordsMonkey {
             manifest["scope"] = "Unreleased native records in the desktop and mini-panel"

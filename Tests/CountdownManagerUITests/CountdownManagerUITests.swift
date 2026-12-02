@@ -17,6 +17,9 @@ enum UIChecks {
             .appendingPathComponent("CountdownManagerUIChecks-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
+        try testOnboardingProfiles(in: directory.appendingPathComponent("onboarding"))
+        testOnboardingActionsAndHints()
+        testOnboardingHelpPaddingPoint()
         try await testMaterialIntake(in: directory.appendingPathComponent("materials"))
         try await testEventLinkWorkflows(in: directory.appendingPathComponent("links"))
         try await testRecordStore(in: directory.appendingPathComponent("records"))

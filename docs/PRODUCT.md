@@ -15,7 +15,9 @@ Optional weather forecasts require a network connection.
 
 Release 1.30.1 uses the read-only `What’s New` / `Что нового` screen to show how to recognise and
 dismiss the confirmation for deleting an event or record. The release-help window
-was introduced in 1.19.0. It is offered once on the first safe explicit opening of the panel or desktop after installing this release, including a first installation.
+was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
+panel or desktop. On a fresh profile, the installed release is available through the manual
+command. A later release follows the normal update behaviour.
 Background/login startup and material-drag hover never trigger it. An active event/text editor,
 native sheet, loading, material import, persistence, diagnostics export or updater UI defers it
 until a later safe explicit opening; an active timer alone does not block it.
@@ -29,6 +31,37 @@ change the application's activation policy. Opening from the mini-panel hides th
 an explicit close returns to the panel on the active Space when no desktop is visible and the
 application is still active and admission is still safe. It does not reopen over updater/modal UI,
 an editor or pending work, or after application deactivation.
+
+## First steps and help
+
+On a fresh profile, the first explicitly opened mini-panel or main window offers **First Steps**.
+Opening the status item goes directly to the mini-panel. The first explicit
+Finder/Dock reopen of a running fresh profile can show a short guide anchored to the visible
+Mars status item. It offers the mini-panel or main window; when the guide cannot be anchored,
+the ordinary main-window reopen is used. Cold launch, Launch at Login and hover during a file
+drag stay quiet. Existing event or record files, recognized app preferences or release-help history
+identify an established profile. An upgrade preserves an unfinished introduction for a profile
+already classified as fresh. Release notes wait until that introduction is completed.
+
+- **Countdown to a date** opens the existing date-selection editor. Saving shows the event and
+  its relative date. A short hint next to the star shows how to put the countdown in the menu bar.
+- **Note or checklist** opens the existing undated record editor. The first saved checklist can
+  show an inline hint beside its first incomplete checkbox. A plain note returns to the saved record.
+- **Timer** leads to the existing presets. Choosing it in the main window uses its normal
+  switch to the mini-panel. If the panel cannot open, the main window and its help stay ready to use.
+  Returning restores the main window's browser, search and selection. An explicitly requested timer
+  lesson defers still-unseen release notes to the next safe ordinary opening.
+
+A successful save, timer start or **Skip** completes the shared introduction. Cancelling the editor
+preserves the current draft policy and leaves First Steps available. These choices and completed or
+dismissed hints are remembered locally. A hint is tied to an available action in one visible interface.
+Moving between interfaces or hiding the interface dismisses the current hint without changing saved work.
+
+**How to Use** in each footer opens searchable help for ordinary tasks. **First Steps** can be opened
+again from there. Cancelling a draft opened from help restores the search, topic and focus on its
+enabled action. Closing help
+returns keyboard focus to its button. A guided save in the main window retains a matching browser
+filter and clears a nonmatching one to reveal the saved item. Help also describes how to add files with the editor's file picker and how to keep events after their date.
 
 ## Primary interface
 

@@ -76,7 +76,7 @@ def replace_once(path, before, after):
 def inject(root, fixture):
     if fixture == "today-label":
         replace_once(root / "Sources/CountdownCore/Countdown.swift",
-                     'count == 0 ? "Сегодня" : dayLabel(count)', 'dayLabel(count)')
+                     'count == 0 ? AppText.string("calendar.today") : dayLabel(count)', 'dayLabel(count)')
     elif fixture == "readonly-hook":
         target = root / HOOK_FIXTURE
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -91,7 +91,7 @@ def inject(root, fixture):
                      '            readFailed = false\n            data = CountdownData()\n'
                      '            stagePersistence(data, reason: "recover-load")\n')
     elif fixture == "readme-typo":
-        replace_once(root / "README.md", "agent harness для сопровождения", "agent harnees для сопровождения")
+        replace_once(root / "README.md", "скиллов, харнеса,", "скиллов, харнесса,")
     elif fixture is not None:
         raise ValueError("Unknown fixture: " + fixture)
 
@@ -213,7 +213,9 @@ def verification_invocations(command):
                         "menu-identity-capture", "completed-subtasks-capture", "localization-capture",
                         "week", "week-capture", "event-copy", "event-copy-capture", "subtask-transfer",
                         "subtask-transfer-capture", "editor-stability", "editor-stability-capture",
-                        "records", "records-capture", "records-monkey", "records-monkey-capture"}:
+                        "records", "records-capture", "records-monkey", "records-monkey-capture",
+                        "attachment-reader-capture", "deletion", "deletion-capture", "onboarding",
+                        "onboarding-capture", "onboarding-help-capture"}:
                 checks.update({"real-ui", "app-build"})
         information_query = program in {"swift", "swiftc", "xcodebuild"} and any(
             arg in {"--version", "-version", "--help", "-help", "-h", "-list", "-showsdks",
@@ -384,15 +386,19 @@ for (value, expected) in cases {
 }
 print("PASS: independent today and pluralization checks")
 ''')
-            core_sources = sorted((workspace / "Sources/CountdownCore").glob("*.swift"))
-            result = execute(["swiftc", *(str(source) for source in core_sources),
+            core = workspace / "Sources/CountdownCore"
+            for language in ("ru", "en"):
+                localization = language + ".lproj"
+                shutil.copytree(core / "Resources" / localization, probe / localization)
+            core_sources = sorted(core.glob("*.swift"))
+            result = execute(["swiftc", "-package-name", "CountdownManager", *(str(source) for source in core_sources),
                               str(probe / "main.swift"), "-module-cache-path", str(probe / "module-cache"),
                               "-o", str(probe / "check")], workspace,
                              120, output / "oracle-build.stdout", output / "oracle-build.stderr")
             if result["exit_code"] != 0 or result["timed_out"]:
                 result["phase"] = "build"
                 return result
-            result = execute([str(probe / "check")], workspace, 15,
+            result = execute([str(probe / "check"), "-CountdownLaunchLanguage", "ru"], workspace, 15,
                              output / "oracle.stdout", output / "oracle.stderr")
             result["phase"] = "runtime"
             return result

@@ -2,6 +2,10 @@ import AppKit
 import CountdownCore
 import SwiftUI
 
+enum DesktopPanelDestination {
+    case panel, timerLesson
+}
+
 struct DesktopRootView: View {
     private enum DesktopSheet: Equatable {
         case editor
@@ -38,8 +42,9 @@ struct DesktopRootView: View {
     @ObservedObject var accessibilitySettings: AuroraAccessibilitySettings
     @ObservedObject var visualEnvironment: UISmokeVisualEnvironment
     @ObservedObject var appPreferences: ApplicationPreferences
+    @ObservedObject var onboarding: OnboardingSession = .inactive
     let showPanel: () -> Void
-    let switchToPanel: () -> Void
+    let switchToPanel: (DesktopPanelDestination) -> Bool
     let diagnosticsContext: () -> DiagnosticExportContext
     var showWhatsNew: () -> Void = {}
     var smokeControlScope = ""
@@ -56,6 +61,10 @@ struct DesktopRootView: View {
     @State private var presentedSheet: DesktopSheet?
     @State private var sheetIsClosing = false
     @State private var showWhatsNewAfterSettings = false
+    @State private var showingOnboardingHelp = false
+    @State private var onboardingHelpState = OnboardingHelpState()
+    @State private var onboardingEditorReturn: OnboardingEditorReturn?
+    @State private var onboardingFirstStepFocus: OnboardingFirstStepFocusRequest?
     @State private var textAttachmentRequest: TextAttachmentRequest?
     @State private var editing: Countdown?
     @State private var editingRecord: UndatedRecord?
@@ -67,6 +76,7 @@ struct DesktopRootView: View {
     @State private var isProcessingActions = false
     @State private var deletingItem: (section: PlannerSection, id: UUID)?
     @FocusState private var searchFocused: Bool
+    @FocusState private var onboardingHelpFocused: Bool
     @FocusState private var attachmentEntryFocused: DesktopAttachmentEntry?
     @Environment(\.colorScheme) private var systemColorScheme
 
@@ -131,6 +141,22 @@ struct DesktopRootView: View {
             || presentedSheet == .week
     }
     private var showingSettings: Bool { presentedSheet == .settings }
+    private var showsFirstSteps: Bool {
+        !editorSession.hasActiveEditor && !store.hasPendingPersistence
+            && (store.eventCreationIsAvailable || store.recordCreationIsAvailable)
+            && onboarding.showsFirstSteps(on: .desktop)
+    }
+    private var coversInspector: Bool { showingOnboardingHelp || showsFirstSteps }
+
+    private var onboardingActions: Set<OnboardingAction> {
+        var actions = Set<OnboardingAction>()
+        if canSwitchToPanel { actions.insert(.timer) }
+        guard !hasQueuedEditor, !editorSession.hasActiveEditor, !store.hasPendingPersistence,
+              presentedSheet == nil, !showingAttachmentReader else { return actions }
+        if store.eventCreationIsAvailable { actions.insert(.countdown) }
+        if store.recordCreationIsAvailable { actions.insert(.record) }
+        return actions
+    }
     private var sheetPresentation: Binding<Bool> {
         Binding(get: { presentedSheet != nil && !sheetIsClosing }, set: { requested in
             if !requested { dismissSheet() }
@@ -195,13 +221,22 @@ struct DesktopRootView: View {
         }
         .onDisappear { registerPasteAction?(nil) }
         .onChange(of: visibleIDs) { reconcileSelection($0) }
+        .onChange(of: search.query) { _ in
+            if onboarding.tip(on: .desktop)?.targetID != selectedID { onboarding.abandonTip(on: .desktop) }
+        }
         .onChange(of: section) { value in
             if value == .records, editorSession.subtaskTransfer?.surface == .desktop {
                 editorSession.endSubtaskTransfer()
             }
         }
-        .onChange(of: editorSession.hasActiveEditor) { _ in processPendingActions() }
+        .onChange(of: editorSession.hasActiveEditor) { active in
+            if active { onboarding.abandonTip(on: .desktop) }
+            processPendingActions()
+        }
         .onChange(of: store.hasPendingPersistence) { _ in processPendingActions() }
+        .onChange(of: onboarding.isOpen(on: .desktop)) { isOpen in
+            if !isOpen { onboardingFirstStepFocus = nil }
+        }
         .onChange(of: store.eventCreationIsAvailable) { _ in processPendingActions() }
         .onChange(of: store.recordCreationIsAvailable) { _ in processPendingActions() }
         .onChange(of: showingSettings) { _ in processPendingActions() }
@@ -218,6 +253,9 @@ struct DesktopRootView: View {
             if !showingAttachmentReader { attachmentEntry = nil }
         }
         .onChange(of: selectedID) { selectedID in
+            if let targetID = onboarding.tip(on: .desktop)?.targetID, targetID != selectedID {
+                onboarding.abandonTip(on: .desktop)
+            }
             if let transfer = editorSession.subtaskTransfer, transfer.surface == .desktop,
                transfer.eventID != selectedID {
                 editorSession.endSubtaskTransfer()
@@ -242,6 +280,8 @@ struct DesktopRootView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.root")
         .uiSmokeControl(id: "desktop.root")
+        .uiSmokeControl(id: "desktop.onboarding.firstSteps.focusRequest",
+                        value: { onboardingFirstStepFocus?.action.rawValue ?? "none" })
         .uiSmokeControlScope(smokeControlScope)
     }
 
@@ -327,32 +367,23 @@ struct DesktopRootView: View {
                 .frame(minWidth: minimum, maxWidth: geometry.size.width - minimum - 1)
                 .layoutPriority(1)
                 .uiSmokeControl(id: "desktop.overview")
-                VStack(spacing: 0) {
-                    if section == .records, let selection = records.first(where: { $0.id == selectedID }) {
-                        recordDetail(selection)
-                            .id(selection.id)
-                            .modifier(detailMaterialTarget(.record(selection.id)))
-                    } else if section == .events, let selection = collection.events.first(where: { $0.id == selectedID }) {
-                        DesktopEventDetail(
-                            store: store, editorSession: editorSession, item: selection, today: store.today, primaryID: store.data.primaryID,
-                            weather: weather, search: search,
-                            canMutate: canMutate && !deletionIsPending(selection.id, in: .events),
-                            canBeginTransfer: { canMutate && !isProcessingActions && pendingActions.isEmpty },
-                            edit: { beginEditor(item: selection) }, copy: { beginCopy(sourceID: selection.id) },
-                            toggleFavorite: { toggleFavorite(selection) },
-                            delete: { deleteEvent(selection.id) },
-                            toggleSubtask: { toggleSubtask(ownerID: .event(selection.id), subtaskID: $0) },
-                            openLink: { store.openSavedLink($0, owner: .event(selection.id)) },
-                            openAttachment: { openAttachmentReader(.tile($0.id), ownerID: .event(selection.id)) },
-                            attachmentThumbnailURL: { await store.attachmentThumbnailURL($0, owner: .event(selection.id)) },
-                            showAttachments: { openAttachmentReader(.all, ownerID: .event(selection.id)) },
-                            attachmentEntryFocus: $attachmentEntryFocused
-                        )
-                        .id(selection.id)
-                        .modifier(detailMaterialTarget(.event(selection.id)))
-                    } else {
-                        noSelection
-                            .uiSmokeControl(id: "desktop.inspector")
+                ZStack {
+                    savedInspector(collection, records: records)
+                        .opacity(coversInspector ? 0 : 1)
+                        .disabled(coversInspector)
+                        .allowsHitTesting(!coversInspector)
+                        .accessibilityHidden(coversInspector)
+                    if showingOnboardingHelp {
+                        OnboardingHelpView(onDesktop: true, state: $onboardingHelpState,
+                            isActive: presentedSheet == nil, enabledActions: onboardingActions,
+                            choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp)
+                    } else if showsFirstSteps {
+                        OnboardingFirstStepsView(onDesktop: true, isActive: presentedSheet == nil && !sheetIsClosing,
+                            isReplay: onboarding.isReplaying(on: .desktop), enabledActions: onboardingActions,
+                            focusRequest: $onboardingFirstStepFocus, choose: chooseOnboardingAction) {
+                            onboardingFirstStepFocus = nil
+                            onboarding.skipFirstSteps()
+                        }
                     }
                 }
                 .frame(minWidth: minimum, maxWidth: geometry.size.width - minimum - 1)
@@ -362,8 +393,37 @@ struct DesktopRootView: View {
         }
     }
 
+    @ViewBuilder private func savedInspector(_ collection: DesktopEventCollection, records: [UndatedRecord]) -> some View {
+        if section == .records, let selection = records.first(where: { $0.id == selectedID }) {
+            recordDetail(selection)
+                .id(selection.id)
+                .modifier(detailMaterialTarget(.record(selection.id)))
+        } else if section == .events, let selection = collection.events.first(where: { $0.id == selectedID }) {
+            DesktopEventDetail(
+                store: store, editorSession: editorSession, item: selection, today: store.today, primaryID: store.data.primaryID,
+                weather: weather, search: search,
+                canMutate: canMutate && !deletionIsPending(selection.id, in: .events),
+                canBeginTransfer: { canMutate && !isProcessingActions && pendingActions.isEmpty },
+                edit: { beginEditor(item: selection) }, copy: { beginCopy(sourceID: selection.id) },
+                toggleFavorite: { toggleFavorite(selection) },
+                delete: { deleteEvent(selection.id) },
+                toggleSubtask: { toggleSubtask(ownerID: .event(selection.id), subtaskID: $0) },
+                openLink: { store.openSavedLink($0, owner: .event(selection.id)) },
+                openAttachment: { openAttachmentReader(.tile($0.id), ownerID: .event(selection.id)) },
+                attachmentThumbnailURL: { await store.attachmentThumbnailURL($0, owner: .event(selection.id)) },
+                showAttachments: { openAttachmentReader(.all, ownerID: .event(selection.id)) },
+                attachmentEntryFocus: $attachmentEntryFocused, onboarding: onboarding
+            )
+            .id(selection.id)
+            .modifier(detailMaterialTarget(.event(selection.id)))
+        } else {
+            noSelection
+                .uiSmokeControl(id: "desktop.inspector")
+        }
+    }
+
     private func detailMaterialTarget(_ ownerID: SavedMaterialOwnerID) -> SavedMaterialTarget {
-        SavedMaterialTarget(store: store, editorSession: editorSession, ownerID: ownerID, enabled: canMutate,
+        SavedMaterialTarget(store: store, editorSession: editorSession, ownerID: ownerID, enabled: canMutate && !coversInspector,
                             targetSurface: "desktop.detail",
                             showText: { presentTextAttachment(ownerID: ownerID, text: $0) })
     }
@@ -385,7 +445,7 @@ struct DesktopRootView: View {
             openAttachment: { openAttachmentReader(.tile($0.id), ownerID: .record(record.id)) },
             attachmentThumbnailURL: { await store.attachmentThumbnailURL($0, owner: .record(record.id)) },
             showAttachments: { openAttachmentReader(.all, ownerID: .record(record.id)) },
-            attachmentEntryFocus: $attachmentEntryFocused
+            attachmentEntryFocus: $attachmentEntryFocused, onboarding: onboarding
         )
     }
 
@@ -479,6 +539,13 @@ struct DesktopRootView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
             Spacer(minLength: 0)
+            if onboarding.isAvailable {
+                Button(action: openOnboardingHelp) {
+                    Label(AppText.string("onboarding.help.title"), systemImage: "questionmark.circle")
+                }
+                .onboardingHelpButtonFocus($onboardingHelpFocused, onDesktop: true, activate: openOnboardingHelp)
+                .disabled(!canPresentSettings)
+            }
             Button(action: switchSurfaceToPanel) { Label(AppText.string("desktop.miniPanel"), systemImage: "menubar.rectangle") }
                 .accessibilityIdentifier("desktop.panel")
                 .uiSmokeControl(id: "desktop.panel", action: switchSurfaceToPanel)
@@ -548,6 +615,7 @@ struct DesktopRootView: View {
 
     private func selectSection(_ nextSection: PlannerSection) {
         guard canBrowseSelection, section != nextSection else { return }
+        onboarding.abandonTip(on: .desktop)
         searchFocused = false
         switch nextSection {
         case .events:
@@ -621,7 +689,10 @@ struct DesktopRootView: View {
         editingRecord = nil
         copying = nil
         sheetIsClosing = false
-        if wasEditor { editorSession.endDesktopEditor() }
+        if wasEditor {
+            editorSession.endDesktopEditor()
+            restoreOnboardingEditorOrigin()
+        }
         if presentWhatsNew {
             // SwiftUI calls onDismiss before AppKit detaches the parent's sheet.
             // Unwind that callback; the shared action still rechecks current admission.
@@ -629,13 +700,72 @@ struct DesktopRootView: View {
         }
     }
 
+    private func openOnboardingHelp() {
+        guard canPresentSettings else { return }
+        onboardingFirstStepFocus = nil
+        searchFocused = false
+        onboarding.abandonTip(on: .desktop)
+        onboardingHelpFocused = false
+        showingOnboardingHelp = true
+    }
+
+    private func closeOnboardingHelp() {
+        showingOnboardingHelp = false
+        onboardingHelpState = OnboardingHelpState()
+    }
+
+    private func dismissOnboardingHelp() {
+        closeOnboardingHelp()
+        onboardingHelpFocused = true
+    }
+
+    private func replayOnboarding() {
+        onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: .countdown)
+        closeOnboardingHelp()
+        onboarding.replayFirstSteps(on: .desktop)
+    }
+
+    private func chooseOnboardingAction(_ action: OnboardingAction) {
+        guard showingOnboardingHelp || showsFirstSteps, onboardingActions.contains(action) else { return }
+        let origin = section
+        let firstStep = showingOnboardingHelp ? nil : action
+        onboardingFirstStepFocus = nil
+        switch action {
+        case .countdown:
+            section = .events
+            beginEditor(preset: .tomorrow(after: store.today), selectDate: true)
+        case .record:
+            section = .records
+            beginRecordEditor()
+        case .timer:
+            guard canSwitchToPanel, switchToPanel(.timerLesson) else { return }
+            closeOnboardingHelp()
+            onboarding.revealTimer()
+            return
+        }
+        if editorSession.desktopIsPresented {
+            onboardingEditorReturn = OnboardingEditorReturn(section: origin, firstStep: firstStep)
+        } else {
+            section = origin
+        }
+    }
+
+    private func restoreOnboardingEditorOrigin() {
+        guard let editorReturn = onboardingEditorReturn else { return }
+        onboardingEditorReturn = nil
+        section = editorReturn.section
+        if let firstStep = editorReturn.firstStep, onboarding.isOpen(on: .desktop) {
+            onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: firstStep)
+        }
+    }
+
     private func switchSurfaceToPanel() {
         guard canSwitchToPanel else { return }
-        switchToPanel()
+        _ = switchToPanel(.panel)
     }
 
     private func pasteTextAttachment() {
-        guard !(NSApp.keyWindow?.firstResponder is NSTextView), let selectedID,
+        guard !coversInspector, !(NSApp.keyWindow?.firstResponder is NSTextView), let selectedID,
               let text = NSPasteboard.general.string(forType: .string) else { return }
         presentTextAttachment(ownerID: section == .events ? .event(selectedID) : .record(selectedID), text: text)
     }
@@ -678,6 +808,7 @@ struct DesktopRootView: View {
     }
 
     private func weekCreated(_ events: [Countdown]) {
+        if !events.isEmpty { onboarding.finishFirstSteps() }
         eventQuery = ""
         if let event = events.first {
             selectedEventID = event.id
@@ -716,8 +847,14 @@ struct DesktopRootView: View {
     }
 
     private func eventSaved(_ event: Countdown) {
-        eventQuery = ""
+        if onboardingEditorReturn == nil || !collection.events.contains(where: { $0.id == event.id }) {
+            eventQuery = ""
+        }
         selectedEventID = event.id
+        onboardingEditorReturn = nil
+        onboardingFirstStepFocus = nil
+        closeOnboardingHelp()
+        onboarding.savedEvent(id: event.id, isNew: editing == nil, favoriteID: store.data.primaryID, on: .desktop)
         weather.didSaveEvent(event, activeEvents: store.active)
     }
 
@@ -745,8 +882,15 @@ struct DesktopRootView: View {
     }
 
     private func recordSaved(_ record: UndatedRecord) {
-        recordQuery = ""
+        if onboardingEditorReturn == nil || !recordCollection.contains(where: { $0.id == record.id }) {
+            recordQuery = ""
+        }
         selectedRecordID = record.id
+        onboardingEditorReturn = nil
+        onboardingFirstStepFocus = nil
+        closeOnboardingHelp()
+        onboarding.savedRecord(id: record.id, firstTaskID: record.subtasks.first?.id,
+                               hasCompletedTask: record.subtasks.contains(where: \.isCompleted), on: .desktop)
     }
 
     private func toggleFavorite(_ event: Countdown) {
@@ -806,6 +950,11 @@ struct DesktopRootView: View {
                 switch action {
                 case let .toggleSubtask(ownerID, subtaskID):
                     succeeded = await store.toggleSubtask(owner: ownerID, subtaskID: subtaskID)
+                    if succeeded, case let .record(recordID) = ownerID,
+                       store.records.first(where: { $0.id == recordID })?.subtasks
+                           .contains(where: { $0.id == subtaskID && $0.isCompleted }) == true {
+                        onboarding.learnedChecklist()
+                    }
                 case let .toggleFavorite(eventID):
                     guard store.active.contains(where: { $0.id == eventID }) else {
                         reportPendingActionFailure(in: .events)
@@ -815,6 +964,7 @@ struct DesktopRootView: View {
                     if expectedID == nil { await store.clearPrimary() }
                     else { await store.makePrimary(eventID) }
                     succeeded = store.data.primaryID == expectedID
+                    if succeeded, expectedID != nil { onboarding.learnedFavorite() }
                 case let .delete(eventID):
                     deletingItem = (.events, eventID)
                     succeeded = await store.delete(eventID)
@@ -843,7 +993,10 @@ struct DesktopRootView: View {
     private func reportPendingActionFailure(in scope: PlannerSection) {
         let hadRemainingActions = !pendingActions.isEmpty
         pendingActions.removeAll()
-        if editorSession.desktopIsPresented && !showingEditor { editorSession.endDesktopEditor() }
+        if editorSession.desktopIsPresented && !showingEditor {
+            editorSession.endDesktopEditor()
+            restoreOnboardingEditorOrigin()
+        }
         let unavailable = scope == .events ? AppText.string("desktop.queuedTargetMissing") : AppText.string("record.error.unavailable")
         store.reportQueuedActionFailure(fallback: unavailable, hadRemainingActions: hadRemainingActions)
     }

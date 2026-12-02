@@ -149,6 +149,7 @@ NSApplication / AppDelegate
 ├── WeatherController → location/provider requests and bounded memory cache
 ├── EventEditorSession → optional panel/desktop editor owner
 ├── ApplicationPreferences → shared persisted appearance and language choices
+├── OnboardingSession → shared UserDefaults progress, active surface and one contextual hint
 ├── WhatsNewWindowController → read-only release help / WhatsNewHistory → isolated-or-standard UserDefaults
 ├── DesktopWindowController (lazy, retained)
 │   └── NSWindow / NSHostingController<DesktopRootView>
@@ -182,6 +183,26 @@ internal event editor. Hidden screen content is disabled, excluded from hit test
 from accessibility. Settings navigation is separate from `EventEditorSession` and cannot become
 an updater editor blocker.
 
+### First steps
+
+`AppDelegate` takes the initial profile snapshot before initializing the Store, log or update
+runtime. The application-owned `OnboardingSession` stores completion, the initial release and
+learned hints in the same local or isolated defaults selected for the runtime. The owner tracks the
+currently opened surface and the specific favorite, checkbox or timer that can receive a hint.
+The two retained view hierarchies own their own help search and disclosure state. Existing editor,
+timer and store routes decide when a task actually succeeded. A cancelled editor never consumes
+the introduction. A timer lesson loses its focus request when the user leaves it. Focus restoration
+after starting or removing a guided timer belongs to the current mini-panel presentation.
+
+The short Mars guide uses `OnboardingLaunchPresenter`, a transient `NSPopover` tied to the real
+visible status-item button on explicit reopen. Cold accessory launches can deliver the same
+LaunchServices Apple event for foreground and background opening, so that event is insufficient
+to activate the guide. On macOS 27, showing the guide can trigger the same status-item callback as an ordinary panel
+opening. The guide owns that callback from its initial presentation request through dismissal.
+The normal panel session and desktop activation owners handle subsequent entry and switching.
+First Steps, inline hints and help render inside those hierarchies. A help action uses a native
+button with a one-shot first-responder request to return focus after the editor or sheet closes.
+
 ### Desktop surface
 
 `AppDelegate` also retains one ordinary `WhatsNewWindowController` for release help. It has its
@@ -212,8 +233,9 @@ to the same controller, and passes the existing Store, timer, updater, weather, 
 accessibility and visual-environment owners into its root.
 
 The desktop footer's compact-mode callback is distinct from status-item panel toggling.
-Explicit switching hides the retained window before opening the panel, with sheet/editor guards;
-ordinary status-item activation leaves the desktop visible. Both routes reuse the same panel.
+Explicit switching opens the shared panel with sheet and editor guards. The retained desktop hides
+after the panel is visible and key on the active Space. A failed handoff keeps the desktop and its
+Help context available. Ordinary status-item activation leaves the desktop visible.
 Regular policy persists after the first desktop opening until Quit, including compact-mode
 handoff and panel dismissal. There is no pending downgrade flag or policy-changing hide path.
 Desktop collection behavior remains the default, unlike the explicitly current-Space mini-panel;

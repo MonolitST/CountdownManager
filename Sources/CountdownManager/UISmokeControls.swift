@@ -258,6 +258,10 @@ private struct UISmokeControlModifier: ViewModifier {
 
     private var measuresWindowInput: Bool {
         if id == "desktop.record.order-gap" || id == "panel.record.order-gap" { return true }
+        if id.hasSuffix(".onboarding.help.topics") || id.hasSuffix(".onboarding.help.viewport")
+            || id.hasSuffix(".onboarding.help.dismiss")
+            || id.contains(".onboarding.help.topic.")
+            || id.contains(".onboarding.help.open.") { return true }
         if id.hasPrefix("desktop.record."), UUID(uuidString: String(id.dropFirst("desktop.record.".count))) != nil {
             return true
         }

@@ -30,8 +30,14 @@ struct DesktopEventDetail: View {
     let attachmentThumbnailURL: @MainActor (EventAttachment) async -> URL?
     let showAttachments: () -> Void
     let attachmentEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding
+    @ObservedObject var onboarding: OnboardingSession = .inactive
+    @FocusState private var onboardingFavoriteFocus: UUID?
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
+
+    private var showsFavoriteTip: Bool {
+        canMutate && !presentation.isPrimary && onboarding.tip(on: .desktop) == .favorite(item.id)
+    }
 
     private var presentation: CountdownRowPresentation {
         CountdownRowPresentation(item: item, today: today, primaryID: primaryID)
@@ -50,8 +56,19 @@ struct DesktopEventDetail: View {
             delete: delete, openLink: openLink, openAttachment: openAttachment,
             attachmentThumbnailURL: attachmentThumbnailURL, showAttachments: showAttachments,
             attachmentEntryFocus: attachmentEntryFocus,
+            favoriteTipDismiss: showsFavoriteTip ? dismissFavoriteTip : nil,
             actions: eventActions, identity: { eventIdentity }, checklist: { checklist }
         )
+        .onAppear {
+            if showsFavoriteTip { onboardingFavoriteFocus = item.id }
+        }
+        .onChange(of: showsFavoriteTip) { visible in
+            onboardingFavoriteFocus = visible ? item.id : nil
+        }
+    }
+
+    private func dismissFavoriteTip() {
+        onboarding.dismissTip(.favorite(item.id))
     }
 
     @ViewBuilder
@@ -65,6 +82,9 @@ struct DesktopEventDetail: View {
             accessibilityLabel: presentation.isPrimary ? AppText.string("event.unfavorite") : AppText.string("event.favorite"),
             action: toggleFavorite)
         .help(presentation.isPrimary ? AppText.string("event.unfavorite") : AppText.string("event.favorite"))
+        .accessibilityHint(showsFavoriteTip ? OnboardingHintKind.favorite.message : "")
+        .onboardingLessonFocus(when: showsFavoriteTip, selection: $onboardingFavoriteFocus,
+                               equals: item.id, activate: toggleFavorite)
         .accessibilityIdentifier("desktop.favorite.\(item.id.uuidString)")
         .uiSmokeControl(id: "desktop.favorite.\(item.id.uuidString)", action: toggleFavorite,
                         value: { presentation.isPrimary ? "on" : "off" })
@@ -165,6 +185,7 @@ struct DesktopRecordDetail: View {
     let attachmentThumbnailURL: @MainActor (EventAttachment) async -> URL?
     let showAttachments: () -> Void
     let attachmentEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding
+    @ObservedObject var onboarding: OnboardingSession = .inactive
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -179,7 +200,8 @@ struct DesktopRecordDetail: View {
             if !record.subtasks.isEmpty {
                 DesktopSavedChecklist(ownerID: .record(record.id), subtasks: record.subtasks, search: search,
                                      canMutate: canMutate, canReorder: canReorder,
-                                     toggleSubtask: toggleSubtask, saveSubtaskOrder: saveSubtaskOrder) { _ in
+                                     toggleSubtask: toggleSubtask, saveSubtaskOrder: saveSubtaskOrder,
+                                     onboarding: onboarding) { _ in
                     EmptyView()
                 } inline: { _ in
                     EmptyView()
@@ -236,6 +258,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
     let attachmentThumbnailURL: @MainActor (EventAttachment) async -> URL?
     let showAttachments: () -> Void
     let attachmentEntryFocus: FocusState<DesktopAttachmentEntry?>.Binding
+    var favoriteTipDismiss: (() -> Void)?
     @ViewBuilder let actions: (Bool, FocusState<DeletionConfirmationFocus?>.Binding, Binding<Bool>, @escaping () -> Void) -> Actions
     @ViewBuilder let identity: () -> Identity
     @ViewBuilder let checklist: () -> Checklist
@@ -254,6 +277,11 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
         VStack(spacing: 0) {
             header
             Divider()
+            if !confirmingDeletion, let favoriteTipDismiss {
+                OnboardingHintView(kind: .favorite, controlPrefix: "desktop.onboarding.tip.favorite",
+                                   alignment: .trailing, pointerInset: 109, dismiss: favoriteTipDismiss)
+                    .padding(.horizontal, 24)
+            }
             DeletionConfirmationDisclosure(phase: deletionPhase, onRevealed: finishDeletionReveal) {
                 deletionConfirmation
                     .padding(.horizontal, 16)
@@ -384,8 +412,10 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
     let canReorder: Bool
     let toggleSubtask: (UUID) -> Void
     let saveSubtaskOrder: (SubtaskReorder, Int) async -> Bool
+    @ObservedObject var onboarding: OnboardingSession = .inactive
     @ViewBuilder let trailing: (Subtask) -> Trailing
     @ViewBuilder let inline: (Subtask) -> Inline
+    @FocusState private var onboardingCheckboxFocus: UUID?
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -434,6 +464,19 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
             }
         }
         .uiSmokeControl(id: "\(controlPrefix).detail.checklist")
+        .onAppear(perform: focusOnboardingCheckbox)
+        .onChange(of: visibleLessonCheckbox) { _ in focusOnboardingCheckbox() }
+    }
+
+    private var visibleLessonCheckbox: UUID? {
+        guard ownerID.collection == .records, canMutate,
+              case let .checklist(recordID, taskID)? = onboarding.tip(on: .desktop), recordID == ownerID.id,
+              subtasks.contains(where: { $0.id == taskID && !$0.isCompleted }) else { return nil }
+        return taskID
+    }
+
+    private func focusOnboardingCheckbox() {
+        onboardingCheckboxFocus = visibleLessonCheckbox
     }
 
     private func subtaskRow(_ subtask: Subtask, _ interaction: SubtaskReorderInteraction?) -> some View {
@@ -441,6 +484,8 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
         let fontSize: CGFloat = 13
         let rowFont = NSFont.systemFont(ofSize: fontSize)
         let firstLineCenter = ceil(rowFont.ascender - rowFont.descender + rowFont.leading) / 2
+        let tip = OnboardingTip.checklist(recordID: ownerID.id, subtaskID: subtask.id)
+        let showsTip = visibleLessonCheckbox == subtask.id
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .checklistFirstLineCenter, spacing: 0) {
                 Toggle(isOn: Binding(get: { subtask.isCompleted }, set: { _ in toggleSubtask(subtask.id) })) {
@@ -456,10 +501,19 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
                 .alignmentGuide(.checklistFirstLineCenter) { _ in firstLineCenter }
                 .modifier(interaction ?? .disabled)
                 .accessibilityIdentifier(control)
+                .accessibilityHint(showsTip ? OnboardingHintKind.checklist.message : "")
+                .onboardingLessonFocus(when: showsTip, selection: $onboardingCheckboxFocus, equals: subtask.id) {
+                    toggleSubtask(subtask.id)
+                }
                 .uiSmokeControl(id: control, action: { toggleSubtask(subtask.id) },
                                 value: { subtask.isCompleted ? "on" : "off" })
                 .disabled(!canMutate)
                 trailing(subtask)
+            }
+            if showsTip {
+                OnboardingHintView(kind: .checklist, controlPrefix: "desktop.onboarding.tip.checklist") {
+                    onboarding.dismissTip(tip)
+                }
             }
             inline(subtask)
         }

@@ -331,6 +331,9 @@ struct AuroraTimerPresetSelector: View {
     let presets: [Int]
     @Binding var selection: Int
     var controlIDPrefix = "timer.duration"
+    var focusRequest: UUID?
+    var onboardingHint: String?
+    var releaseFocus: ((UUID) -> Void)?
 
     @Namespace private var selectionPill
     @FocusState private var focusedPreset: Int?
@@ -345,8 +348,24 @@ struct AuroraTimerPresetSelector: View {
         }
         .frame(height: 32)
         .onMoveCommand(perform: moveSelection)
+        .onChange(of: focusRequest) { request in
+            if request == nil { focusedPreset = nil }
+        }
+        .task(id: focusRequest) {
+            guard focusRequest != nil else { return }
+            // The lesson adds keyboard focus targets in this update. Wait for the host to install them.
+            await withCheckedContinuation { continuation in
+                DispatchQueue.main.async { continuation.resume() }
+            }
+            guard !Task.isCancelled else { return }
+            focusedPreset = selection
+        }
+        .onChange(of: focusedPreset) { focused in
+            if focused == nil, let focusRequest { releaseFocus?(focusRequest) }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(AppText.string("timer.presetLabel"))
+        .uiSmokeControl(id: controlIDPrefix + ".focus", value: { focusedPreset.map(String.init) ?? "none" })
     }
 
     private func presetButton(_ minutes: Int) -> some View {
@@ -370,20 +389,13 @@ struct AuroraTimerPresetSelector: View {
                             .matchedGeometryEffect(id: "timer-preset-selection", in: selectionPill)
                     }
                 }
-                .overlay {
-                    if focusedPreset == minutes {
-                        RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius - 1)
-                            .stroke(isSelected ? labelColor(isSelected: true) : AuroraInstrument.accent(
-                                for: colorScheme,
-                                highContrast: accessibilitySettings.prefersHighContrast
-                            ), lineWidth: 2)
-                            .padding(1)
-                    }
-                }
         }
         .buttonStyle(.plain)
+        .keyboardFocusableAction(when: focusRequest != nil) { select(minutes) }
+        .auroraKeyboardFocusEffect(focusedPreset == minutes)
         .focused($focusedPreset, equals: minutes)
         .accessibilityLabel(AppText.string("timer.presetMinutes", "\(minutes)"))
+        .accessibilityHint(isSelected ? onboardingHint ?? "" : "")
         .accessibilityValue(isSelected ? AppText.string("common.selected") : AppText.string("common.unselected"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .uiSmokeControl(

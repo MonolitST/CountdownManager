@@ -57,6 +57,9 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Record captures | `./verify.sh records-capture <marked-output-directory>` | The same focused scenario with native window and mini-panel captures, executable manifest and retained app |
 | Inline deletion | `./verify.sh deletion` | Isolated desktop and shared-editor confirmations, named targets, settled layout, Escape, draft preservation and durable explicit record deletion |
 | Inline deletion captures | `./verify.sh deletion-capture <marked-output-directory>` | The same focused scenario with native Light/Dark captures and executable provenance |
+| First steps and contextual help | `./verify.sh onboarding` | Focused native background, first mini/desktop entries and existing-profile onboarding, help and return-to-window checks |
+| First steps and help captures | `./verify.sh onboarding-capture <marked-output-directory>` | Same focused scenarios and native Light/Dark captures from the isolated first-open profiles, with the tested app and manifest |
+| Help acceptance pilot | `./verify.sh onboarding-help-capture <marked-output-directory>` | One isolated run for both windows, real in-process mouse and focus checks, and separate visual acceptance status. Add `--offscreen` for layout and inactive native PNGs. |
 | Record stress sequence | `./verify.sh records-monkey` | Reproducible adversarial sequence across both native surfaces with durable state assertions |
 | Record stress captures | `./verify.sh records-monkey-capture <marked-output-directory>` | The same sequence with captures, executable manifest and retained app |
 | Localization captures | `./verify.sh localization-capture <marked-output-directory>` | Native desktop, mini-panel and Settings captures for both languages with isolated events and the tested app |
@@ -136,11 +139,34 @@ requires an unambiguous exit (standalone or in the final AND-only chain); comple
 should run it separately so skipped or masked checks cannot be credited.
 Verbose lint may instead provide its real final zero-violation `Done linting!` summary.
 
+## Code acceptance
+
+For changes to code, review the actual candidate diff, including relevant new files, and follow
+changed paths from their normal entry points to their owners and callers. Use the repository's
+architecture and the relevant implementation skill, including `swift-code-quality` for Swift.
+Scale the review to the change and its directly affected boundaries.
+
+- Check ownership and architecture. Identify the authoritative state, existing logic that should
+  be reused and the dependencies or side effects introduced by the change.
+- Check correctness and maintainability. Follow failures, cancellation, retry, repeated input,
+  concurrency and existing data where applicable. Inspect whether the implementation makes those
+  behaviours easy to understand and preserves existing contracts.
+- Read the affected tests and identify which realistic defect their fixtures and assertions would
+  reject. Use a focused probe when needed to resolve a material uncertainty.
+
+Record the reviewed candidate, scope, actionable findings and a code verdict of changes required,
+accepted within reviewed scope, or inconclusive. For changes to product behaviour, record the
+product verdict and its evidence as well. Overall acceptance requires both applicable verdicts.
+Successful builds, lint, tests and screenshots are evidence for specific checks. The source
+review must still examine the design and implementation.
+
 ## Independent review
 
 The user command `нужно независимое ревью` or an explicit `$independent-review` invocation routes
 through [the independent-review skill](../.agents/skills/independent-review/SKILL.md). A reviewer
 starts with fresh context and returns its own verdict, actionable findings and evidence gaps.
+Assign the code review explicitly when the candidate changes code, and request its verdict
+separately from any product or visual verdict.
 Reviewers select targeted checks from this document for the actual task and use isolated data.
 The standard verification hooks and explicit extended or monkey QA keep their own routes.
 
@@ -689,6 +715,104 @@ and retained mini Settings). Four captures cover Light/Dark × standard/Increase
 The source design gate pins `whatsnew.dismiss` to `auroraPrimaryAction`; a source pass alone is
 not visual acceptance. External Escape/Return/menu interaction and cross-Space behavior need
 separate external input; internal registry activation is not that evidence.
+
+### Whole-window acceptance
+
+Before implementing a native UI change, identify the normal entry point and how its shared views,
+modifiers, input or window lifecycle can affect surrounding controls. Write the expected visible
+state before the first interaction and after the relevant transition in the task notes. Include
+selection, focus, enabled state, layout and hit targets only where the change can affect them.
+For shared behavior, include each affected surface or identify the source that excludes it.
+
+Exercise the relevant entry and transition on the current isolated build. Inspect the full window
+before the first action and after the transition, including the surrounding controls identified
+above. Use the smallest useful set of native screenshots or direct observations. Record the exact
+build, starting state, observed outcome and any pending evidence. A render of an unordered or
+inactive window cannot establish what its key window will focus. Use in-process checks without
+global input where they reproduce the state. Coordinate desktop activation when the user is working.
+
+When a defect escaped acceptance, identify whether the run missed the state, the assertion, or the
+inspection. Retain a focused check that rejects the old behavior when practical, and review the
+matching current-build evidence. Use the existing capture and QA routes. SwiftLint and `fast`
+remain separate mechanical gates.
+
+This follows OpenAI's approach of making the running UI and evidence directly inspectable and
+turning observed failures into repeatable checks. See [Harness engineering](https://openai.com/index/harness-engineering/)
+and [Testing Agent Skills Systematically with Evals](https://developers.openai.com/blog/eval-skills).
+
+### First steps and contextual help
+
+`UIChecks` exercises profile classification, current-release suppression, saving and reopening
+onboarding preferences, manual replay, and hints scoped to the relevant surface and item. These
+checks do not attempt to show a native window.
+
+`./verify.sh onboarding` builds and launches the current bundle through LaunchServices in three
+separate marked homes using background launch. Each fixture checks that startup itself shows no
+panel, desktop, launch guide or release notes. A first mini-panel starts through the native panel
+opening action. A first desktop starts through the real reopen delegate method. The guide is
+exercised if the status item has a viable WindowServer anchor; otherwise the test verifies the native
+desktop fallback. Before any controls are used, both first-open captures require neutral footer
+Help buttons. The first mini-panel also asserts a 30-minute selection and no focused timer preset.
+Cancel returns focus once to its choice and restores the previous section without saving. The
+scenario switches away and back to check that a delivered request is cleared. Saving a real
+countdown or an undated record with a task retires the shared welcome. The favorite and first
+checklist actions retire their own hints. The established fixture loads event data from disk, admits
+the once-per-release news, finds topics by text in native help, restores the topic after Cancel,
+and posts native mouse events into the trailing space of a Help topic. It verifies the native
+action button's hit target outside its title and activates it through AppKit. Both checks run in
+the mini-panel and main window. The timer route checks focus on the selected preset during the
+lesson, clears it when Help or Settings opens, the hint is dismissed or First Steps is replayed,
+and preserves the running deadline and desktop query and selection across a switch. After a guided timer is deleted, reopening the mini-panel
+retains the duration without reviving its focus request. It covers matching and nonmatching guided saves in
+both collections and a rejected panel presentation that retains the source window and Help
+context. Opening and closing Settings after that refusal must leave the timer action without an
+editor-return focus request.
+Capture mode retains the tested bundle, results, per-profile manifests, and Light/Dark renders for
+all three profiles. This includes the two welcomes, favorite and checklist hints, and the timer
+lesson from the established profile. It also captures the guide when that scenario presents it.
+Inspect the full mini-panel welcome in both
+appearances, including the timer strip above it. The capture and preset focus assertion provide
+separate visual and state evidence.
+
+Keep the distinction between a simulated explicit reopen and the system actually delivering one.
+Manual native evidence is needed for a physical click on a visible Mars item, the guide on the
+first confirmed Finder/LaunchServices reopen, an unavailable menu item anchor, Space switching,
+and system keyboard or VoiceOver interaction. Observe actual first-time users to assess
+discoverability. Test data, timer, and defaults remain within their marked profiles.
+
+#### Help acceptance pilot
+
+The tracked expectations include a click in the empty trailing area opening a topic with a
+neutral header, expanded answers and action buttons sharing a leading edge, and a tinted surface
+on a topic focused through keyboard input.
+`./verify.sh onboarding-help-capture <marked-output-directory>` uses one empty profile and runs
+the same help actions in the mini-panel and in a narrow desktop window. The click is computed
+from the column's independent trailing edge and must fall beyond the title. The fast suite
+checks that this geometry rejects both a title-sized target and a row that stops short of the
+column edge. In the live windows the pilot posts pointer events on Help topic headers, checks
+expanded state, and compares actual answer and button frames. For a native answer button it
+validates a point outside its title in both the hosting hierarchy and the native button using AppKit
+hit testing, then calls the native control's action through AppKit. The manifest records these two routes separately. Confirm a physical click on
+the action button in each surface when changing that interaction. The pilot verifies
+AppKit first-responder identity after canceling an editor launched from a Help answer. On macOS 14
+and later it uses in-process keyboard events to check that a focused topic opens once on plain
+Space and ignores Shift-Space, Option-Return and a repeated Space. It also posts Escape and
+Space in each window to verify visible footer focus on keyboard
+return and activation of the focused button. The evidence includes Light/Dark renders with
+neutral topics after a pointer click, a tinted topic after keyboard activation, several open
+answers and search focus, the action focused after Cancel, and the footer after Escape. The
+next pointer click on the keyboard-highlighted topic must clear the tint.
+
+The command records the executable SHA-256 and reports its automation result separately from
+visual acceptance. Review the PNGs for the recorded executable for clipping, one leading edge,
+and visible focus tint without an accent border on the reported target in each window. The manifest reports
+`pending review` until that visual check is performed, and a successful command is not a visual sign-off.
+
+With `--offscreen`, the pilot checks answer alignment in the production Help view at 390-pt
+mini-panel and 321-pt narrow-inspector widths, verifies all three answers fit in the capture, and
+retains Light/Dark renders. The windows are
+never ordered or activated. This option leaves live mouse input, keyboard focus and visual sign-off
+explicitly pending. The output directory requires the existing `.countdown-ui-capture-output` marker.
 
 ### Drag and paste material intake
 

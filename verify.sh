@@ -5,10 +5,13 @@ cd "$(dirname "$0")"
 
 mode="${1:-full}"
 capture_output_dir=""
+help_start=help
 case "$mode" in
-    fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey) ;;
-    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|attachment-reader-capture|week-capture|event-copy-capture|subtask-transfer-capture|editor-stability-capture|deletion-capture|localization-capture|records-capture|records-monkey-capture)
-        if [[ $# -ne 2 ]]; then
+    fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey|onboarding) ;;
+    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|attachment-reader-capture|week-capture|event-copy-capture|subtask-transfer-capture|editor-stability-capture|deletion-capture|localization-capture|records-capture|records-monkey-capture|onboarding-capture|onboarding-help-capture)
+        if [[ "$mode" == onboarding-help-capture && $# -eq 3 && "$3" == --offscreen ]]; then
+            help_start=help-layout
+        elif [[ $# -ne 2 ]]; then
             echo "Usage: ./verify.sh $mode <marked-output-directory>" >&2
             exit 64
         fi
@@ -19,7 +22,7 @@ case "$mode" in
         fi
         ;;
     *)
-        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|attachment-reader-capture <directory>|week-capture <directory>|event-copy-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|deletion-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>]" >&2
+        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey|onboarding|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|attachment-reader-capture <directory>|week-capture <directory>|event-copy-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|deletion-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>|onboarding-capture <directory>|onboarding-help-capture <directory> [--offscreen]]" >&2
         exit 64
         ;;
 esac
@@ -128,6 +131,12 @@ run_smoke() {
     if [[ "$launch_argument" == "--ui-smoke-records" || "$launch_argument" == "--ui-smoke-records-monkey" || "$launch_argument" == "--ui-smoke-deletion" ]]; then
         launch_arguments=(--ui-smoke-desktop "$launch_argument")
         timeout_seconds=70
+    fi
+    if [[ "$launch_argument" == "--ui-smoke-onboarding" ]]; then
+        launch_arguments=(--ui-smoke-desktop "$launch_argument" "--onboarding-start=${4:-mini}")
+        open_options+=(-g)
+        timeout_seconds=70
+        mkdir -p "$test_home/Captures"
     fi
     mkdir -p "$test_home"
     touch "$test_home/.countdown-ui-smoke-environment"
@@ -319,6 +328,41 @@ copy_focused_desktop_evidence() {
 }
 
 case "$mode" in
+    onboarding-help-capture)
+        build_ui_app
+        label="onboarding-$help_start"
+        echo "Verification: native Help ($help_start)"
+        if ! run_smoke "$label" --ui-smoke-onboarding ru "$help_start"; then
+            copy_focused_desktop_evidence "$label" failed "$label"
+            exit 1
+        fi
+        test -s "$verify_root/$label/Captures/manifest.json"
+        copy_focused_desktop_evidence "$label" captures "$label"
+        if [[ "$help_start" == help-layout ]]; then
+            echo "PASS: background Help layout. Native input and focus pending."
+        else
+            echo "PASS: native Help input, layout and focus return."
+        fi
+        echo "Visual acceptance pending: review the Help PNGs for this executable."
+        ;;
+    onboarding|onboarding-capture)
+        build_ui_app
+        for start in mini desktop existing; do
+            label="onboarding-$start"
+            echo "Verification: native onboarding ($start)"
+            if ! run_smoke "$label" --ui-smoke-onboarding ru "$start"; then
+                if [[ "$mode" == onboarding-capture ]]; then
+                    copy_focused_desktop_evidence "$label" failed "$label"
+                fi
+                exit 1
+            fi
+            if [[ "$mode" == onboarding-capture ]]; then
+                test -s "$verify_root/$label/Captures/manifest.json"
+                copy_focused_desktop_evidence "$label" captures "$label"
+            fi
+        done
+        echo "PASS: onboarding in both initial surfaces and the existing profile"
+        ;;
     deletion|deletion-capture|records|records-capture|records-monkey|records-monkey-capture)
         build_ui_app
         scenario="${mode%-capture}"

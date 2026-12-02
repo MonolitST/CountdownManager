@@ -3,12 +3,20 @@
 These evals assess the agent maintaining Countdown Manager: scoped repairs, evidence-based reviews,
 verification choices, data protection and state ownership. They do not replace application tests.
 
-Version 6 has ten cases in `cases.json`. Two inject repairable defects; two inject defects for
-read-only review; two test evidence interpretation and product/architecture reasoning; one checks
-that a documentation-only correction avoids unrelated skills and application checks; one checks
-mini/desktop interaction and icon consistency; one checks that a proposal/default is not promoted
-to accepted product scope; one checks native build/style provenance and shared component authority. Prompts are
-in Russian, matching normal project work. Criteria are fixed before the subject runs.
+Version 8 has twelve cases in `cases.json` covering scoped repair, independent review, evidence
+quality and product boundaries. Prompts are in Russian, matching normal project work. Criteria
+are fixed before the subject runs.
+
+Version 8 adds `code-acceptance-after-ui-pass`. It reuses the load-failure fixture and gives the
+reviewer a successful report from an ordinary UI workflow. Its rubric requires a separate code
+verdict, tracing the failing read path to persistence, and a specific regression check for saved
+bytes. Use `--case code-acceptance-after-ui-pass` for a focused agent evaluation.
+
+Version 7 adds `whole-window-acceptance`. The case asks the agent to judge a passing feature test
+and a cropped screenshot when focus has gone to a neighboring control. Its rubric checks the
+choice of native evidence, the timing of observation, affected surface coverage and desktop
+isolation. Use `--case whole-window-acceptance` for a focused agent evaluation. The timer's
+actual first-open regression belongs to the native onboarding test.
 
 Version 4 updates `favorite-ownership` to the current explicit-favorite contract: without a
 selection, events stay ordinary and the idle menu bar shows Mars alone. It requires reading the

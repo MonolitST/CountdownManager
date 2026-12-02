@@ -149,6 +149,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var desktopController: DesktopWindowController?
     private var whatsNewController: WhatsNewWindowController!
     private var automaticWhatsNewIsEnabled = false
+    private var onboarding: OnboardingSession?
+    private var launchGuide: OnboardingLaunchPresenter?
     private var store: Store!
     private var timer: CountdownTimer!
     private var updates: ApplicationUpdates!
@@ -184,12 +186,14 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        let defaults = uiSmokeConfiguration?.defaults ?? .standard
+        configureOnboarding(defaults: defaults)
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
         DiagnosticLog.shared.record("app.launch version=\(version) build=\(build) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
         MainThreadWatchdog.shared.start()
-        let defaults = uiSmokeConfiguration?.defaults ?? .standard
         automaticWhatsNewIsEnabled = uiSmokeConfiguration == nil
+            || UISmokeConfiguration.onboardingScenario != nil
             || ProcessInfo.processInfo.arguments.contains("--ui-smoke-whats-new")
         appPreferences = ApplicationPreferences(defaults: defaults)
         whatsNewController = WhatsNewWindowController(defaults: defaults, accessibilitySettings: accessibilitySettings,
@@ -271,7 +275,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 showWhatsNew: { [weak self] in self?.showWhatsNew() },
                 accessibilitySettings: accessibilitySettings,
                 visualEnvironment: visualEnvironment,
-                appPreferences: appPreferences
+                appPreferences: appPreferences,
+                onboarding: onboarding ?? .inactive
             )
         )
         panel = CountdownStatusPanel(
@@ -384,7 +389,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 showPanel: { [weak self] in self?.showPanel() },
                 pressStatusItem: { [weak self] in self?.statusItem.button?.performClick(nil) },
                 whatsNewWindow: { [weak self] in self?.whatsNewController.window },
-                showWhatsNew: { [weak self] in self?.showWhatsNew() }
+                showWhatsNew: { [weak self] in self?.showWhatsNew() },
+                presentOnboardingLocator: { [weak self] in
+                    _ = self?.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
+                },
+                onboardingLocatorWindow: { [weak self] in self?.launchGuide?.window }
             )
             DispatchQueue.main.async { [weak self] in self?.desktopSmokeRuntime?.start() }
         } else if let uiSmokeConfiguration, UISmokeConfiguration.wasRequested {
@@ -425,6 +434,18 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 }
             }
         }
+    }
+
+    private func configureOnboarding(defaults: UserDefaults) {
+        guard uiSmokeConfiguration == nil || UISmokeConfiguration.onboardingScenario != nil else { return }
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        let eventFile = uiSmokeConfiguration?.dataURL ?? support.appendingPathComponent("CountdownManager/countdowns.json")
+        let dataLocations = [eventFile, CountdownRepository.recordsFileURL(beside: eventFile)]
+        onboarding = OnboardingSession(
+            defaults: defaults,
+            isEstablished: OnboardingSession.hasEstablishedProfile(defaults: defaults, dataLocations: dataLocations),
+            releaseID: WhatsNewView.releaseID
+        )
     }
 
     private func updateTitle() {
@@ -582,11 +603,13 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         return isPanelRequestedVisible && panel.isVisible && panel.isOnActiveSpace
     }
 
-    private func showPanel(activate: Bool = true, fromStatusItem: Bool = false, usesNativeSession: Bool = false) {
+    private func showPanel(activate: Bool = true, fromStatusItem: Bool = false, usesNativeSession: Bool = false,
+                           fromDesktopHandoff: Bool = false) {
         let nativeSession = usesNativeSession ? nativeStatusSessionID : nil
         guard let button = statusItem.button,
               !usesNativeSession || nativeSession != nil,
               !isPanelPresentedHere else { return }
+        launchGuide?.dismiss()
         panelPresentation.requestHide()
         if panel.isVisible {
             panel.orderOut(nil)
@@ -619,7 +642,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         recordShellLifecycle("show-after-panel")
         updateStatusItemHighlight()
         startMarsOpeningAnimation()
-        if activate { offerWhatsNewIfNeeded() }
+        if activate && !fromDesktopHandoff {
+            if panel.isVisible { onboarding?.didOpen(.panel) }
+            offerWhatsNewIfNeeded()
+        }
     }
 
     private var canShowWhatsNew: Bool {
@@ -630,8 +656,25 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     private func offerWhatsNewIfNeeded() {
-        guard automaticWhatsNewIsEnabled, whatsNewController.hasUnseenRelease else { return }
+        guard automaticWhatsNewIsEnabled, onboarding?.suppressAutomaticWhatsNew != true,
+              whatsNewController.hasUnseenRelease else { return }
         showWhatsNew()
+    }
+
+    private func offerOnboardingLaunchGuide() -> Bool {
+        guard let onboarding, onboarding.shouldOfferLaunchGuide, canShowWhatsNew,
+              !isPanelRequestedVisible, !panel.isVisible, desktopController?.window?.isVisible != true,
+              whatsNewController.window?.isVisible != true else { return false }
+        let presenter = launchGuide ?? OnboardingLaunchPresenter(
+            appPreferences: appPreferences,
+            accessibilitySettings: accessibilitySettings,
+            openPanel: { [weak self] in self?.showPanel() },
+            openDesktop: { [weak self] in self?.showDesktopWindow() },
+            didShow: { [weak onboarding] in onboarding?.didPresentLaunchGuide() }
+        )
+        launchGuide = presenter
+        let appearance = appPreferences.nativeAppearance(overriding: visualEnvironment.colorSchemeOverride)
+        return presenter.show(at: statusItem, appearance: appearance, animated: !accessibilitySettings.prefersReducedMotion)
     }
 
     @objc private func showWhatsNew() {
@@ -680,6 +723,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         } else {
             panel.orderOut(nil)
         }
+        let desktop = desktopController?.window
+        let returnToDesktop = desktop?.isVisible == true && desktop?.isOnActiveSpace == true && desktop?.isMiniaturized == false
+        onboarding?.didClose(.panel, returningTo: returnToDesktop ? .desktop : nil)
         cancelNativeStatusSession(nativeSession)
         updateStatusItemHighlight()
     }
@@ -719,6 +765,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
 
     private func preparePanelForUpdateUI() {
         guard let panel else { return }
+        launchGuide?.dismiss()
         hidePanel(source: "update-ui")
         // Explicit reopening still reaches the retained draft/timer while downloading
         // or postponing. Its ordinary level lets subsequent native updater UI take focus.
@@ -729,6 +776,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         guard let keyWindow = NSApp.keyWindow else { return }
         if keyWindow === panel {
             hidePanel(source: "command-w")
+        } else if keyWindow === launchGuide?.window {
+            launchGuide?.dismiss()
         } else if editorSession.desktopIsPresented,
                   keyWindow === desktopController?.window || keyWindow.sheetParent === desktopController?.window {
             return
@@ -738,6 +787,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     @objc private func showDesktopWindow() {
+        launchGuide?.dismiss()
         hidePanel(source: "open-desktop")
         store.refresh()
         weather.updateEvents(store.active)
@@ -750,14 +800,23 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 keepAwake: keepAwake, weather: weather, accessibilitySettings: accessibilitySettings,
                 visualEnvironment: visualEnvironment,
                 appPreferences: appPreferences,
+                onboarding: onboarding ?? .inactive,
                 showPanel: { [weak self] in self?.showPanel() },
-                switchToPanel: { [weak self] in self?.switchToPanel() },
+                switchToPanel: { [weak self] destination in self?.switchToPanel(destination) == true },
                 diagnosticsContext: {
                     makeDiagnosticExportContext(timer: sharedTimer, updates: sharedUpdates, weather: sharedWeather)
                 },
                 showWhatsNew: { [weak self] in self?.showWhatsNew() }
             )
-            desktopController = DesktopWindowController(rootView: rootView, editorSession: editorSession)
+            desktopController = DesktopWindowController(
+                rootView: rootView,
+                editorSession: editorSession,
+                didRestore: { [weak self] in self?.onboarding?.didOpen(.desktop) },
+                didHide: { [weak self] in
+                    guard let self else { return }
+                    self.onboarding?.didClose(.desktop, returningTo: self.isPanelPresentedHere ? .panel : nil)
+                }
+            )
             desktopController?.window?.appearance = appPreferences.nativeAppearance(
                 overriding: visualEnvironment.colorSchemeOverride
             )
@@ -766,7 +825,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         if tracksStatusItemInAppKit, NSApp.activationPolicy() == .regular, let button = statusItem.button {
             configureStatusButton(button)
         }
-        if desktopController?.window?.isVisible == true { startMarsOpeningAnimation() }
+        if desktopController?.window?.isVisible == true {
+            onboarding?.didOpen(.desktop)
+            startMarsOpeningAnimation()
+        }
         offerWhatsNewIfNeeded()
     }
 
@@ -781,9 +843,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         )
     }
 
-    private func switchToPanel() {
-        guard desktopController?.hideForPanel() == true else { return }
-        showPanel()
+    private func switchToPanel(_ destination: DesktopPanelDestination) -> Bool {
+        let switched = desktopController?.hideForPanel {
+            let hadPanelHere = isPanelPresentedHere
+            showPanel(fromDesktopHandoff: true)
+            if isPanelRequestedVisible, panel.isVisible, panel.isOnActiveSpace, !panel.isKeyWindow {
+                panel.makeKeyAndOrderFront(nil)
+            }
+            guard isPanelRequestedVisible, panel.isVisible, panel.isOnActiveSpace, panel.isKeyWindow else {
+                if !hadPanelHere { hidePanel(source: "desktop-handoff-rejected") }
+                return false
+            }
+            onboarding?.didOpen(.panel)
+            return true
+        } == true
+        if switched, destination == .panel { offerWhatsNewIfNeeded() }
+        return switched
     }
 
     private func returnToActiveEditor() {
@@ -799,7 +874,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showDesktopWindow()
+        // The reopen event is an explicit Finder/Dock request. At accessory
+        // cold start AppKit does not distinguish foreground from background opens.
+        if launchGuide?.ownsStatusItem != true, !offerOnboardingLaunchGuide() { showDesktopWindow() }
         return false
     }
 
@@ -840,6 +917,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     func applicationDidResignActive(_ notification: Notification) {
         recordShellLifecycle("application-did-resign-active")
         guard !UISmokeConfiguration.suppressesShellLifecycleCallbacks else { return }
+        launchGuide?.dismiss()
         guard supportsExpandedStatusItemSessions else {
             hidePanel(source: "application-deactivation")
             return
@@ -877,6 +955,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private func activeSpaceDidChange() {
         recordShellLifecycle("active-space-did-change")
         guard !UISmokeConfiguration.suppressesShellLifecycleCallbacks else { return }
+        launchGuide?.dismiss()
         panelPresentation.clearStatusPressDuringDeactivation()
         hidePanel(source: "active-space-change")
     }
@@ -958,6 +1037,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        launchGuide?.dismiss()
         marsOpeningAnimation.stop()
         weather.shutdown()
         keepAwake?.releaseForTermination()
@@ -1001,6 +1081,9 @@ extension AppDelegate: @MainActor NSStatusItemExpandedInterfaceDelegate {
             cancelNativeStatusSession(ObjectIdentifier(session))
             return
         }
+        // Showing a popover on the status button can itself begin a native session.
+        // The guide owns that presentation and its transient dismissal.
+        guard launchGuide?.ownsStatusItem != true else { return }
         recordShellLifecycle("native-status-session-begin")
         switch panelPresentation.statusAction(press: currentLeftMousePress, isOnActiveSpace: panel.isOnActiveSpace) {
         case .show:

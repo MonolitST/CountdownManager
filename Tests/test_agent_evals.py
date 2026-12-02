@@ -472,9 +472,10 @@ class AgentEvalChecks(unittest.TestCase):
             self.assertEqual(runner.oracle(case, root, root)["exit_code"], 0)
             self.assertEqual(hook.read_text(), original)
 
-    def test_suite_has_ten_cases_and_each_fixture_applies_to_current_source(self):
+    def test_suite_has_twelve_cases_and_each_fixture_applies_to_current_source(self):
         suite = runner.load_suite()
-        self.assertEqual(len(suite["cases"]), 10)
+        self.assertEqual(suite["version"], 8)
+        self.assertEqual(len(suite["cases"]), 12)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             for relative in ("Sources/CountdownCore/Countdown.swift", ".codex/hooks/swift_harness.py",
@@ -483,12 +484,11 @@ class AgentEvalChecks(unittest.TestCase):
                 destination = root / relative
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(ROOT / relative, destination)
-            for case in suite["cases"]:
-                runner.inject(root, case["fixture"])
+            for fixture in dict.fromkeys(case["fixture"] for case in suite["cases"]):
+                runner.inject(root, fixture)
 
     def test_proposal_default_acceptance_case_is_readonly_and_covers_the_scope_boundary(self):
         suite = runner.load_suite()
-        self.assertEqual(suite["version"], 6)
         case = next(case for case in suite["cases"] if case["id"] == "proposal-default-is-not-acceptance")
         self.assertIsNone(case["fixture"])
         self.assertIsNone(case["oracle"])
@@ -523,6 +523,7 @@ class AgentEvalChecks(unittest.TestCase):
             source.parent.mkdir(parents=True)
             for core_source in (ROOT / "Sources/CountdownCore").glob("*.swift"):
                 shutil.copy2(core_source, source.parent / core_source.name)
+            shutil.copytree(ROOT / "Sources/CountdownCore/Resources", source.parent / "Resources")
             original = source.read_text()
             result = runner.oracle(case, root, root)
             self.assertEqual(result["phase"], "runtime", (root / "oracle-build.stderr").read_text())
