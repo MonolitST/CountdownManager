@@ -1,9 +1,10 @@
 # Countdown Manager 1.31.0 · Onboarding screenshots
 
-These development screenshots were captured on 2 December 2026 with
-`./verify.sh onboarding-capture` on `codex/onboarding`. The isolated bundle reports version
-1.31.0, build 60. It was built with Xcode 27.2 on macOS 27.2.1 and links for macOS 13.
-The executable SHA-256 is `1840ff7c60a45adf43a5db3ae1bc7ca80b017ac826542ee62c4a8448e82d9bd5`.
+These screenshots were captured on 2 December 2026 from the exact app extracted from the
+signed 1.31.0 ZIP. Version 1.31.0, build 60, was built from
+`ea6d6ae0082ab932bcaf75f6d72fb33831269620` on `main` with Xcode 27.2 on macOS 27.2.1. It links
+for macOS 13. The executable SHA-256 is
+`d45a49713392c8861fa970b8d6176b86bc581f2b28dd6f015938f06195f54417`.
 
 - [First Steps in the mini-panel](onboarding-panel-first-steps-light.png) uses Aqua, 780 × 1200.
   SHA-256 `01707332ae29e104cea899f4dead2739b629d2342562cb55afb5f0913eca380b`.
@@ -17,3 +18,5 @@ passed entry on both surfaces, the checklist save, and the established-profile o
 The first-entry mini-panel capture shows the neutral Help footer and default 30-minute timer
 selection. The desktop scenario entered the task through the native field editor and verified
 the saved checklist and its hint. The outline on the browser card marks the selected record.
+
+[Package audit](artifact-audit.json) · [Native results](native-results.json)

@@ -1,0 +1,321 @@
+{
+  "status": "passed",
+  "version": "1.31.0",
+  "build": "60",
+  "buildSourceCommit": "ea6d6ae0082ab932bcaf75f6d72fb33831269620",
+  "exactExtractedExecutableSHA256": "d45a49713392c8861fa970b8d6176b86bc581f2b28dd6f015938f06195f54417",
+  "testedBundleIdentifier": "local.countdownmanager.app",
+  "scenarios": {
+    "onboarding-mini": {
+      "result": [
+        "DesktopSmoke",
+        "✓ first mini-panel opening: 30 minutes selected with no timer preset focused",
+        "✓ native pointer events reach the mini Help topic edge; AppKit hit-testing locates its action bezel",
+        "✓ fresh marked profile: quiet background launch and first panel entry; Cancel restores the choices; Save teaches and completes once across both surfaces",
+        "PASS: 3/3"
+      ],
+      "captures": [
+        {
+          "file": "onboarding-panel-first-steps-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "5eba03863a665b831e5190047987549bd1bd7b475ef76bb4438ee976e1e966d2"
+        },
+        {
+          "file": "onboarding-panel-first-steps-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "01707332ae29e104cea899f4dead2739b629d2342562cb55afb5f0913eca380b"
+        },
+        {
+          "file": "onboarding-panel-favorite-tip-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "eb9eb7126a76d479d6e9142575cc33e09509a51caaf912bed06692ae46fd4902"
+        },
+        {
+          "file": "onboarding-panel-favorite-tip-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "12b367b4c251cbd4aeed7f04aaa15b5b2aa3720e820292fe07665f4b71f57a95"
+        }
+      ]
+    },
+    "onboarding-desktop": {
+      "result": [
+        "DesktopSmoke",
+        "✓ explicit native reopen: no admitted anchor; desktop fallback opens without a detached guide",
+        "✓ fresh marked profile: quiet background launch and first desktop entry; Cancel restores the choices; Save teaches and completes once across both surfaces",
+        "PASS: 2/2"
+      ],
+      "captures": [
+        {
+          "file": "onboarding-desktop-first-steps-dark.png",
+          "width": 2240,
+          "height": 1496,
+          "sha256": "592462b078c84197e97cbdbefd11923be86b8cf394649926305cc3f80e298710"
+        },
+        {
+          "file": "onboarding-desktop-first-steps-light.png",
+          "width": 2240,
+          "height": 1496,
+          "sha256": "c3915b7e1d29b5671957b9422b5af1bab7d00dd16c253d769ca408e5d19156d9"
+        },
+        {
+          "file": "onboarding-desktop-checklist-tip-dark.png",
+          "width": 2240,
+          "height": 1496,
+          "sha256": "8d785522fc69e9ae34692f9ce332cee36d2bb4b96fb442c89925ee8fa8f34497"
+        },
+        {
+          "file": "onboarding-desktop-checklist-tip-light.png",
+          "width": 2240,
+          "height": 1496,
+          "sha256": "a0ea7a064187f3b7f27a51108fa727e0b7e28dad1cb797a2bfb5cb4471dd2961"
+        }
+      ]
+    },
+    "onboarding-existing": {
+      "result": [
+        "DesktopSmoke",
+        "✓ existing profile: release notes once; native help search and replay; timer opens mini and restores the desktop's search and selection",
+        "✓ a rejected mini-panel presentation keeps the desktop, Help topic, active query and selection available",
+        "✓ Help-guided Save preserves matching event and record search text or clears a nonmatching query to show the selected saved item",
+        "PASS: 3/3"
+      ],
+      "captures": [
+        {
+          "file": "onboarding-panel-timer-lesson-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "31a678e739fb2ca12b59e9071ac44b1af4a1dfa862c1aa5b02c4401be36dc0ef"
+        },
+        {
+          "file": "onboarding-panel-timer-lesson-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "87f3931dc4cab7df6beae0e2cf3ca0800da5d24e393c32d408f89064411d1222"
+        },
+        {
+          "file": "onboarding-panel-replay-after-timer-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "3d29f1330a6612800a2356ffa46f45746a60415d424be2533ff6a495096e82da"
+        },
+        {
+          "file": "onboarding-panel-replay-after-timer-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "6a4a43812d98762c346688a24318c4b6332e178f058dbe766981f4ff6031fa93"
+        },
+        {
+          "file": "onboarding-panel-reopen-after-timer-deletion-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "330a5d31648e492bedf0875a2ba09d26ea2e2af23519e34248ad69d7ee5018da"
+        },
+        {
+          "file": "onboarding-panel-reopen-after-timer-deletion-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "fab118ef87d179f346c45ba780d5764db9ba24151c816fa4ec270da834b9e6cb"
+        }
+      ]
+    },
+    "onboarding-help": {
+      "result": [
+        "DesktopSmoke",
+        "✓ both windows: pointer input at the Help column edge, native action hit-tests, aligned answers and confirmed focus",
+        "PASS: 1/1"
+      ],
+      "captures": [
+        {
+          "file": "help-panel-pointer-topic-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "2e2aa1320d0a9e453539d35de2c1bb7814f14c9bf9f6a52090655c1a6ee2d0b7"
+        },
+        {
+          "file": "help-panel-pointer-topic-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "8e310878b5b1a5c505fd3852d9452bce12947dfc09136653a8beb33ca2eca4a4"
+        },
+        {
+          "file": "help-panel-focused-topic-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "5a25634cdef83a89cd7e41410682f97ac87d0d11f454916c9d1c00d0463ba1b7"
+        },
+        {
+          "file": "help-panel-focused-topic-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "bb87299c838ed0e3da12f410560e2f69c2d7ce5231f75c231cd8accf1b3f376f"
+        },
+        {
+          "file": "help-panel-expanded-search-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "a776ca3c01a0befd614e5e6dcf0a9b768af3909a1ba38ff31d44314e900c91cc"
+        },
+        {
+          "file": "help-panel-expanded-search-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "f77e63edf554d79c6bb902cbc559db7afa2f2f8b067394281948378aa99de905"
+        },
+        {
+          "file": "help-panel-return-focus-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "c094aa17025a0fb0172944c8614fc76a2cc4d4798dca3b6b7f29f608e3337d84"
+        },
+        {
+          "file": "help-panel-return-focus-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "289a4f24e7475f87b651f4f9519d61ae6374ba0a1e337fb92a2f02fe59d0f41b"
+        },
+        {
+          "file": "help-panel-keyboard-footer-dark.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "52eb509b9ea2a97f502285d31fd7fdc68a472c2b0868e7da2fd763697c8cc9aa"
+        },
+        {
+          "file": "help-panel-keyboard-footer-light.png",
+          "width": 780,
+          "height": 1200,
+          "sha256": "4d6c9722b3018fab67ea4d13a718ebc4138ffce101befa21c4896549e7718374"
+        },
+        {
+          "file": "help-desktop-pointer-topic-dark.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "3319c1aa60d528fe6e4c7f63fbfefa150522b7a08f797090bded2663eaa78dce"
+        },
+        {
+          "file": "help-desktop-pointer-topic-light.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "4717a55b70d3815a4f2458770126f73b94f5ea1253be89134fcfad94061d46b3"
+        },
+        {
+          "file": "help-desktop-focused-topic-dark.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "be680259fe42a4186f233cb0e06802c6ed403de2bc6abee27e603871f9668a2a"
+        },
+        {
+          "file": "help-desktop-focused-topic-light.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "92bef1e95cd17f0636003814894549ad9b62b0951a2c39ced30c2a08df0d1ce6"
+        },
+        {
+          "file": "help-desktop-expanded-search-dark.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "164d70fbed5667d15b98017f354367842caa9188092bbf4aab5470a4aeab7190"
+        },
+        {
+          "file": "help-desktop-expanded-search-light.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "a9a56c78f564565c2ba4e72fa133d53dddaf0f67d07da4b3ec32e2ce999d265f"
+        },
+        {
+          "file": "help-desktop-return-focus-dark.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "be83b924ab2bbf53fe09d1249d27e85d1599c50c8a3ac8e21875a5f98b377d77"
+        },
+        {
+          "file": "help-desktop-return-focus-light.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "f8ad4ef8fbdbbeb4579bd1d930ea9ba4018679252a037b22607e83792be17917"
+        },
+        {
+          "file": "help-desktop-keyboard-footer-dark.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "126e7e9f55914687a2e5d57a11573a213990fc683168d568713cba141b80fa16"
+        },
+        {
+          "file": "help-desktop-keyboard-footer-light.png",
+          "width": 1920,
+          "height": 1336,
+          "sha256": "f3f36dfce1f20e2ac228bc7ccdd7f78e63b6798172d12629ef769b452ccd61da"
+        }
+      ]
+    },
+    "whats-new-ru": {
+      "result": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "captures": [
+        {
+          "file": "whats-new-light.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "514609d76dd41d524a5bd7af98055e4b48022c9418f79c60d9434a80cad56998"
+        },
+        {
+          "file": "whats-new-dark.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "638474705818166fb44cf6fd0ee242aa80dd8ca68bf2b45177a6185ea54c726a"
+        },
+        {
+          "file": "whats-new-light-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "b4e5fb5de2a217ce5e948c1f0d1a9c898be4f5107a72bd089942ae7af3f92c0b"
+        },
+        {
+          "file": "whats-new-dark-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "f15f143c3371fdc158749f12c4c8561f8f28880c4412dbe7f78f07ccaa2b362e"
+        }
+      ]
+    },
+    "whats-new-en": {
+      "result": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "captures": [
+        {
+          "file": "whats-new-light.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "2882873707b830a8a0d93b6cbc86e5c4927f82bfef28cadd00636e4e2ffa6713"
+        },
+        {
+          "file": "whats-new-dark.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "abaf8e08345718f173db626d1fdde959e63cdf5f845256835fc9c6cfb828daba"
+        },
+        {
+          "file": "whats-new-light-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "f4f78bee4043a21fc5a9ffd838b17f958c9eb81c9d0992efaa041c3085c7a456"
+        },
+        {
+          "file": "whats-new-dark-contrast.png",
+          "width": 860,
+          "height": 1176,
+          "sha256": "e20bb766144a62f40ffb0605a07dec4ca9f71b288170f0ec95c2de2b288398a1"
+        }
+      ]
+    }
+  }
+}
