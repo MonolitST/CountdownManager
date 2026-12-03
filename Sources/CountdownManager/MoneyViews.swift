@@ -16,6 +16,15 @@ enum MoneyOperationPresentation {
         return operation.kind == .income ? "+" + amount : amount
     }
 
+    fileprivate static func incomeInk(for scheme: ColorScheme, highContrast: Bool) -> Color {
+        if scheme == .dark {
+            return highContrast ? Color(red: 181.0 / 255, green: 231.0 / 255, blue: 191.0 / 255)
+                : Color(red: 158.0 / 255, green: 208.0 / 255, blue: 170.0 / 255)
+        }
+        return highContrast ? Color(red: 35.0 / 255, green: 74.0 / 255, blue: 53.0 / 255)
+            : Color(red: 50.0 / 255, green: 99.0 / 255, blue: 73.0 / 255)
+    }
+
     static func editableAmount(_ minorUnits: Int64) -> String {
         let fractional = minorUnits % 100
         guard fractional != 0 else { return String(minorUnits / 100) }
@@ -122,6 +131,8 @@ struct MoneyPanelView: View {
                 Text(received)
                     .fontWeight(.semibold)
                     .monospacedDigit()
+                    .foregroundStyle(totals.income > 0
+                        ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast) : Color.primary)
                     .accessibilityIdentifier("panel.money.received")
                     .uiSmokeControl(id: "panel.money.received", value: { received })
             }
@@ -310,8 +321,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                 MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses, color: accent, large: true,
                             identifier: "desktop.money.spent")
                 Divider().frame(height: 39)
-                MoneyMetric(label: AppText.string("money.received"), amount: totals.income, large: true,
-                            identifier: "desktop.money.received")
+                receivedMetric(totals.income, identifier: "desktop.money.received", large: true)
                 Divider().frame(height: 39)
                 MoneyMetric(label: AppText.string("money.balance"), amount: totals.balance, large: true, showsPositiveSign: true,
                             identifier: "desktop.money.balance")
@@ -319,12 +329,19 @@ struct MoneyDesktopView<Guidance: View>: View {
             VStack(alignment: .leading, spacing: 6) {
                 MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses, color: accent,
                             identifier: "desktop.money.spent")
-                MoneyMetric(label: AppText.string("money.received"), amount: totals.income, identifier: "desktop.money.received")
+                receivedMetric(totals.income, identifier: "desktop.money.received")
                 MoneyMetric(label: AppText.string("money.balance"), amount: totals.balance, showsPositiveSign: true,
                             identifier: "desktop.money.balance")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func receivedMetric(_ amount: Int64, identifier: String, large: Bool = false) -> some View {
+        let highContrast = accessibilitySettings.prefersHighContrast
+        let ink = amount > 0 ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast) : nil
+        return MoneyMetric(label: AppText.string("money.received"), amount: amount, color: ink, large: large,
+                           identifier: identifier)
     }
 
     private var inspector: some View {
@@ -358,14 +375,12 @@ struct MoneyDesktopView<Guidance: View>: View {
                     HStack(spacing: 12) {
                         MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses,
                                     identifier: "desktop.money.day.spent")
-                        MoneyMetric(label: AppText.string("money.received"), amount: totals.income,
-                                    identifier: "desktop.money.day.received")
+                        receivedMetric(totals.income, identifier: "desktop.money.day.received")
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses,
                                     identifier: "desktop.money.day.spent")
-                        MoneyMetric(label: AppText.string("money.received"), amount: totals.income,
-                                    identifier: "desktop.money.day.received")
+                        receivedMetric(totals.income, identifier: "desktop.money.day.received")
                     }
                 }
                 Divider()
@@ -520,6 +535,7 @@ private struct MoneyOperationList: View {
     @FocusState private var emptyFocused: Bool
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
 
     private var controlPrefix: String { surface == .mini ? "panel.money" : "desktop.money" }
 
@@ -558,6 +574,9 @@ private struct MoneyOperationList: View {
     private func row(_ operation: MoneyOperation, reader: ScrollViewProxy) -> some View {
         let title = MoneyOperationPresentation.title(operation)
         let amount = MoneyOperationPresentation.signedAmount(operation, locale: locale)
+        let highContrast = accessibilitySettings.prefersHighContrast
+        let ink = operation.kind == .income
+            ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast) : .primary
         let editID = "\(controlPrefix).edit.\(operation.id.uuidString)"
         let deleteID = "\(controlPrefix).delete.\(operation.id.uuidString)"
         return VStack(spacing: 0) {
@@ -577,6 +596,7 @@ private struct MoneyOperationList: View {
                 Text(amount)
                     .font(.system(size: 13, weight: .semibold))
                     .monospacedDigit()
+                    .foregroundStyle(ink)
                     .fixedSize()
                 rowActions(operation, title: title, amount: amount, editID: editID, deleteID: deleteID)
             }

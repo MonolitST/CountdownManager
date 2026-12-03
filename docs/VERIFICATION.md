@@ -758,6 +758,10 @@ native profile and captures both surfaces. It checks the first panel state, a re
 mini-panel trash, recovery without loss of a draft, both handoff directions, report chooser
 cancel and neighboring section selection. It checks the 960 × 640 content floor before
 capturing the minimum desktop.
+For the income accent, inspect `mini-money` and `desktop-money-today` in Light and Dark,
+each with standard and increased contrast. The received totals and incoming row amount use
+green ink, and the outgoing rows retain neutral amounts and their signs. The expense-only
+mini capture shows the neutral zero received total.
 The date-focus check starts with the AppKit date field focused, clicks a chart point and
 verifies that the displayed date changes and the field releases focus. It refocuses the
 field and checks keyboard editing before leaving it through the period selector.

@@ -1169,6 +1169,7 @@ final class DesktopSmokeRuntime {
         let first = try value(store.money.operations.first, "saved money operation")
         try require(first.note == "Кофе" && first.day == today && first.kind == .expense, "saved money fields differ")
         try await verifyMoneyEditorRecovery(in: panel, first: first)
+        try capture("mini-money-expenses-only", window: panel)
         passed.append("Native mini-panel focus, numeric editing and precise save")
 
         let income = try MoneyOperation(kind: .income, day: today, amount: 500_000, note: "Оплата за работу")
@@ -1178,8 +1179,7 @@ final class DesktopSmokeRuntime {
             let saved = await store.money.insert(operation)?.value ?? false
             try require(saved, "cannot seed isolated money operation")
         }
-        try await captureWindowThemes("mini-money", window: panel)
-        try await captureRecordsContrast("mini-money", window: panel)
+        try await captureMoneyAppearance("mini-money", window: panel)
         try await clickMoneyTrash(first.id, in: panel)
         try await wait("mini inline confirmation") { self.controls.frame("panel.money.deletion.cancel") != nil }
         try await captureWindowThemes("mini-money-deletion", window: panel)
@@ -1199,6 +1199,11 @@ final class DesktopSmokeRuntime {
         try require(screen.visibleFrame.insetBy(dx: -1, dy: -1).contains(desktop.frame),
                     "money desktop opens partially offscreen: \(desktop.frame), available \(screen.visibleFrame)")
         desktop.setContentSize(NSSize(width: 1120, height: 720))
+        try await wait("desktop Money opens today's mixed operations") {
+            self.controls.frame("desktop.money.edit.\(income.id.uuidString)") != nil
+                && self.controls.frame("desktop.money.edit.\(groceries.id.uuidString)") != nil
+        }
+        try await captureMoneyAppearance("desktop-money-today", window: desktop)
         try await verifyMoneyDateFocus(in: desktop)
         try await press("desktop.money.period.twelveMonths")
         try await captureWindowThemes("desktop-money", window: desktop)
@@ -1267,6 +1272,13 @@ final class DesktopSmokeRuntime {
         try await verifyMoneyHandoffDuringSettings(desktop: desktop, panel: panel)
         try require(store.active.isEmpty && store.records.isEmpty, "money changed events or records")
         passed.append("Visible mini trash, cancel, shared delete and neighboring sections")
+    }
+
+    private func captureMoneyAppearance(_ name: String, window: NSWindow) async throws {
+        try await captureWindowThemes(name, window: window)
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: true, reduceMotion: true)
+        defer { accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true) }
+        try await captureWindowThemes("\(name)-contrast", window: window)
     }
 
     private func verifyMoneyDateFocus(in window: NSWindow) async throws {

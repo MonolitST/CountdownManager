@@ -28,6 +28,10 @@ colors:
   today-dark: "rgb(40% 85% 65%)"
   today-contrast: "rgb(0% 32% 23%)"
   today-dark-contrast: "rgb(55% 94% 75%)"
+  income-ink: "#326349"
+  income-ink-dark: "#9ED0AA"
+  income-ink-contrast: "#234A35"
+  income-ink-dark-contrast: "#B5E7BF"
   finished: "rgb(64% 32% 0%)"
   finished-dark: "rgb(100% 70% 36%)"
   finished-contrast: "rgb(51% 24% 0%)"
@@ -175,6 +179,7 @@ A warm ivory and terracotta palette is paired with neutral graphite dark surface
 ### Secondary
 
 - **Today Green:** today's state and count, using the corresponding appearance and contrast branch.
+- **Income Ink:** sage-green amounts for income received in Money, with corresponding appearance and contrast variants.
 - **Finished Ochre:** timer completion status; the completed timer strip overlays this color at 10% opacity.
 - **Warning Ochre:** today's editor expiry explanation, separate from destructive or invalid state red.
 
@@ -280,6 +285,8 @@ summary uses Georgia for today's spending and the ordinary compact creation butt
 list scrolls below the summary and places the existing pencil and trash controls side by side.
 The desktop combines period totals and the spending chart with a day inspector. It uses
 terracotta for the selected period or point and keeps the selected point readable by label.
+Both surfaces use sage-green ink for incoming amounts and nonzero received totals.
+Operation signs and type labels distinguish income and expenses independently of color.
 The chart and day inspector have a thin resizable divider with the same pointer target and
 cursor as Events and Records. Help and First Steps use the day inspector's space and resize
 with it. The chart and its controls reflow within the left pane as its width changes.
