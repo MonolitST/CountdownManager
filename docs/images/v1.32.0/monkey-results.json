@@ -1,0 +1,45 @@
+{
+  "testedBuild": "functional candidate after the write reservation fix",
+  "nativeTestsPassed": [
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyMonkeySeed417]' passed (121.248 seconds).",
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyMonkeySeed826]' passed (147.268 seconds)."
+  ],
+  "journalCheckpoints": [
+    "Money monkey seed=417 step=1 opened mini Money from the desktop footer rows=5 expense=8536 income=8012 cents",
+    "Money monkey seed=417 step=2 filtered invalid input, then saved expense from panel.money rows=6 expense=11263 income=8012 cents",
+    "Money monkey seed=417 step=3 escaped editor deletion and canceled a dirty draft in desktop.money rows=6 expense=11263 income=8012 cents",
+    "Money monkey seed=417 step=4 cancel inline deletion in desktop.money for 74000000-0000-0000-0000-000000000002 rows=6 expense=11263 income=8012 cents",
+    "Money monkey seed=417 step=5 desktop edit converts expense to income and keeps ID rows=6 expense=8536 income=16319 cents",
+    "Money monkey seed=417 step=6 annual chart, month drill-down, day arrows and return to week rows=6 expense=8536 income=16319 cents",
+    "Money monkey seed=417 step=7 confirm inline deletion in panel.money for 74000000-0000-0000-0000-000000000002 rows=5 expense=6519 income=16319 cents",
+    "Money monkey seed=417 step=8 returned to today's chart and verified surviving IDs rows=5 expense=6519 income=16319 cents",
+    "Money monkey seed=417 step=9 checked adjacent sections and returned to Money rows=5 expense=6519 income=16319 cents",
+    "Money monkey seed=417 step=10 relaunched and read the same journal rows=5 expense=6519 income=16319 cents",
+    "Money monkey seed=826 step=1 opened mini Money from the desktop footer rows=5 expense=8554 income=8012 cents",
+    "Money monkey seed=826 step=2 filtered invalid input, then saved expense from desktop.money rows=6 expense=12190 income=8012 cents",
+    "Money monkey seed=826 step=3 escaped editor deletion and canceled a dirty draft in panel.money rows=6 expense=12190 income=8012 cents",
+    "Money monkey seed=826 step=4 cancel inline deletion in panel.money for 74000000-0000-0000-0000-000000000001 rows=6 expense=12190 income=8012 cents",
+    "Money monkey seed=826 step=5 desktop edit converts expense to income and keeps ID rows=6 expense=8554 income=16319 cents",
+    "Money monkey seed=826 step=6 confirm inline deletion in desktop.money for 74000000-0000-0000-0000-000000000001 rows=5 expense=6528 income=16319 cents",
+    "Money monkey seed=826 step=7 annual chart, month drill-down, day arrows and return to week rows=5 expense=6528 income=16319 cents",
+    "Money monkey seed=826 step=8 returned to today's chart and verified surviving IDs rows=5 expense=6528 income=16319 cents",
+    "Money monkey seed=826 step=9 checked adjacent sections and returned to Money rows=5 expense=6528 income=16319 cents",
+    "Money monkey seed=826 step=10 relaunched and read the same journal rows=5 expense=6528 income=16319 cents"
+  ],
+  "isolatedStorage": {
+    "stateTransitions": 2280,
+    "interprocessWriteRaces": 64,
+    "results": [
+      "PASS seed=40971 civilToday=2026-12-3 steps=380 durableChecks=381 errorChecks=158 periodOracles=196 rows=90 actions=[damaged-file:28,duplicate:18,edit:36,external-conflict:20,future:13,future-edit:26,insert:79,nonregular-file:24,reload:33,remove:32,same-process-race:23,stale-edit:14,stale-remove:15]",
+      "PASS seed=20261203 civilToday=2024-2-29 steps=380 durableChecks=381 errorChecks=161 periodOracles=168 rows=87 actions=[damaged-file:17,duplicate:26,edit:35,external-conflict:24,future:22,future-edit:18,insert:79,nonregular-file:24,reload:33,remove:38,same-process-race:22,stale-edit:14,stale-remove:16]",
+      "PASS seed=99991 civilToday=2026-1-1 steps=380 durableChecks=381 errorChecks=154 periodOracles=208 rows=64 actions=[damaged-file:18,duplicate:14,edit:35,external-conflict:18,future:23,future-edit:20,insert:72,nonregular-file:18,reload:41,remove:41,same-process-race:15,stale-edit:22,stale-remove:21]",
+      "PASS seed=3102026 civilToday=2024-3-10 steps=380 durableChecks=381 errorChecks=173 periodOracles=192 rows=69 actions=[damaged-file:28,duplicate:21,edit:31,external-conflict:27,future:13,future-edit:14,insert:60,nonregular-file:22,reload:36,remove:40,same-process-race:22,stale-edit:26,stale-remove:22]",
+      "PASS seed=20241103 civilToday=2024-11-3 steps=380 durableChecks=381 errorChecks=157 periodOracles=220 rows=70 actions=[damaged-file:20,duplicate:19,edit:38,external-conflict:12,future:14,future-edit:31,insert:67,nonregular-file:17,reload:38,remove:32,same-process-race:23,stale-edit:21,stale-remove:23]",
+      "PASS seed=731413 civilToday=2025-3-1 steps=380 durableChecks=381 errorChecks=144 periodOracles=196 rows=84 actions=[damaged-file:21,duplicate:14,edit:38,external-conflict:23,future:19,future-edit:19,insert:82,nonregular-file:18,reload:30,remove:44,same-process-race:23,stale-edit:15,stale-remove:15]",
+      "PASS blocked-parent retry commits exactly once",
+      "PASS 192 synchronous reservations (64 insert/update/remove each); 192 same-owner competing writes denied before yielding",
+      "PASS amount parses: 2304 valid generated amounts, 18432 invalid checks, 2304 ru_RU format round trips",
+      "PASS 64 simultaneous writer pairs across real processes (32 existing, 32 absent), 64 commits/64 conflicts, winning IDs: {'a': 35, 'b': 29}"
+    ]
+  }
+}

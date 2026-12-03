@@ -2,17 +2,16 @@
 
 ## Current published release
 
-[Countdown Manager 1.31.0 / build 60](https://github.com/MonolitST/CountdownManager/releases/tag/v1.31.0)
+[Countdown Manager 1.32.0 / build 61](https://github.com/MonolitST/CountdownManager/releases/tag/v1.32.0)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-02 Moscow time. It adds First Steps, searchable Help and contextual hints in both windows.
-[Release status](releases/v1.31.0.md) and [release notes](releases/v1.31.0-notes.md).
+2026-12-03 Moscow time. It adds the Money journal, spending charts and monthly PDF reports.
+[Release status](releases/v1.32.0.md) and [release notes](releases/v1.32.0-notes.md).
 
-The annotated tag targets reviewed main commit `0de55df06ea4fb93b1d2e707c94d4cfc0977c811`.
-[Public verification](images/v1.31.0/publication.json) and
-[package evidence](images/v1.31.0/PROVENANCE.md) record the signed assets and README.
-The verified previous release, 1.30.1 / build 59, was left running for the owner to update.
-At the end of cleanup, the installed and running 1.31.0 matched the public package.
-[Handoff](images/v1.31.0/handoff.json).
+The annotated tag targets reviewed main commit `0ff46f950653f6497ce0a15553ed0dba3ae270e7`.
+[Public verification](images/v1.32.0/publication.json) and
+[package evidence](images/v1.32.0/PROVENANCE.md) record the signed assets and README.
+The verified previous release, 1.31.0 / build 60, was left running for the owner's manual update.
+[Handoff](images/v1.32.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
