@@ -1,0 +1,61 @@
+{
+  "status": "passed",
+  "version": "1.32.0",
+  "build": "61",
+  "archiveSHA256": "7a6e72720ff782e3101b823c543dee761af815d4c3e0cf7b99439c902f8f505c",
+  "archiveBytes": 8962271,
+  "feedSHA256": "3e423ead716b5969da87dffbbcdc77ad9fdf3b2fa38e8a2f45b7929a7de3b1e6",
+  "feedBytes": 3144,
+  "feedSignedBytes": 3000,
+  "executableSHA256": "54117e6227e87d7490c8d4827d477f7f3231287535c5e91079bdd0112c43af9e",
+  "publicKeySHA256": "327e6e5300e230c81fc087b79bb529dae667723cefd319a4c706fb57562a80b2",
+  "archiveURL": "https://github.com/MonolitST/CountdownManager/releases/download/v1.32.0/CountdownManager-1.32.0-61.zip",
+  "stableFeedURL": "https://github.com/MonolitST/CountdownManager/releases/latest/download/appcast.xml",
+  "bundleEntriesCompared": 174,
+  "architecture": "arm64",
+  "minimumSystemVersion": "13.0",
+  "embeddedNotesSHA256": "25cbfd5673f5317b3a0ccc93c02d5798274c9e7790fb9118a6475a75df7616be",
+  "nativeBuildProvenance": {
+    "schemaVersion": 1,
+    "styleVersion": "native-calendar-graphite-v2",
+    "contractSHA256": "1f1b22ae1ab29aa2005f5ca1772c8d2d6ca3b31cb0aa42ef46ee80a2c17361e3",
+    "sourceAuthoritySHA256": {
+      "docs/PRODUCT.md": "91630c1059a4c8a399dd8fea2031eae3462a089edb353d643c993af0b4d84671",
+      "DESIGN.md": "64100e8f7626cc3c68d32688ddf120741a322f06609962674137b88df2c7d753",
+      "Sources/CountdownManager/AuroraInstrument.swift": "eb4ed5df0af6bfd35442e13f5a8a71b822fec064ccd3ff4cef256b40ecd09129"
+    },
+    "compilerSDK": {
+      "path": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+      "version": "27.2",
+      "canonicalName": "macosx27.2"
+    },
+    "swiftToolchain": {
+      "executable": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend",
+      "version": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\nTarget: arm64-apple-macosx27.2.0\nswift-driver version: 1.168.6"
+    },
+    "linkedCompatibility": "13.0",
+    "deploymentTarget": "13.0",
+    "createdAtUTC": "2026-12-03T09:04:03.949104+00:00",
+    "application": {
+      "identifier": "local.countdownmanager.app",
+      "version": "1.32.0",
+      "build": "61",
+      "executable": "CountdownManager"
+    },
+    "linkedMachO": [
+      {
+        "architecture": "thin",
+        "command": "LC_BUILD_VERSION",
+        "platform": "1",
+        "minos": "13.0",
+        "sdk": "13.0"
+      }
+    ],
+    "renderedAppearanceVerified": false
+  },
+  "deepStrictCodesignPassed": true,
+  "exactFeedBoundaryVerified": true,
+  "modifiedPayloadsRejected": true,
+  "extractedBytesModesAndSymlinksMatch": true,
+  "buildSourceCommit": "7dbf7fb6317f922433f76d68958977af810b8ab9"
+}
