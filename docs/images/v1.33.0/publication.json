@@ -1,0 +1,31 @@
+{
+  "status": "published",
+  "publishedDateMoscow": "2026-12-04",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.33.0",
+  "latestLabelObservedInGitHub": true,
+  "tagTarget": "4e30a28ccb8203b476e7791e8608795fbb598422",
+  "defaultBranchREADMEBytesMatch": true,
+  "defaultBranchImagesRendered": true,
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "17ebd384ebefad55f6088fa31bc7815a465921abefac334a7762a8a132e6d195",
+      "bytes": 146815
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "49de8f0835e1cf078a70a9ad651396c3eeef3d6324f967a95b8ff7ce2ca43344",
+      "bytes": 9163698
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "47add6be6f6333a2f5552ebd6fc2e774f13180c747b17c99d9421708e30d2126",
+      "bytes": 3355
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "47add6be6f6333a2f5552ebd6fc2e774f13180c747b17c99d9421708e30d2126",
+      "bytes": 3355
+    }
+  }
+}
