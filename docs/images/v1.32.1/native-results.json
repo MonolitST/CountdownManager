@@ -1,0 +1,149 @@
+{
+  "executableSHA256": "6bbc6a706eaba306a5ee659e3b3a3797ccca4417afa8287257ffed22cf3d0760",
+  "fastVerification": "passed",
+  "isolatedLaunchServicesRuns": {
+    "help": {
+      "result": [
+        "DesktopSmoke",
+        "✓ panel: Money Help search, context order, native Cancel focus, and desktop Chart/Help split behavior",
+        "✓ panel: Money First Steps replays in place, restores the choice on Cancel and completes on a durable Save",
+        "✓ desktop: Money Help search, context order, native Cancel focus, and desktop Chart/Help split behavior",
+        "✓ desktop: Money First Steps replays in place, restores the choice on Cancel and completes on a durable Save",
+        "✓ both windows: pointer input at the Help column edge, native action hit-tests, aligned answers and confirmed focus",
+        "PASS: 5/5"
+      ],
+      "captureManifest": {
+        "applicationBuild": "62",
+        "applicationVersion": "1.32.1",
+        "captures": [
+          {
+            "appearanceName": "NSAppearanceNameDarkAqua",
+            "canBecomeKey": true,
+            "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+            "colorSchemeOverride": "dark",
+            "file": "desktop-money-help-dark.png",
+            "fixture": {
+              "data": "Isolated synthetic profile",
+              "focus": "footer Help button after Escape",
+              "scenario": "onboarding-help"
+            },
+            "height": 1336,
+            "highContrast": false,
+            "isKeyWindow": true,
+            "observationUptime": 389060.703342375,
+            "reduceMotion": true,
+            "scale": 2,
+            "width": 1920
+          }
+        ],
+        "executableSHA256": "6bbc6a706eaba306a5ee659e3b3a3797ccca4417afa8287257ffed22cf3d0760",
+        "helpAcceptance": {
+          "answerAlignment": "passed",
+          "buttonPadding": "AppKit host and native button hit tests outside title; native target/action passed",
+          "keyboardFocusReturn": "passed",
+          "topicPointerEvents": "passed",
+          "visualAcceptance": "pending review",
+          "visualCriteria": "Both widths and themes: common leading edge, focus indicated by a tinted surface"
+        },
+        "scope": "Countdown Manager onboarding Help acceptance",
+        "syntheticData": true
+      }
+    },
+    "mini": {
+      "result": [
+        "DesktopSmoke",
+        "✓ first mini-panel opening: 30 minutes selected with no timer preset focused",
+        "✓ native pointer events reach the mini Help topic edge; AppKit hit-testing locates its action bezel",
+        "✓ fresh marked profile: quiet background launch and first panel entry; Cancel restores the choices; Save teaches and completes once across both surfaces",
+        "PASS: 3/3"
+      ],
+      "captureManifest": {
+        "applicationBuild": "62",
+        "applicationVersion": "1.32.1",
+        "captures": [
+          {
+            "appearanceName": "NSAppearanceNameAqua",
+            "canBecomeKey": true,
+            "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+            "colorSchemeOverride": "light",
+            "file": "mini-first-steps-light.png",
+            "fixture": {
+              "data": "Isolated synthetic profile",
+              "scenario": "onboarding-mini"
+            },
+            "height": 1200,
+            "highContrast": false,
+            "isKeyWindow": true,
+            "observationUptime": 389064.6105709167,
+            "reduceMotion": true,
+            "scale": 2,
+            "width": 780
+          }
+        ],
+        "executableSHA256": "6bbc6a706eaba306a5ee659e3b3a3797ccca4417afa8287257ffed22cf3d0760",
+        "scope": "Unreleased native desktop implementation; retained AppKit window render, not external desktop capture",
+        "syntheticData": true
+      }
+    },
+    "whats-new": {
+      "result": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "captureManifest": {
+        "applicationBuild": "62",
+        "applicationVersion": "1.32.1",
+        "captures": [
+          {
+            "appearanceName": "NSAppearanceNameDarkAqua",
+            "canBecomeKey": true,
+            "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+            "colorSchemeOverride": "dark",
+            "file": "whats-new-ru-dark.png",
+            "height": 1176,
+            "highContrast": false,
+            "isKeyWindow": true,
+            "observationUptime": 389068.15637237503,
+            "reduceMotion": true,
+            "scale": 2,
+            "width": 860
+          }
+        ],
+        "executableSHA256": "6bbc6a706eaba306a5ee659e3b3a3797ccca4417afa8287257ffed22cf3d0760",
+        "scope": "Unreleased native desktop implementation; retained AppKit window render, not external desktop capture",
+        "syntheticData": true
+      }
+    },
+    "whats-new-en": {
+      "result": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "captureManifest": {
+        "applicationBuild": "62",
+        "applicationVersion": "1.32.1",
+        "captures": [
+          {
+            "appearanceName": "NSAppearanceNameAqua",
+            "canBecomeKey": true,
+            "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+            "colorSchemeOverride": "light",
+            "file": "whats-new-en-light.png",
+            "height": 1176,
+            "highContrast": false,
+            "isKeyWindow": true,
+            "observationUptime": 389072.0601374167,
+            "reduceMotion": true,
+            "scale": 2,
+            "width": 860
+          }
+        ],
+        "executableSHA256": "6bbc6a706eaba306a5ee659e3b3a3797ccca4417afa8287257ffed22cf3d0760",
+        "scope": "Unreleased native desktop implementation; retained AppKit window render, not external desktop capture",
+        "syntheticData": true
+      }
+    }
+  }
+}
