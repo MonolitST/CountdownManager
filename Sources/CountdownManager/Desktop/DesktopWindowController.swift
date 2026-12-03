@@ -2,6 +2,23 @@ import AppKit
 import SwiftUI
 import CountdownCore
 
+private final class DesktopWindow: NSWindow {
+    override func sendEvent(_ event: NSEvent) {
+        super.sendEvent(event)
+        switch event.type {
+        case .mouseMoved, .mouseEntered, .cursorUpdate:
+            guard isKeyWindow, attachedSheet == nil, let contentView else { return }
+            let location = mouseLocationOutsideOfEventStream
+            let point = contentView.superview?.convert(location, from: nil) ?? location
+            // SwiftUI's cursor handling can replace a cursor set by a hosted view during dispatch.
+            // Apply the grip cursor after the native event, only when the grip owns this point.
+            (contentView.hitTest(point) as? DesktopDividerGripView)?.applyResizeCursor()
+        default:
+            break
+        }
+    }
+}
+
 @MainActor
 final class DesktopWindowController: NSWindowController, NSWindowDelegate {
     static let minimumContentSize = NSSize(width: 960, height: 640)
@@ -26,7 +43,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate {
         // The hosted view supplies the agreed minimum. Leave the actual window
         // bounds to AppKit so an intrinsic fitting pass cannot move controls offscreen.
         hostingController.sizingOptions = [.minSize]
-        let window = NSWindow(
+        let window = DesktopWindow(
             contentRect: NSRect(origin: .zero, size: Self.initialContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -38,6 +55,7 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate {
         super.init(window: window)
         hostingController.rootView.registerPasteAction = { [weak self] action in self?.pasteAction = action }
         window.contentViewController = hostingController
+        window.acceptsMouseMovedEvents = true
         window.contentMinSize = Self.minimumContentSize
         window.setContentSize(Self.initialContentSize)
         window.delegate = self

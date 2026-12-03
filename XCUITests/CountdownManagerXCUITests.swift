@@ -2794,6 +2794,76 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(saved.last?["isCompleted"] as? Bool, false)
     }
 
+    func testDesktopDividerHoverAndDragAcrossSections() throws {
+        try configureMoneyDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let resizeCursor: NSCursor
+        if #available(macOS 15, *) { resizeCursor = .columnResize }
+        else { resizeCursor = .resizeLeftRight }
+        let resizeImage = try XCTUnwrap(resizeCursor.image.tiffRepresentation)
+        var plannerDividerX: CGFloat?
+
+        for section in ["Записи", "Деньги", "События"] {
+            desktop.radioButtons[section].click()
+            let splitIdentifier = section == "Деньги" ? "desktop.money.split" : "desktop.planner.split"
+            let splitter = desktop.splitGroups[splitIdentifier].splitters.firstMatch
+            XCTAssertTrue(splitter.waitForExistence(timeout: 3), "Missing divider in \(section)")
+            if section == "Деньги", let plannerDividerX {
+                let frame = desktop.frame
+                XCTAssertGreaterThan(abs(splitter.frame.midX - plannerDividerX), 12,
+                                     "The fixture must have distinct planner and Money divider positions")
+                let hiddenDivider = desktop.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(
+                    dx: plannerDividerX - frame.minX, dy: splitter.frame.midY - frame.minY
+                ))
+                hiddenDivider.hover()
+                assertSystemCursor(resizeImage, matches: false, section: section, coordinate: hiddenDivider)
+            }
+
+            // Start outside the divider on each side so the window server delivers both entries.
+            for side in [-1.0, 1.0] {
+                let mid = splitter.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                let outside = mid.withOffset(CGVector(dx: 18 * side, dy: 0))
+                outside.hover()
+                assertSystemCursor(resizeImage, matches: false, section: section, coordinate: outside)
+                let inside = mid.withOffset(CGVector(dx: 5 * side, dy: 0))
+                inside.hover()
+                assertSystemCursor(resizeImage, matches: true, section: section, coordinate: inside)
+                outside.hover()
+                assertSystemCursor(resizeImage, matches: false, section: section, coordinate: outside)
+            }
+
+            let originalX = splitter.frame.midX
+            let dragDistance = originalX > desktop.frame.midX ? -36.0 : 36.0
+            let start = splitter.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .withOffset(CGVector(dx: 5, dy: 0))
+            start.click(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: dragDistance, dy: 0)))
+            let moved = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                abs(splitter.frame.midX - originalX) > 20
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 3), .completed,
+                           "Dragging from the expanded hit band did not resize \(section)")
+            if section == "Записи" { plannerDividerX = splitter.frame.midX }
+        }
+    }
+
+    private func assertSystemCursor(_ image: Data, matches: Bool, section: String, coordinate: XCUICoordinate,
+                                    file: StaticString = #filePath, line: UInt = #line) {
+        let target = coordinate.screenPoint
+        let cursorSettled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard let position = CGEvent(source: nil)?.location,
+                  abs(position.x - target.x) <= 1, abs(position.y - target.y) <= 1,
+                  let data = NSCursor.currentSystem?.image.tiffRepresentation else { return false }
+            return (data == image) == matches
+        }, object: nil)
+        if XCTWaiter.wait(for: [cursorSettled], timeout: 2) != .completed {
+            let actual = NSCursor.currentSystem
+            XCTFail("Incorrect divider cursor in \(section) at target \(target) "
+                    + "with system pointer \(CGEvent(source: nil)?.location ?? .zero), "
+                    + "cursor size \(actual?.image.size ?? .zero), hotspot \(actual?.hotSpot ?? .zero)",
+                    file: file, line: line)
+        }
+    }
+
     func testDesktopGridListTransitionRetainsSelectionAndSplit() throws {
         let identifiers = try writeDesktopMotionFixture()
         let original = try Data(contentsOf: dataURL)

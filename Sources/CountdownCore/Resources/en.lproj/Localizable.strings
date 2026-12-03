@@ -457,10 +457,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyHeading" = "Money";
-"whatsNew.moneyText" = "Track ruble expenses and income. Open Money in the menu-bar panel to see today's totals and add a transaction.";
-"whatsNew.moneyReportsHeading" = "Spending Charts and PDF Reports";
-"whatsNew.moneyReportsText" = "See spending by day or month in the main window. Use PDF Report to save a summary and transactions for a selected month.";
+"whatsNew.dividerHeading" = "Resizable Desktop Panes";
+"whatsNew.dividerText" = "The pointer shows a horizontal resize cursor over the divider in Events, Records, and Money. Drag it to adjust the width of the right pane.";
+"whatsNew.moneyHelpHeading" = "Money in First Steps and Help";
+"whatsNew.moneyHelpText" = "Record an expense or income from First Steps. Help explains transactions, spending charts, and monthly PDF reports. In the main window, the chart remains usable beside Help.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
@@ -513,6 +513,8 @@
 
 "onboarding.action.countdown" = "Countdown to a Date";
 "onboarding.action.countdownDetail" = "Trip, deadline, or appointment";
+"onboarding.action.money" = "Record an Expense or Income";
+"onboarding.action.moneyDetail" = "Amount in rubles and date";
 "onboarding.action.record" = "Note or Checklist";
 "onboarding.action.recordDetail" = "A record without a date";
 "onboarding.action.timer" = "Short Timer";
@@ -527,6 +529,15 @@
 "onboarding.help.countdown.message" = "In Events, use + or the Add Event button below. Enter a title, choose a date, and save. Select the star to show the countdown in the menu bar.";
 "onboarding.help.countdown.title" = "Count Down to a Date";
 "onboarding.help.firstSteps" = "First Steps";
+"onboarding.help.money.keywords" = "money cash spending expense income remove delete edit amount ledger";
+"onboarding.help.money.message" = "Open Money and click + in the mini panel or Add Transaction in the main window. Choose Expense or Income, enter the amount and date, and save. To make a change, click the pencil next to the transaction. To delete it, click the trash icon and confirm.";
+"onboarding.help.money.title" = "Add or Correct a Transaction";
+"onboarding.help.moneyChart.keywords" = "money spending spent chart graph week month year history";
+"onboarding.help.moneyChart.message" = "Money in the mini panel shows what you spent today. In the main window, open Money and select a day on the chart. For 12 months, select a month first. Close Help to see the selected day’s transactions.";
+"onboarding.help.moneyChart.title" = "See Spending for a Day";
+"onboarding.help.moneyReport.keywords" = "money spending statement export totals file PDF";
+"onboarding.help.moneyReport.message" = "Open Money in the main window, click PDF Report, and select a month. Click Save PDF… and choose where to save the file with that month’s totals and transactions.";
+"onboarding.help.moneyReport.title" = "Save a Monthly PDF Report";
 "onboarding.help.noResults" = "No help topics match your search.";
 "onboarding.help.openTimer" = "Go to Timer";
 "onboarding.help.record.keywords" = "note record checklist check-list shopping groceries to-do undated";

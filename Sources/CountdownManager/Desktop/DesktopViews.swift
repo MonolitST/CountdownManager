@@ -151,8 +151,8 @@ struct DesktopRootView: View {
     }
     private var showingSettings: Bool { presentedSheet == .settings }
     private var showsFirstSteps: Bool {
-        !browsingMoney && !editorSession.hasActiveEditor && !store.hasPendingPersistence
-            && (store.eventCreationIsAvailable || store.recordCreationIsAvailable)
+        !editorSession.hasActiveEditor && !store.hasPendingPersistence
+            && (browsingMoney || store.eventCreationIsAvailable || store.recordCreationIsAvailable)
             && onboarding.showsFirstSteps(on: .desktop)
     }
     private var coversInspector: Bool { showingOnboardingHelp || showsFirstSteps }
@@ -164,6 +164,7 @@ struct DesktopRootView: View {
               presentedSheet == nil, !showingAttachmentReader else { return actions }
         if store.eventCreationIsAvailable { actions.insert(.countdown) }
         if store.recordCreationIsAvailable { actions.insert(.record) }
+        if canBeginMoneyTask { actions.insert(.money) }
         return actions
     }
     private var sheetPresentation: Binding<Bool> {
@@ -403,6 +404,7 @@ struct DesktopRootView: View {
                 )
                 .frame(minWidth: minimum, maxWidth: maximum)
                 .layoutPriority(1)
+                .background { DesktopDividerAnchor(target: .planner) }
                 .uiSmokeControl(id: "desktop.overview")
                 ZStack {
                     savedInspector(collection, records: records)
@@ -410,41 +412,42 @@ struct DesktopRootView: View {
                         .disabled(coversInspector)
                         .allowsHitTesting(!coversInspector)
                         .accessibilityHidden(coversInspector)
-                    if showingOnboardingHelp && !browsingMoney {
-                        OnboardingHelpView(onDesktop: true, state: $onboardingHelpState,
-                            isActive: presentedSheet == nil, enabledActions: onboardingActions,
-                            choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp)
-                    } else if showsFirstSteps {
-                        OnboardingFirstStepsView(onDesktop: true, isActive: presentedSheet == nil && !sheetIsClosing,
-                            isReplay: onboarding.isReplaying(on: .desktop), enabledActions: onboardingActions,
-                            focusRequest: $onboardingFirstStepFocus, choose: chooseOnboardingAction) {
-                            onboardingFirstStepFocus = nil
-                            onboarding.skipFirstSteps()
-                        }
-                    }
+                    if !browsingMoney { inspectorGuidance(in: section) }
                 }
                 .frame(minWidth: minimum, maxWidth: maximum)
             }
-            .overlay { DesktopDividerGrip() }
+            .overlay { DesktopDividerGrip(target: .planner, isEnabled: !browsingMoney && canResizeDesktopSplit) }
             .uiSmokeControl(id: "desktop.split")
         }
     }
 
-    private var moneyContent: some View {
-        ZStack(alignment: .trailing) {
-            MoneyDesktopView(store: store.money, today: store.today, canMutate: canUseMoneyActions,
-                selectedDay: $moneyDay, edit: beginMoneyEditor,
-                dismissals: moneyHandoff?.leavingDesktop.eraseToAnyPublisher())
-                .disabled(showingOnboardingHelp)
-                .accessibilityHidden(showingOnboardingHelp)
-            if browsingMoney && showingOnboardingHelp {
-                OnboardingHelpView(onDesktop: true, state: $onboardingHelpState,
-                    isActive: presentedSheet == nil, enabledActions: onboardingActions,
-                    choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp)
-                    .frame(width: 360)
-                    .frame(maxHeight: .infinity)
-                    .background(AuroraPanelCanvas())
+    private var canResizeDesktopSplit: Bool {
+        presentedSheet == nil && !showingAttachmentReader
+    }
+
+    @ViewBuilder private func inspectorGuidance(in activeSection: PlannerSection) -> some View {
+        if showingOnboardingHelp {
+            OnboardingHelpView(onDesktop: true, money: store.money, state: $onboardingHelpState,
+                isActive: presentedSheet == nil, enabledActions: onboardingActions,
+                choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp,
+                activeSection: activeSection)
+        } else if showsFirstSteps {
+            OnboardingFirstStepsView(onDesktop: true, money: store.money,
+                isActive: presentedSheet == nil && !sheetIsClosing,
+                isReplay: onboarding.isReplaying(on: .desktop), enabledActions: onboardingActions,
+                focusRequest: $onboardingFirstStepFocus, choose: chooseOnboardingAction) {
+                onboardingFirstStepFocus = nil
+                onboarding.skipFirstSteps()
             }
+        }
+    }
+
+    private var moneyContent: some View {
+        MoneyDesktopView(store: store.money, today: store.today, canMutate: canUseMoneyActions,
+            selectedDay: $moneyDay, edit: { beginMoneyEditor($0) },
+            dismissals: moneyHandoff?.leavingDesktop.eraseToAnyPublisher(),
+            showsGuidance: browsingMoney && coversInspector, canResize: browsingMoney && canResizeDesktopSplit) {
+            inspectorGuidance(in: .money)
         }
     }
 
@@ -705,20 +708,26 @@ struct DesktopRootView: View {
         section = nextSection
     }
 
-    private var canUseMoneyActions: Bool {
-        browsingMoney && canBrowseSelection && !showingOnboardingHelp
+    private var canBeginMoneyTask: Bool {
+        canBrowseSelection
             && !editorSession.hasActiveEditor && !isProcessingActions && pendingActions.isEmpty
     }
 
-    private func beginMoneyEditor(_ operation: MoneyOperation?) {
+    private var canUseMoneyActions: Bool { browsingMoney && canBeginMoneyTask }
+
+    private func beginMoneyEditor(_ operation: MoneyOperation?, defaultDay: Day? = nil) {
         guard canUseMoneyActions, store.money.canMutate, editorSession.beginDesktopEditor() else { return }
         editingMoney = operation
-        moneyEditorDay = operation?.day ?? moneyDay ?? store.today
+        moneyEditorDay = operation?.day ?? defaultDay ?? moneyDay ?? store.today
         presentedSheet = .moneyEditor
     }
 
     private func moneySaved(_ operation: MoneyOperation) {
         moneyDay = operation.day
+        onboardingEditorReturn = nil
+        onboardingFirstStepFocus = nil
+        closeOnboardingHelp()
+        onboarding.finishFirstSteps()
         dismissSheet()
     }
 
@@ -823,7 +832,6 @@ struct DesktopRootView: View {
     }
 
     private func replayOnboarding() {
-        browsingMoney = false
         onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: .countdown)
         closeOnboardingHelp()
         onboarding.replayFirstSteps(on: .desktop)
@@ -843,6 +851,10 @@ struct DesktopRootView: View {
             browsingMoney = false
             section = .records
             beginRecordEditor()
+        case .money:
+            guard store.money.canMutate else { return }
+            browsingMoney = true
+            beginMoneyEditor(nil, defaultDay: origin == .money ? nil : store.today)
         case .timer:
             guard canSwitchToPanel, switchToPanel(.timerLesson) else { return }
             closeOnboardingHelp()
@@ -852,19 +864,22 @@ struct DesktopRootView: View {
         if editorSession.desktopIsPresented {
             onboardingEditorReturn = OnboardingEditorReturn(section: origin, firstStep: firstStep)
         } else {
-            if origin == .money { browsingMoney = true }
-            else { section = origin }
+            restoreOnboardingSection(origin)
         }
     }
 
     private func restoreOnboardingEditorOrigin() {
         guard let editorReturn = onboardingEditorReturn else { return }
         onboardingEditorReturn = nil
-        if editorReturn.section == .money { browsingMoney = true }
-        else { section = editorReturn.section }
+        restoreOnboardingSection(editorReturn.section)
         if let firstStep = editorReturn.firstStep, onboarding.isOpen(on: .desktop) {
             onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: firstStep)
         }
+    }
+
+    private func restoreOnboardingSection(_ origin: PlannerSection) {
+        browsingMoney = origin == .money
+        if origin != .money { section = origin }
     }
 
     private func switchSurfaceToPanel() {

@@ -1357,8 +1357,15 @@ final class DesktopSmokeRuntime {
 
     private func clickMoneyTrash(_ id: UUID, in panel: NSWindow) async throws {
         let control = "panel.money.delete.\(id.uuidString)"
-        try await wait("visible mini trash target") {
-            panel.isKeyWindow && self.controls.entries[control]?.isEnabled == true
+        do {
+            try await wait("visible mini trash target") {
+                panel.isKeyWindow && self.controls.entries[control]?.isEnabled == true
+            }
+        } catch {
+            let entry = controls.entries[control]
+            throw Failure("visible mini trash target: key=\(panel.isKeyWindow), visible=\(panel.isVisible), "
+                          + "control=\(String(describing: entry?.isEnabled)), journalReady=\(store.money.canMutate), "
+                          + "editorActive=\(editorSession.hasActiveEditor)")
         }
         let root = try value(panel.contentView, "mini money root")
         let frame = try value(controls.frame(control), "mini money trash frame")
@@ -2604,8 +2611,8 @@ final class DesktopSmokeRuntime {
         }
         let window = try value(isDesktop ? desktopWindow() : panelWindow(), "first onboarding window")
         if isDesktop { window.setContentSize(NSSize(width: 1120, height: 720)) }
-        try await wait("three onboarding choices laid out on \(surface)") {
-            ["countdown", "record", "timer", "dismiss"].allSatisfy {
+        try await wait("onboarding choices laid out on \(surface)") {
+            ["countdown", "record", "timer", "money", "dismiss"].allSatisfy {
                 self.controls.frame("\(surface).onboarding.firstSteps.\($0)") != nil
             }
         }
@@ -2624,6 +2631,7 @@ final class DesktopSmokeRuntime {
             try require(focusedPreset == "none", "inactive timer took focus on first mini-panel opening: \(focusedPreset)")
             passed.append("first mini-panel opening: 30 minutes selected with no timer preset focused")
         }
+        try await verifyMoneyFirstStepCancel(on: surface, returningTo: .events)
         try await verifyOnboardingCancel(on: surface)
 
         if isDesktop {
@@ -2656,13 +2664,147 @@ final class DesktopSmokeRuntime {
         try await wait("mini-panel is ready for Help input") { self.panelWindow()?.isKeyWindow == true }
         let mini = try value(panelWindow(), "Help mini-panel")
         try await exerciseOnboardingHelp("panel", in: mini)
+        try await verifyMoneyHelp(on: "panel", in: mini)
+        try await verifyMoneyFirstStepSave(on: "panel", in: mini)
+        try await press("panel.section.events")
         try await press("desktop.open")
         try await wait("desktop is ready for Help input") { self.desktopWindow()?.isKeyWindow == true }
         let desktop = try value(desktopWindow(), "Help desktop")
-        desktop.setContentSize(NSSize(width: 960, height: 640))
+        // Fit the three simultaneously expanded articles at the narrowest column width.
+        desktop.setContentSize(NSSize(width: 960, height: 760))
         try await exerciseOnboardingHelp("desktop", in: desktop)
+        let minimum = DesktopWindowController.minimumContentSize
+        desktop.setContentSize(minimum)
+        try await wait("Help opens at the minimum window size") { desktop.contentView?.bounds.size == minimum }
+        try await verifyMoneyHelp(on: "desktop", in: desktop)
+        try await verifyMoneyFirstStepSave(on: "desktop", in: desktop)
         try require(store.active.isEmpty && store.records.isEmpty, "help acceptance wrote a saved item")
         passed.append("both windows: pointer input at the Help column edge, native action hit-tests, aligned answers and confirmed focus")
+    }
+
+    private func verifyMoneyHelp(on surface: String, in window: NSWindow) async throws {
+        let help = "\(surface).onboarding.help"
+        let topic = "\(help).topic"
+        let action = "\(help).open.money"
+        let isDesktop = surface == "desktop"
+        let operationsBefore = store.money.operations
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let originalBytes = try? Data(contentsOf: journal)
+        try await press(help)
+        try await filterHelp(help, to: .money, query: "удалить", in: window)
+        try await clickHelpTopic(.money, help: help, in: window)
+        try await activateHitTestedHelpButton(action, help: help, in: window)
+        try await expect("money.editor.date", MoneyChartPoint.key(store.today))
+        try await press("money.editor.cancel")
+        try await wait("Money Help returns to the original section, search and native action after Cancel") {
+            !self.editorSession.hasActiveEditor && window.attachedSheet == nil
+                && self.controls.value("\(surface).section") == "events"
+                && (window.firstResponder as? NSButton)?.accessibilityIdentifier() == action
+        }
+        try await expect("\(help).search", "удалить")
+        try await expect("\(topic).money", "expanded")
+        try require(store.money.operations == operationsBefore && (try? Data(contentsOf: journal)) == originalBytes,
+                    "Cancel from Money Help changed the journal")
+        try await press("\(help).dismiss")
+        try await press("\(surface).section.money")
+
+        let overview = "desktop.money.overview"
+        var overviewWidth: CGFloat?
+        if isDesktop {
+            try await press("desktop.money.period.thirtyDays")
+            overviewWidth = try await helpInputFrame(overview, in: window).width
+            try await captureWindowThemes("money-desktop-help-closed", window: window)
+        }
+        try await press(help)
+        let topMoney = try await helpInputFrame("\(topic).money", in: window)
+        let timer = try await helpInputFrame("\(topic).timer", in: window)
+        try require(topMoney.midY < timer.midY, "Money Help did not prioritize the current section")
+        if isDesktop { try await captureWindowThemes("money-desktop-help-topics", window: window) }
+        try await filterHelp(help, to: .moneyReport, query: "PDF", in: window)
+        try await clickHelpTopic(.moneyReport, help: help, in: window)
+        try await replaceFocusedText(control: "\(help).search", text: "траты", inputWindow: window)
+        try await press("\(topic).moneyChart")
+        try await expect("\(topic).moneyChart", "expanded")
+        if let overviewWidth {
+            let left = try await helpInputFrame(overview, in: window)
+            let right = try await helpInputFrame("\(help).topics", in: window)
+            try require(abs(left.width - overviewWidth) < 1 && left.maxX <= right.minX,
+                        "Money Help overlapped or resized the graph at the minimum window size")
+            let start = CGPoint(x: left.maxX - 4, y: left.midY)
+            let shift: CGFloat = left.width > 600 ? -36 : 36
+            let end = CGPoint(x: start.x + shift, y: start.y)
+            try postReorderMouse(.leftMouseDown, at: start, in: window)
+            try postReorderMouse(.leftMouseDragged, at: end, in: window)
+            try postReorderMouse(.leftMouseUp, at: end, in: window)
+            try await wait("dragging beside Help resizes the Money split") {
+                guard let resized = self.controls.inputFrame(overview, in: window) else { return false }
+                return abs(resized.width - left.width - shift) < 2
+            }
+            try await press("desktop.money.period.sevenDays")
+            try await expect("desktop.money.period.today", MoneyPeriod.sevenDays.rawValue)
+            let previous = try value(MoneyLedger.adjacentDay(store.today, by: -1), "previous day")
+            let point = try await helpInputFrame("desktop.money.chart.day.\(MoneyChartPoint.key(previous))", in: window)
+            try postReorderMouse(.leftMouseDown, at: CGPoint(x: point.midX, y: point.midY), in: window)
+            try postReorderMouse(.leftMouseUp, at: CGPoint(x: point.midX, y: point.midY), in: window)
+            try await captureWindowThemes("money-desktop-help-open", window: window)
+            try await press("desktop.section.records")
+            try await expect("desktop.section", "records")
+            try await expect("\(help).search", "траты")
+            try await press("desktop.section.money")
+            try await expect("desktop.section", "money")
+            try await expect("\(help).search", "траты")
+            try await press("\(help).dismiss")
+            let restored = try await helpInputFrame(overview, in: window)
+            try require(abs(restored.width - left.width - shift) < 2, "closing Money Help reset the split")
+            try await expect("desktop.money.period.today", MoneyPeriod.sevenDays.rawValue)
+            try await expect("desktop.money.day.date", MoneyOperationPresentation.date(previous, locale: AppText.language.locale))
+        } else {
+            try await captureWindowThemes("money-panel-help", window: window)
+            try await press("\(help).dismiss")
+        }
+        passed.append("\(surface): Money Help search, context order, native Cancel focus, and desktop Chart/Help split behavior")
+    }
+
+    private func verifyMoneyFirstStepCancel(on surface: String, returningTo section: PlannerSection) async throws {
+        let firstSteps = "\(surface).onboarding.firstSteps"
+        let operations = store.money.operations
+        try await press("\(firstSteps).money")
+        try await press("money.editor.cancel")
+        try await expect("\(surface).section", section.rawValue)
+        try await expect("\(firstSteps).focus", "money")
+        try require(store.money.operations == operations, "Cancel in First Steps changed the Money journal")
+    }
+
+    private func verifyMoneyFirstStepSave(on surface: String, in window: NSWindow) async throws {
+        let firstSteps = "\(surface).onboarding.firstSteps"
+        let existing = store.money.operations
+        try await press("\(surface).onboarding.help")
+        try await press("\(surface).onboarding.help.firstSteps")
+        try await expect("\(surface).section", "money")
+        try await verifyMoneyFirstStepCancel(on: surface, returningTo: .money)
+        try await press("\(firstSteps).money")
+        if surface == "desktop" {
+            try await wait("guided Money sheet is attached") { window.attachedSheet?.isKeyWindow == true }
+        }
+        let editorWindow = surface == "desktop" ? try value(window.attachedSheet, "guided Money sheet") : window
+        try await wait("guided Money amount accepts keyboard input") { editorWindow.firstResponder is NSTextView }
+        let field = try value(editorWindow.firstResponder as? NSTextView, "guided Money amount")
+        field.insertText("123,45", replacementRange: field.selectedRange())
+        try await expect("money.editor.amount", "123,45")
+        try await press("money.editor.save")
+        try await wait("guided Money save returns to the journal") {
+            !self.editorSession.hasActiveEditor && window.attachedSheet == nil
+                && self.controls.frame("\(firstSteps).money") == nil
+                && self.store.money.operations.count == existing.count + 1
+                && self.store.money.operations.first?.amount == 12_345
+        }
+        let operation = try value(store.money.operations.first, "guided Money operation")
+        try require(!existing.contains(where: { $0.id == operation.id }), "guided Money save reused an existing ID")
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let persisted = try await MoneyRepository(fileURL: journal).load()
+        try require(persisted == [operation] + existing, "guided Money save did not persist exactly one operation")
+        try await expect("\(surface).section", "money")
+        passed.append("\(surface): Money First Steps replays in place, restores the choice on Cancel and completes on a durable Save")
     }
 
     private func exerciseOnboardingHelp(_ surface: String, in window: NSWindow) async throws {
@@ -2768,7 +2910,7 @@ final class DesktopSmokeRuntime {
             host.isReleasedWhenClosed = false
             defer { host.close() }
             let hosting = NSHostingController(rootView:
-                OnboardingHelpView(onDesktop: surface == "desktop", state: .constant(state), isActive: false,
+                OnboardingHelpView(onDesktop: surface == "desktop", money: store.money, state: .constant(state), isActive: false,
                                    choose: { _ in }, showFirstSteps: {}, dismiss: {})
                     .environmentObject(accessibilitySettings)
                     .environmentObject(appPreferences)
@@ -3093,12 +3235,16 @@ final class DesktopSmokeRuntime {
     }
 
     private func filterHelpToRecord(_ help: String, in window: NSWindow) async throws {
-        try await replaceFocusedText(control: "\(help).search", text: "чек-лист", inputWindow: window)
-        try await wait("the filtered record topic is the first visible Help row") {
+        try await filterHelp(help, to: .record, query: "чек-лист", in: window)
+    }
+
+    private func filterHelp(_ help: String, to topic: OnboardingHelpTopic, query: String, in window: NSWindow) async throws {
+        try await replaceFocusedText(control: "\(help).search", text: query, inputWindow: window)
+        try await wait("the filtered \(topic.rawValue) topic is the first visible Help row") {
             guard self.controls.entries["\(help).topic.timer"] == nil,
                   self.controls.entries["\(help).topic.countdown"] == nil,
                   let column = self.controls.inputFrame("\(help).topics", in: window),
-                  let row = self.controls.inputFrame("\(help).topic.record", in: window),
+                  let row = self.controls.inputFrame("\(help).topic.\(topic.rawValue)", in: window),
                   let viewport = self.controls.inputFrame("\(help).viewport", in: window) else { return false }
             return abs(row.minY - column.minY) <= 1 && viewport.insetBy(dx: -1, dy: -1).contains(row)
         }
@@ -4563,10 +4709,12 @@ final class DesktopSmokeRuntime {
         for size in [NSSize(width: 960, height: 640), NSSize(width: 1200, height: 800)] {
             window.setContentSize(size)
             try await wait("split pane minimum thirds") {
-                guard let split = self.controls.frame("desktop.split"),
-                      let overview = self.controls.frame("desktop.overview"),
-                      let inspector = self.controls.frame("desktop.inspector") else { return false }
-                let minimum = desktopMinimumPaneWidth(contentWidth: split.width)
+                guard let content = window.contentView else { return false }
+                content.layoutSubtreeIfNeeded()
+                guard let split = self.nativeSplit(in: content), split.arrangedSubviews.count == 2 else { return false }
+                let overview = split.arrangedSubviews[0].frame
+                let inspector = split.arrangedSubviews[1].frame
+                let minimum = desktopMinimumPaneWidth(contentWidth: split.bounds.width)
                 return overview.width >= minimum - 1 && inspector.width >= minimum - 1
                     && overview.maxX <= inspector.minX + 2
             }
@@ -6602,10 +6750,9 @@ final class DesktopSmokeRuntime {
     }
 
     private func nativeSplit(in view: NSView) -> NSSplitView? {
-        if let split = view as? NSSplitView, split.isVertical, split.arrangedSubviews.count == 2 {
-            return split
-        }
-        return view.subviews.lazy.compactMap { self.nativeSplit(in: $0) }.first
+        guard let grip = dividerGrip(in: view) else { return nil }
+        grip.refreshSplitView()
+        return grip.splitView
     }
 
     private func verifyWeatherGeometry() async throws {
@@ -7267,7 +7414,7 @@ final class DesktopSmokeRuntime {
     }
 
     private func dividerGrip(in view: NSView) -> DesktopDividerGripView? {
-        if let grip = view as? DesktopDividerGripView { return grip }
+        if let grip = view as? DesktopDividerGripView, grip.target == .planner { return grip }
         return view.subviews.lazy.compactMap { self.dividerGrip(in: $0) }.first
     }
 

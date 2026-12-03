@@ -151,12 +151,13 @@ struct ManagerView: View {
         if store.eventCreationIsAvailable && !store.hasPendingPersistence && !editorSession.hasActiveEditor {
             actions.insert(.countdown)
         }
+        if canSelectSection { actions.insert(.money) }
         return actions
     }
 
     private var showsFirstSteps: Bool {
-        section != .money && !editorSession.hasActiveEditor && !store.hasPendingPersistence
-            && (store.eventCreationIsAvailable || store.recordCreationIsAvailable)
+        !editorSession.hasActiveEditor && !store.hasPendingPersistence
+            && (section == .money || store.eventCreationIsAvailable || store.recordCreationIsAvailable)
             && onboarding.showsFirstSteps(on: .panel)
     }
 
@@ -184,9 +185,10 @@ struct ManagerView: View {
                     .allowsHitTesting(!listScreenCovered)
                     .accessibilityHidden(listScreenCovered)
                 if showingOnboardingHelp {
-                    OnboardingHelpView(onDesktop: false, state: $onboardingHelpState,
+                    OnboardingHelpView(onDesktop: false, money: store.money, state: $onboardingHelpState,
                         isActive: !showingEditor && !showingSettings, enabledActions: onboardingActions,
-                        choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp)
+                        choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp,
+                        activeSection: section)
                     .opacity(showingEditor || showingSettings ? 0 : 1)
                     .disabled(showingEditor || showingSettings)
                     .allowsHitTesting(!showingEditor && !showingSettings)
@@ -335,12 +337,12 @@ struct ManagerView: View {
                     add: { openMoneyEditor(nil) }, edit: openMoneyEditor,
                     historicalOperationID: historicalOperationID, openHistoricalDay: { openMoneyDesktop(on: $0) },
                     dismissals: moneyHandoff?.leavingPanel.eraseToAnyPublisher())
-                    .opacity(section == .money ? 1 : 0)
-                    .disabled(section != .money)
-                    .allowsHitTesting(section == .money)
-                    .accessibilityHidden(section != .money)
+                    .opacity(section == .money && !showsFirstSteps ? 1 : 0)
+                    .disabled(section != .money || showsFirstSteps)
+                    .allowsHitTesting(section == .money && !showsFirstSteps)
+                    .accessibilityHidden(section != .money || showsFirstSteps)
                 if showsFirstSteps {
-                    OnboardingFirstStepsView(onDesktop: false, isActive: !listScreenCovered,
+                    OnboardingFirstStepsView(onDesktop: false, money: store.money, isActive: !listScreenCovered,
                         isReplay: onboarding.isReplaying(on: .panel), enabledActions: onboardingActions,
                         focusRequest: $onboardingFirstStepFocus, choose: chooseOnboardingAction) {
                         onboardingFirstStepFocus = nil
@@ -1112,7 +1114,6 @@ struct ManagerView: View {
     }
 
     private func replayOnboarding() {
-        if section == .money { section = .events }
         onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: .countdown)
         closeOnboardingHelp()
         onboarding.replayFirstSteps(on: .panel)
@@ -1131,6 +1132,10 @@ struct ManagerView: View {
         case .record:
             section = .records
             createRecord()
+        case .money:
+            guard store.money.canMutate else { return }
+            section = .money
+            beginMoneyEditor(nil)
         case .timer:
             closeOnboardingHelp()
             onboarding.revealTimer()
@@ -1164,13 +1169,21 @@ struct ManagerView: View {
     }
 
     private func openMoneyEditor(_ operation: MoneyOperation?) {
-        guard section == .money, !listScreenCovered, canSelectSection, store.money.canMutate,
-              editorSession.beginPanelEditor() else { return }
+        guard section == .money, !listScreenCovered, !showsFirstSteps else { return }
+        beginMoneyEditor(operation)
+    }
+
+    private func beginMoneyEditor(_ operation: MoneyOperation?) {
+        guard canSelectSection, store.money.canMutate, editorSession.beginPanelEditor() else { return }
         moneyEditor = MoneyEditorRequest(operation: operation, day: operation?.day ?? store.today)
     }
 
     private func moneySaved(_ operation: MoneyOperation) {
         historicalOperationID = operation.day < store.today ? operation.id : nil
+        onboardingEditorReturn = nil
+        onboardingFirstStepFocus = nil
+        closeOnboardingHelp()
+        onboarding.finishFirstSteps()
         finishEditor()
     }
 

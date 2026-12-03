@@ -112,12 +112,13 @@ private struct AuroraKeyboardFocusHighlight: ViewModifier {
 }
 
 enum OnboardingAction: String, CaseIterable, Hashable {
-    case countdown, record, timer
+    case countdown, record, money, timer
 
     var title: String {
         switch self {
         case .countdown: AppText.string("onboarding.action.countdown")
         case .record: AppText.string("onboarding.action.record")
+        case .money: AppText.string("onboarding.action.money")
         case .timer: AppText.string("onboarding.action.timer")
         }
     }
@@ -126,8 +127,13 @@ enum OnboardingAction: String, CaseIterable, Hashable {
         switch self {
         case .countdown: AppText.string("onboarding.action.countdownDetail")
         case .record: AppText.string("onboarding.action.recordDetail")
+        case .money: AppText.string("onboarding.action.moneyDetail")
         case .timer: onDesktop ? AppText.string("onboarding.action.timerDetail") : nil
         }
+    }
+
+    func isEnabled(in actions: Set<Self>?, canRecordMoney: Bool) -> Bool {
+        actions?.contains(self) != false && (self != .money || canRecordMoney)
     }
 }
 
@@ -159,6 +165,7 @@ enum OnboardingHintKind: String, Hashable {
 
 struct OnboardingFirstStepsView: View {
     let onDesktop: Bool
+    @ObservedObject var money: MoneyStore
     let isActive: Bool
     var isReplay = false
     var enabledActions: Set<OnboardingAction>?
@@ -192,6 +199,7 @@ struct OnboardingFirstStepsView: View {
         }
         .onChange(of: focusRequest) { _ in restoreFocusWhenKey() }
         .onChange(of: enabledActions) { _ in restoreFocusWhenKey() }
+        .onChange(of: money.canMutate) { _ in restoreFocusWhenKey() }
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             restoreFocusWhenKey()
         }
@@ -199,10 +207,13 @@ struct OnboardingFirstStepsView: View {
     }
 
     private func restoreFocusWhenKey() {
-        guard isVisible, let request = focusRequest, enabledActions?.contains(request.action) != false,
+        guard isVisible, let request = focusRequest,
+              request.action.isEnabled(in: enabledActions, canRecordMoney: money.canMutate),
               onboardingWindowIsKey(onDesktop: onDesktop) else { return }
         DispatchQueue.main.async {
-            guard isVisible, focusRequest == request, onboardingWindowIsKey(onDesktop: onDesktop) else { return }
+            guard isVisible, focusRequest == request,
+                  request.action.isEnabled(in: enabledActions, canRecordMoney: money.canMutate),
+                  onboardingWindowIsKey(onDesktop: onDesktop) else { return }
             focusedAction = request.action
             focusRequest = nil
         }
@@ -229,7 +240,11 @@ struct OnboardingFirstStepsView: View {
     }
 
     private func actionButton(_ action: OnboardingAction) -> some View {
-        Button { choose(action) } label: {
+        let activate = {
+            guard action.isEnabled(in: enabledActions, canRecordMoney: money.canMutate) else { return }
+            choose(action)
+        }
+        return Button(action: activate) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(action.title)
                     .font(.system(size: 13, weight: .semibold))
@@ -245,11 +260,11 @@ struct OnboardingFirstStepsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .buttonStyle(OnboardingChoiceButtonStyle())
-        .keyboardFocusableAction(focused: focusedAction == action) { choose(action) }
+        .keyboardFocusableAction(focused: focusedAction == action, activate: activate)
         .focused($focusedAction, equals: action)
-        .disabled(enabledActions?.contains(action) == false)
         .accessibilityIdentifier("\(prefix).\(action.rawValue)")
-        .uiSmokeControl(id: "\(prefix).\(action.rawValue)", action: { choose(action) })
+        .uiSmokeControl(id: "\(prefix).\(action.rawValue)", action: activate)
+        .disabled(!action.isEnabled(in: enabledActions, canRecordMoney: money.canMutate))
     }
 }
 
@@ -342,7 +357,7 @@ struct OnboardingHintView: View {
 }
 
 enum OnboardingHelpTopic: String, CaseIterable, Hashable {
-    case timer, countdown, record, switchWindow, attachment, retention
+    case timer, countdown, record, switchWindow, attachment, retention, money, moneyChart, moneyReport
 
     var title: String {
         switch self {
@@ -352,6 +367,9 @@ enum OnboardingHelpTopic: String, CaseIterable, Hashable {
         case .switchWindow: AppText.string("onboarding.help.switchWindow.title")
         case .attachment: AppText.string("onboarding.help.attachment.title")
         case .retention: AppText.string("onboarding.help.retention.title")
+        case .money: AppText.string("onboarding.help.money.title")
+        case .moneyChart: AppText.string("onboarding.help.moneyChart.title")
+        case .moneyReport: AppText.string("onboarding.help.moneyReport.title")
         }
     }
 
@@ -363,6 +381,9 @@ enum OnboardingHelpTopic: String, CaseIterable, Hashable {
         case .switchWindow: AppText.string("onboarding.help.switchWindow.message")
         case .attachment: AppText.string("onboarding.help.attachment.message")
         case .retention: AppText.string("onboarding.help.retention.message")
+        case .money: AppText.string("onboarding.help.money.message")
+        case .moneyChart: AppText.string("onboarding.help.moneyChart.message")
+        case .moneyReport: AppText.string("onboarding.help.moneyReport.message")
         }
     }
 
@@ -374,6 +395,9 @@ enum OnboardingHelpTopic: String, CaseIterable, Hashable {
         case .switchWindow: AppText.string("onboarding.help.switchWindow.keywords")
         case .attachment: AppText.string("onboarding.help.attachment.keywords")
         case .retention: AppText.string("onboarding.help.retention.keywords")
+        case .money: AppText.string("onboarding.help.money.keywords")
+        case .moneyChart: AppText.string("onboarding.help.moneyChart.keywords")
+        case .moneyReport: AppText.string("onboarding.help.moneyReport.keywords")
         }
     }
 
@@ -382,7 +406,8 @@ enum OnboardingHelpTopic: String, CaseIterable, Hashable {
         case .timer: .timer
         case .countdown: .countdown
         case .record: .record
-        case .switchWindow, .attachment, .retention: nil
+        case .money: .money
+        case .switchWindow, .attachment, .retention, .moneyChart, .moneyReport: nil
         }
     }
 
@@ -391,8 +416,20 @@ enum OnboardingHelpTopic: String, CaseIterable, Hashable {
         case .timer: AppText.string("onboarding.help.openTimer")
         case .countdown: AppText.string("event.add")
         case .record: AppText.string("record.create")
-        case .switchWindow, .attachment, .retention: title
+        case .money: AppText.string("money.add")
+        case .switchWindow, .attachment, .retention, .moneyChart, .moneyReport: title
         }
+    }
+
+    static func ordered(for section: PlannerSection?) -> [Self] {
+        let preferred: [Self]
+        switch section {
+        case .events: preferred = [.countdown, .attachment, .retention]
+        case .records: preferred = [.record, .attachment]
+        case .money: preferred = [.money, .moneyChart, .moneyReport]
+        case nil: return allCases
+        }
+        return preferred + allCases.filter { !preferred.contains($0) }
     }
 
     func matches(_ terms: [Substring]) -> Bool {
@@ -412,12 +449,14 @@ struct OnboardingHelpState {
 
 struct OnboardingHelpView: View {
     let onDesktop: Bool
+    @ObservedObject var money: MoneyStore
     @Binding var state: OnboardingHelpState
     var isActive = true
     var enabledActions: Set<OnboardingAction>?
     let choose: (OnboardingAction) -> Void
     let showFirstSteps: () -> Void
     let dismiss: () -> Void
+    var activeSection: PlannerSection?
 
     @FocusState private var searchFocused: Bool
     @FocusState private var focusedTopic: OnboardingHelpTopic?
@@ -433,7 +472,8 @@ struct OnboardingHelpView: View {
     }
     private var visibleTopics: [OnboardingHelpTopic] {
         let terms = state.query.split(whereSeparator: \.isWhitespace)
-        return terms.isEmpty ? OnboardingHelpTopic.allCases : OnboardingHelpTopic.allCases.filter { $0.matches(terms) }
+        let topics = OnboardingHelpTopic.ordered(for: activeSection)
+        return terms.isEmpty ? topics : topics.filter { $0.matches(terms) }
     }
 
     var body: some View {
@@ -637,8 +677,8 @@ struct OnboardingHelpView: View {
                         )
                         .fixedSize()
                         .contentShape(.interaction, Rectangle())
-                        .disabled(enabledActions?.contains(action) == false)
                         .uiSmokeControl(id: "\(prefix).open.\(action.rawValue)", action: { openTopic(topic, action: action) })
+                        .disabled(!action.isEnabled(in: enabledActions, canRecordMoney: money.canMutate))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -656,6 +696,7 @@ struct OnboardingHelpView: View {
     }
 
     private func openTopic(_ topic: OnboardingHelpTopic, action: OnboardingAction) {
+        guard action.isEnabled(in: enabledActions, canRecordMoney: money.canMutate) else { return }
         guard action != .timer else {
             choose(action)
             return

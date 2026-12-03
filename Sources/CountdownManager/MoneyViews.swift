@@ -163,13 +163,16 @@ struct MoneyPanelView: View {
     }
 }
 
-struct MoneyDesktopView: View {
+struct MoneyDesktopView<Guidance: View>: View {
     @ObservedObject var store: MoneyStore
     let today: Day
     let canMutate: Bool
     @Binding var selectedDay: Day?
     let edit: (MoneyOperation) -> Void
     var dismissals: AnyPublisher<Void, Never>?
+    let showsGuidance: Bool
+    let canResize: Bool
+    @ViewBuilder let guidance: () -> Guidance
 
     @State private var period = MoneyPeriod.sevenDays
     @State private var chartMonth: MoneyMonth?
@@ -181,30 +184,55 @@ struct MoneyDesktopView: View {
     private var currentDay: Day { min(selectedDay ?? today, today) }
     private var start: Day { period.firstDay(through: today) }
     private var chartIsMonthly: Bool { period == .twelveMonths && chartMonth == nil }
+    private var journalNeedsAttention: Bool { store.isLoading || store.isUnavailable }
 
     var body: some View {
-        if store.isLoading || store.isUnavailable {
-            MoneyJournalStatus(store: store)
-        } else {
-            HSplitView {
-                overview
-                    .frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
-                    .layoutPriority(1)
-                inspector
-                    .frame(minWidth: 280, idealWidth: 340, maxWidth: 440, maxHeight: .infinity)
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("desktop.money")
-            .uiSmokeControl(id: "desktop.money")
-            .onChange(of: selectedDay) { change in
-                guard let change, chartMonth != nil else { return }
-                chartMonth = change < start ? nil : MoneyMonth(min(change, today))
-            }
-            .onChange(of: today) { day in
-                if let selectedDay, selectedDay > day { self.selectedDay = nil }
-                if let chartMonth, chartMonth.firstDay > day || chartMonth.firstDay < start { self.chartMonth = nil }
+        Group {
+            if journalNeedsAttention && !showsGuidance {
+                MoneyJournalStatus(store: store)
+            } else {
+                splitContent
             }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("desktop.money")
+        .uiSmokeControl(id: "desktop.money")
+        .onChange(of: showsGuidance) { showing in
+            if showing { datePickerFocused = false }
+        }
+        .onChange(of: selectedDay) { change in
+            guard let change, chartMonth != nil else { return }
+            chartMonth = change < start ? nil : MoneyMonth(min(change, today))
+        }
+        .onChange(of: today) { day in
+            if let selectedDay, selectedDay > day { self.selectedDay = nil }
+            if let chartMonth, chartMonth.firstDay > day || chartMonth.firstDay < start { self.chartMonth = nil }
+        }
+    }
+
+    private var splitContent: some View {
+        HSplitView {
+            Group {
+                if journalNeedsAttention { MoneyJournalStatus(store: store) }
+                else { overview }
+            }
+            .frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
+            .layoutPriority(1)
+            .background { DesktopDividerAnchor(target: .money) }
+            .uiSmokeControl(id: "desktop.money.overview")
+            ZStack {
+                if !journalNeedsAttention {
+                    inspector
+                        .opacity(showsGuidance ? 0 : 1)
+                        .disabled(showsGuidance)
+                        .allowsHitTesting(!showsGuidance)
+                        .accessibilityHidden(showsGuidance)
+                }
+                if showsGuidance { guidance() }
+            }
+            .frame(minWidth: 280, idealWidth: 340, maxWidth: 440, maxHeight: .infinity)
+        }
+        .overlay { DesktopDividerGrip(target: .money, isEnabled: canResize) }
     }
 
     private var overview: some View {

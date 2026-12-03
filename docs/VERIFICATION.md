@@ -754,6 +754,9 @@ capturing the minimum desktop.
 The date-focus check starts with the AppKit date field focused, clicks a chart point and
 verifies that the displayed date changes and the field releases focus. It refocuses the
 field and checks keyboard editing before leaving it through the period selector.
+The external desktop divider test hovers at both edges of the shared grip, checks the
+system cursor outside it and drags across the three sections. The desktop native smoke
+also checks split geometry and click routing around sheets.
 
 The Money XCUITests exercise ordinary keyboard and pointer input, persistent edits and the
 system Save panel. The report scenario verifies the destination is inside its isolated home
@@ -805,6 +808,8 @@ editor-return focus request.
 Capture mode retains the tested bundle, results, per-profile manifests, and Light/Dark renders for
 all three profiles. This includes the two welcomes, favorite and checklist hints, and the timer
 lesson from the established profile. It also captures the guide when that scenario presents it.
+Both fresh profiles verify that cancelling the Money choice restores the choice and its focus.
+The Help acceptance run also replays this lesson in Money and saves through the ordinary editor.
 Inspect the full mini-panel welcome in both
 appearances, including the timer strip above it. The capture and preset focus assertion provide
 separate visual and state evidence.
@@ -837,6 +842,10 @@ return and activation of the focused button. The evidence includes Light/Dark re
 neutral topics after a pointer click, a tinted topic after keyboard activation, several open
 answers and search focus, the action focused after Cancel, and the footer after Escape. The
 next pointer click on the keyboard-highlighted topic must clear the tint.
+The Money cases check contextual topic order, expense and PDF searches, Cancel back to
+the original section and native action button, and a chart click with Help open at 960 × 640.
+The restored day details must show the new selection while the period and chart width remain
+consistent with the split.
 
 The command records the executable SHA-256 and reports its automation result separately from
 visual acceptance. Review the PNGs for the recorded executable for clipping, one leading edge,

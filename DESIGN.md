@@ -280,6 +280,9 @@ summary uses Georgia for today's spending and the ordinary compact creation butt
 list scrolls below the summary and places the existing pencil and trash controls side by side.
 The desktop combines period totals and the spending chart with a day inspector. It uses
 terracotta for the selected period or point and keeps the selected point readable by label.
+The chart and day inspector have a thin resizable divider with the same pointer target and
+cursor as Events and Records. Help and First Steps use the day inspector's space and resize
+with it. The chart and its controls reflow within the left pane as its width changes.
 Both lists and the shared editor use the native named inline deletion confirmation.
 The editor and monthly report use the desktop's existing native sheet family.
 
@@ -411,7 +414,9 @@ a tinted surface for the focused button, topic, search field or lesson action. T
 action uses the same tint when it is the first responder. The footer Help button opens in its
 neutral appearance and shows the tint when keyboard navigation brings focus to it.
 Help topics use one full-width disclosure target, with the chevron on the left and consistent
-leading alignment for all answers and their actions. A pointer click changes the chevron and
+leading alignment for all answers and their actions. Topics for the current section appear
+first, and the search includes topics from the entire app.
+A pointer click changes the chevron and
 answer visibility while the topic row stays neutral. Keyboard interaction can tint the focused
 topic. The search field uses a thin neutral border
 and a compact trailing clear button.

@@ -200,8 +200,9 @@ LaunchServices Apple event for foreground and background opening, so that event 
 to activate the guide. On macOS 27, showing the guide can trigger the same status-item callback as an ordinary panel
 opening. The guide owns that callback from its initial presentation request through dismissal.
 The normal panel session and desktop activation owners handle subsequent entry and switching.
-First Steps, inline hints and help render inside those hierarchies. A help action uses a native
-button with a one-shot first-responder request to return focus after the editor or sheet closes.
+First Steps, inline hints and help render inside those hierarchies. The Money choice uses the
+ordinary editor and completes First Steps after the journal accepts the save. A help action uses a
+native button with a one-shot first-responder request to return focus after the editor or sheet closes.
 
 ### Desktop surface
 
@@ -275,7 +276,11 @@ Its direct pane containers retain structural identity; per-event identity is sco
 right container, so changing or clearing selection resets detail-local state without replacing
 the native pane or its user-adjusted divider position.
 `DesktopDividerGrip` adds a transparent AppKit pointer overlay with a 12-point hit band around
-the live divider. It owns only cursor rects and transient drag offset, not a second divider ratio.
+the live divider. A marker in the leading pane identifies the corresponding native split even
+when the other desktop split stays mounted. The grip owns cursor tracking and transient drag
+offset. The desktop window applies the resize cursor after native event dispatch when the grip
+owns the pointer location and the window is key without a sheet. Pane widths belong to the
+native split.
 Outside the band its hit test returns nil; dragging calls the existing `NSSplitView.setPosition`
 so the native delegate still constrains the panes. The overlay never replaces SwiftUI's split
 delegate or changes divider drawing. A weak native-view reference and scoped resize observation
@@ -717,6 +722,8 @@ AppDelegate performs surface handoff through the existing native window actions.
 
 The desktop derives the period view and chart from saved operations. MoneyReport snapshots
 one calendar month and generates the PDF for the explicit save destination.
+Help and First Steps replace the contents of the Money day inspector inside its existing split.
+The chart stays mounted and interactive, and the window retains the chart period and selected day.
 
 ## Keep-awake state
 

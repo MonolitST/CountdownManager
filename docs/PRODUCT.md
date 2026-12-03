@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.32.0 uses the read-only `What’s New` / `Что нового` screen to introduce the Money
-section, spending charts and monthly PDF reports. The release-help window
+Release 1.32.1 uses the read-only `What’s New` / `Что нового` screen to introduce Money in
+First Steps and Help, and the resizable divider in the main window. The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
 command. A later release follows the normal update behaviour.
@@ -47,6 +47,9 @@ already classified as fresh. Release notes wait until that introduction is compl
   its relative date. A short hint next to the star shows how to put the countdown in the menu bar.
 - **Note or checklist** opens the existing undated record editor. The first saved checklist can
   show an inline hint beside its first incomplete checkbox. A plain note returns to the saved record.
+- **Record an expense or income** opens the ordinary Money editor. Save shows the operation in
+  Money and completes First Steps. Cancel returns to the original section and its Money choice
+  without writing to the journal.
 - **Timer** leads to the existing presets. Choosing it in the main window uses its normal
   switch to the mini-panel. If the panel cannot open, the main window and its help stay ready to use.
   Returning restores the main window's browser, search and selection. An explicitly requested timer
@@ -57,8 +60,10 @@ preserves the current draft policy and leaves First Steps available. These choic
 dismissed hints are remembered locally. A hint is tied to an available action in one visible interface.
 Moving between interfaces or hiding the interface dismisses the current hint without changing saved work.
 
-**How to Use** in each footer opens searchable help for ordinary tasks. **First Steps** can be opened
-again from there. Cancelling a draft opened from help restores the search, topic and focus on its
+**How to Use** in each footer opens searchable help for ordinary tasks. It lists the current
+section's topics first and searches all sections, including recording, editing and deleting a
+Money operation, reading the spending chart and saving a monthly PDF report. **First Steps**
+can be opened again from there. Cancelling a draft opened from help restores the search, topic and focus on its
 enabled action. Closing help
 returns keyboard focus to its button. A guided save in the main window retains a matching browser
 filter and clears a nonmatching one to reveal the saved item. Help also describes how to add files with the editor's file picker and how to keep events after their date.
@@ -365,6 +370,11 @@ Using the chart, period selector, or day arrows ends any active editing of the d
 The day field remains keyboard-editable when focused directly.
 Days without expenses have no bar. A dot with a legend represents a small nonzero expense
 below the display scale and the selectable point still reports the exact amount.
+
+The divider between the chart and day details has the same 12-point drag target and
+horizontal resize cursor as the other desktop sections. In Money, desktop Help and First Steps
+occupy the right pane. The chart and period selector stay available on the left. Closing
+guidance restores the operations for the currently selected day in the same pane.
 
 **PDF Report** selects a calendar month and exports its expenses, income, difference and
 operations ordered by date to a user-selected local file. The current month runs through
