@@ -1,0 +1,698 @@
+import Combine
+import CountdownCore
+import SwiftUI
+
+enum MoneyOperationPresentation {
+    static func kind(_ kind: MoneyOperation.Kind) -> String {
+        kind == .expense ? AppText.string("money.expense") : AppText.string("money.income")
+    }
+
+    static func title(_ operation: MoneyOperation) -> String {
+        operation.note.isEmpty ? kind(operation.kind) : operation.note
+    }
+
+    static func signedAmount(_ operation: MoneyOperation, locale: Locale) -> String {
+        let amount = MoneyAmount.format(operation.kind == .expense ? -operation.amount : operation.amount, locale: locale)
+        return operation.kind == .income ? "+" + amount : amount
+    }
+
+    static func editableAmount(_ minorUnits: Int64) -> String {
+        let fractional = minorUnits % 100
+        guard fractional != 0 else { return String(minorUnits / 100) }
+        return "\(minorUnits / 100)\(AppText.language.locale.decimalSeparator ?? ".")\(fractional < 10 ? "0" : "")\(fractional)"
+    }
+
+    static func date(_ day: Day, locale: Locale, includeYear: Bool = true) -> String {
+        let style = dateFormat(locale).month(.wide).day()
+        return day.date(calendar: MoneyLedger.civilCalendar).formatted(includeYear ? style.year() : style)
+    }
+
+    static func month(_ month: MoneyMonth, locale: Locale) -> String {
+        month.firstDay.date(calendar: MoneyLedger.civilCalendar).formatted(dateFormat(locale).month(.wide).year())
+    }
+
+    static func abbreviatedMonth(_ month: MoneyMonth, locale: Locale) -> String {
+        month.firstDay.date(calendar: MoneyLedger.civilCalendar).formatted(dateFormat(locale).month(.abbreviated))
+    }
+
+    private static func dateFormat(_ locale: Locale) -> Date.FormatStyle {
+        let calendar = MoneyLedger.civilCalendar
+        return Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+    }
+}
+
+struct MoneyPanelView: View {
+    @ObservedObject var store: MoneyStore
+    let today: Day
+    let canMutate: Bool
+    let add: () -> Void
+    let edit: (MoneyOperation) -> Void
+    var historicalOperationID: UUID?
+    var openHistoricalDay: (Day) -> Void = { _ in }
+    var dismissals: AnyPublisher<Void, Never>?
+
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
+    @FocusState private var addFocused: Bool
+
+    var body: some View {
+        if store.isLoading || store.isUnavailable {
+            MoneyJournalStatus(store: store)
+        } else {
+            let rows = store.operations.filter { $0.day == today }
+            VStack(alignment: .leading, spacing: 10) {
+                summary(MoneyTotals(rows))
+                historicalEntry
+                MoneyWriteError(store: store)
+                Text(AppText.string("money.transactionsToday"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                MoneyOperationList(store: store, operations: rows, surface: .mini,
+                                   canMutate: canMutate, edit: edit, focusAfterLastDelete: { addFocused = true },
+                                   dismissals: dismissals)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 12)
+            .padding(.bottom, 4)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("panel.money")
+            .uiSmokeControl(id: "panel.money")
+        }
+    }
+
+    private func summary(_ totals: MoneyTotals) -> some View {
+        let highContrast = accessibilitySettings.prefersHighContrast
+        let accent = AuroraInstrument.accent(for: colorScheme, highContrast: highContrast)
+        let label = AppText.string("money.add")
+        let spent = MoneyAmount.format(totals.expenses, locale: locale)
+        let received = MoneyAmount.format(totals.income, locale: locale)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(AppText.string("money.spentToday")).font(.system(size: 12, weight: .semibold))
+                    Text(spent).font(.custom("Georgia", size: 32)).tracking(-1)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.72)
+                        .accessibilityIdentifier("panel.money.spent")
+                        .uiSmokeControl(id: "panel.money.spent", value: { spent })
+                }
+                Spacer(minLength: 0)
+                Button(action: add) {
+                    Image(systemName: "plus")
+                        .frame(width: 31, height: 31)
+                        .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
+                        .background(accent, in: RoundedRectangle(cornerRadius: AuroraInstrument.controlCornerRadius))
+                }
+                .buttonStyle(.plain)
+                .focusable()
+                .focused($addFocused)
+                .help(label)
+                .accessibilityLabel(label)
+                .accessibilityIdentifier("panel.money.add")
+                .uiSmokeControl(id: "panel.money.add", action: add)
+                .disabled(!canMutate || !store.canMutate)
+            }
+            Divider()
+            HStack {
+                Text(AppText.string("money.received"))
+                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                Spacer()
+                Text(received)
+                    .fontWeight(.semibold)
+                    .monospacedDigit()
+                    .accessibilityIdentifier("panel.money.received")
+                    .uiSmokeControl(id: "panel.money.received", value: { received })
+            }
+            .font(.system(size: 12))
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast),
+                    in: RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius))
+        .overlay {
+            RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius)
+                .strokeBorder(AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast))
+                .allowsHitTesting(false)
+        }
+    }
+
+    @ViewBuilder private var historicalEntry: some View {
+        if let historicalOperationID, let operation = store.operations.first(where: { $0.id == historicalOperationID }),
+           operation.day < today {
+            let date = MoneyOperationPresentation.date(operation.day, locale: locale, includeYear: operation.day.year != today.year)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(AppText.string("money.savedHistorical", date))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button(AppText.string("money.openHistorical")) { openHistoricalDay(operation.day) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(AuroraInstrument.accentInk(
+                        for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
+                    ))
+                    .accessibilityIdentifier("panel.money.historical.open")
+                    .uiSmokeControl(id: "panel.money.historical.open", action: { openHistoricalDay(operation.day) })
+                    .disabled(!canMutate)
+            }
+            .font(.system(size: 11))
+            .padding(8)
+            .background(AuroraInstrument.accentSurface(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast),
+                        in: RoundedRectangle(cornerRadius: 6))
+        }
+    }
+}
+
+struct MoneyDesktopView: View {
+    @ObservedObject var store: MoneyStore
+    let today: Day
+    let canMutate: Bool
+    @Binding var selectedDay: Day?
+    let edit: (MoneyOperation) -> Void
+    var dismissals: AnyPublisher<Void, Never>?
+
+    @State private var period = MoneyPeriod.sevenDays
+    @State private var chartMonth: MoneyMonth?
+    @FocusState private var datePickerFocused: Bool
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
+
+    private var currentDay: Day { min(selectedDay ?? today, today) }
+    private var start: Day { period.firstDay(through: today) }
+    private var chartIsMonthly: Bool { period == .twelveMonths && chartMonth == nil }
+
+    var body: some View {
+        if store.isLoading || store.isUnavailable {
+            MoneyJournalStatus(store: store)
+        } else {
+            HSplitView {
+                overview
+                    .frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
+                    .layoutPriority(1)
+                inspector
+                    .frame(minWidth: 280, idealWidth: 340, maxWidth: 440, maxHeight: .infinity)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("desktop.money")
+            .uiSmokeControl(id: "desktop.money")
+            .onChange(of: selectedDay) { change in
+                guard let change, chartMonth != nil else { return }
+                chartMonth = change < start ? nil : MoneyMonth(min(change, today))
+            }
+            .onChange(of: today) { day in
+                if let selectedDay, selectedDay > day { self.selectedDay = nil }
+                if let chartMonth, chartMonth.firstDay > day || chartMonth.firstDay < start { self.chartMonth = nil }
+            }
+        }
+    }
+
+    private var overview: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 5) {
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            periodHeading
+                            Spacer(minLength: 12)
+                            periodPicker.fixedSize()
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            periodHeading
+                            periodPicker
+                        }
+                    }
+                    Text(periodRange)
+                        .font(.system(size: 12))
+                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                }
+                MoneyWriteError(store: store)
+                periodTotals(MoneyTotals(store.operations.filter { start <= $0.day && $0.day <= today }))
+                MoneyExpenseChart(points: chartPoints, currentDay: currentDay, isMonthly: chartIsMonthly,
+                                  expandedMonth: chartMonth, select: selectPoint, back: returnToMonths)
+            }
+            .padding(23)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var periodHeading: some View {
+        Text(AppText.string("money.periodHeading"))
+            .font(.custom("Georgia", size: 28))
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var periodPicker: some View {
+        Picker(AppText.string("money.period"), selection: Binding(get: { period }, set: changePeriod)) {
+            ForEach(MoneyPeriod.allCases) { option in
+                Text(periodName(option)).tag(option)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .tint(AuroraInstrument.accentInk(for: .light,
+            highContrast: colorScheme == .light || accessibilitySettings.prefersHighContrast))
+        .accessibilityIdentifier("desktop.money.period")
+        .uiSmokeControl(id: "desktop.money.period.today", action: { changePeriod(.today) }, value: { period.rawValue })
+        .uiSmokeControl(id: "desktop.money.period.sevenDays", action: { changePeriod(.sevenDays) })
+        .uiSmokeControl(id: "desktop.money.period.thirtyDays", action: { changePeriod(.thirtyDays) })
+        .uiSmokeControl(id: "desktop.money.period.twelveMonths", action: { changePeriod(.twelveMonths) })
+    }
+
+    private func periodName(_ option: MoneyPeriod) -> String {
+        switch option {
+        case .today: AppText.string("money.period.today")
+        case .sevenDays: AppText.string("money.period.sevenDays")
+        case .thirtyDays: AppText.string("money.period.thirtyDays")
+        case .twelveMonths: AppText.string("money.period.twelveMonths")
+        }
+    }
+
+    private var periodRange: String {
+        let end = MoneyOperationPresentation.date(today, locale: locale)
+        if start == today { return end }
+        let beginning = MoneyOperationPresentation.date(start, locale: locale, includeYear: start.year != today.year)
+        return AppText.string("money.range", beginning, end)
+    }
+
+    private func periodTotals(_ totals: MoneyTotals) -> some View {
+        let accent = AuroraInstrument.accentInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 13) {
+                MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses, color: accent, large: true,
+                            identifier: "desktop.money.spent")
+                Divider().frame(height: 39)
+                MoneyMetric(label: AppText.string("money.received"), amount: totals.income, large: true,
+                            identifier: "desktop.money.received")
+                Divider().frame(height: 39)
+                MoneyMetric(label: AppText.string("money.balance"), amount: totals.balance, large: true, showsPositiveSign: true,
+                            identifier: "desktop.money.balance")
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses, color: accent,
+                            identifier: "desktop.money.spent")
+                MoneyMetric(label: AppText.string("money.received"), amount: totals.income, identifier: "desktop.money.received")
+                MoneyMetric(label: AppText.string("money.balance"), amount: totals.balance, showsPositiveSign: true,
+                            identifier: "desktop.money.balance")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var inspector: some View {
+        let day = currentDay
+        let rows = store.operations.filter { $0.day == day }
+        let totals = MoneyTotals(rows)
+        let highContrast = accessibilitySettings.prefersHighContrast
+        return VStack(alignment: .leading, spacing: 0) {
+            datePicker
+                .padding(.horizontal, 17)
+                .frame(height: 54)
+            Divider()
+            VStack(alignment: .leading, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(day == today ? AppText.string("money.period.today") :
+                            MoneyOperationPresentation.date(day, locale: locale, includeYear: false))
+                        .font(.custom("Georgia", size: 26))
+                        .accessibilityAddTraits(.isHeader)
+                    Text(MoneyOperationPresentation.date(day, locale: locale))
+                        .font(.caption)
+                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .accessibilityIdentifier("desktop.money.day.date")
+                        .uiSmokeControl(id: "desktop.money.day.date", value: { MoneyOperationPresentation.date(day, locale: locale) })
+                    if day < start {
+                        Text(AppText.string("money.outsidePeriod"))
+                            .font(.caption)
+                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    }
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses,
+                                    identifier: "desktop.money.day.spent")
+                        MoneyMetric(label: AppText.string("money.received"), amount: totals.income,
+                                    identifier: "desktop.money.day.received")
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses,
+                                    identifier: "desktop.money.day.spent")
+                        MoneyMetric(label: AppText.string("money.received"), amount: totals.income,
+                                    identifier: "desktop.money.day.received")
+                    }
+                }
+                Divider()
+                Text(AppText.string("money.transactions"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                MoneyOperationList(store: store, operations: rows, surface: .desktop,
+                                   canMutate: canMutate, edit: edit, dismissals: dismissals)
+                    .id(MoneyChartPoint.key(day))
+            }
+            .padding(17)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+        }
+        .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast))
+    }
+
+    private var datePicker: some View {
+        let calendar = MoneyLedger.civilCalendar
+        return HStack(spacing: 3) {
+            Text(AppText.string("money.day"))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            Spacer(minLength: 3)
+            moveDay(by: -1, label: AppText.string("money.previousDay"), id: "desktop.money.day.previous", symbol: "chevron.left")
+            DatePicker(AppText.string("money.day"), selection: Binding(
+                get: { currentDay.date(calendar: calendar) }, set: { selectDay(Day($0, calendar: calendar)) }
+            ), in: MoneyLedger.firstSupportedDay.date(calendar: calendar)...today.date(calendar: calendar),
+               displayedComponents: .date)
+            .labelsHidden()
+            .environment(\.calendar, calendar)
+            .environment(\.timeZone, calendar.timeZone)
+            .focused($datePickerFocused)
+            .accessibilityIdentifier("desktop.money.day.picker")
+            moveDay(by: 1, label: AppText.string("money.nextDay"), id: "desktop.money.day.next", symbol: "chevron.right")
+        }
+    }
+
+    private func moveDay(by offset: Int, label: String, id: String, symbol: String) -> some View {
+        let destination = MoneyLedger.adjacentDay(currentDay, by: offset).flatMap { $0 <= today ? $0 : nil }
+        let action: () -> Void = {
+            guard let destination else { return }
+            datePickerFocused = false
+            selectDay(destination)
+        }
+        return AuroraSymbolAction(symbolName: symbol, surface: .desktop, tone: .secondary,
+                                  accessibilityLabel: label, action: action)
+            .help(label)
+            .accessibilityIdentifier(id)
+            .uiSmokeControl(id: id, action: action)
+            .disabled(destination == nil)
+            .opacity(destination == nil ? 0.45 : 1)
+    }
+
+    private var chartPoints: [MoneyChartPoint] {
+        if chartIsMonthly {
+            return MoneyLedger.monthBuckets(store.operations, from: MoneyMonth(start), through: today).map {
+                MoneyChartPoint(day: $0.month.firstDay, expenses: $0.totals.expenses)
+            }
+        }
+        let last = chartMonth.map { min($0.lastDay, today) } ?? today
+        return MoneyLedger.dayBuckets(store.operations, from: chartMonth?.firstDay ?? start, through: last).map {
+            MoneyChartPoint(day: $0.day, expenses: $0.totals.expenses)
+        }
+    }
+
+    private func changePeriod(_ next: MoneyPeriod) {
+        datePickerFocused = false
+        period = next
+        chartMonth = nil
+        if currentDay < start { selectedDay = nil }
+    }
+
+    private func selectPoint(_ point: MoneyChartPoint) {
+        datePickerFocused = false
+        if chartIsMonthly {
+            let month = MoneyMonth(point.day)
+            chartMonth = month
+            if month.contains(today) {
+                selectDay(today)
+            } else {
+                let firstRelevant = store.operations.lazy.filter { month.contains($0.day) }.map(\.day).max()
+                selectDay(firstRelevant ?? month.lastDay)
+            }
+        } else {
+            selectDay(point.day)
+        }
+    }
+
+    private func returnToMonths() {
+        datePickerFocused = false
+        chartMonth = nil
+    }
+
+    private func selectDay(_ day: Day) {
+        guard day >= MoneyLedger.firstSupportedDay, day <= today else { return }
+        selectedDay = day
+        if chartMonth != nil { chartMonth = day < start ? nil : MoneyMonth(day) }
+    }
+}
+
+private struct MoneyMetric: View {
+    let label: String
+    let amount: Int64
+    var color: Color?
+    var large = false
+    var showsPositiveSign = false
+    let identifier: String
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let text = (showsPositiveSign && amount > 0 ? "+" : "") + MoneyAmount.format(amount, locale: locale)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            Text(text)
+                .font(large ? .custom("Georgia", size: 26) : .system(size: 16, weight: .semibold))
+                .monospacedDigit()
+                .foregroundStyle(color ?? AuroraInstrument.ink(for: colorScheme))
+                .fixedSize()
+                .accessibilityIdentifier(identifier)
+                .uiSmokeControl(id: identifier, value: { text })
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct MoneyOperationList: View {
+    @ObservedObject var store: MoneyStore
+    let operations: [MoneyOperation]
+    let surface: AuroraSymbolAction.Surface
+    let canMutate: Bool
+    let edit: (MoneyOperation) -> Void
+    var focusAfterLastDelete: (() -> Void)?
+    var dismissals: AnyPublisher<Void, Never>?
+
+    private struct PendingDeletion {
+        let operation: MoneyOperation
+        var revealed = false
+
+        var phase: DeletionConfirmationPhase {
+            revealed ? .ready(operation.id) : .revealing(operation.id)
+        }
+    }
+
+    @State private var pendingDeletion: PendingDeletion?
+    private var phase: DeletionConfirmationPhase { pendingDeletion?.phase ?? .closed }
+    @State private var showsFocusEffect = false
+    @FocusState private var confirmationFocus: DeletionConfirmationFocus?
+    @FocusState private var focusedTrigger: UUID?
+    @FocusState private var emptyFocused: Bool
+    @Environment(\.locale) private var locale
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var controlPrefix: String { surface == .mini ? "panel.money" : "desktop.money" }
+
+    var body: some View {
+        ScrollViewReader { reader in
+            ScrollView {
+                if operations.isEmpty {
+                    Text(surface == .mini ? AppText.string("money.emptyToday") : AppText.string("money.emptyDay"))
+                        .font(.caption)
+                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 4)
+                        .focusable()
+                        .focused($emptyFocused)
+                        .accessibilityIdentifier("\(controlPrefix).empty")
+                        .uiSmokeControl(id: "\(controlPrefix).empty")
+                } else {
+                    LazyVStack(spacing: 0) {
+                        ForEach(operations) { operation in
+                            row(operation, reader: reader).id(operation.id)
+                        }
+                    }
+                }
+            }
+            .onChange(of: operations) { updated in
+                if let snapshot = pendingDeletion?.operation, !updated.contains(snapshot) { cancelDeletion() }
+            }
+        }
+        .onExitCommand(perform: phase == .closed ? nil : cancelDeletion)
+        .onReceive(dismissals ?? Empty<Void, Never>().eraseToAnyPublisher()) { _ in pendingDeletion = nil }
+        .onChange(of: canMutate) { available in
+            if !available { pendingDeletion = nil }
+        }
+    }
+
+    private func row(_ operation: MoneyOperation, reader: ScrollViewProxy) -> some View {
+        let title = MoneyOperationPresentation.title(operation)
+        let amount = MoneyOperationPresentation.signedAmount(operation, locale: locale)
+        let editID = "\(controlPrefix).edit.\(operation.id.uuidString)"
+        let deleteID = "\(controlPrefix).delete.\(operation.id.uuidString)"
+        return VStack(spacing: 0) {
+            HStack(spacing: 5) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !operation.note.isEmpty {
+                        Text(MoneyOperationPresentation.kind(operation.kind))
+                            .font(.system(size: 11))
+                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(title)
+                Text(amount)
+                    .font(.system(size: 13, weight: .semibold))
+                    .monospacedDigit()
+                    .fixedSize()
+                rowActions(operation, title: title, amount: amount, editID: editID, deleteID: deleteID)
+            }
+            .frame(minHeight: 43)
+            .padding(.vertical, 3)
+            if let snapshot = pendingDeletion?.operation, snapshot.id == operation.id {
+                DeletionConfirmationDisclosure(phase: phase, onRevealed: { id in
+                    if phase == .revealing(id) {
+                        pendingDeletion?.revealed = true
+                        reader.scrollTo(id)
+                    }
+                }) {
+                    MoneyDeletionPrompt(operation: snapshot, controlPrefix: "\(controlPrefix).deletion",
+                                        phase: phase, focus: $confirmationFocus, showsFocus: $showsFocusEffect,
+                                        canConfirm: canMutate && store.canMutate,
+                                        cancel: { _ in cancelDeletion() }, confirm: remove)
+                        .padding(.bottom, 7)
+                }
+            }
+            Divider()
+        }
+    }
+
+    private func rowActions(_ operation: MoneyOperation, title: String, amount: String,
+                            editID: String, deleteID: String) -> some View {
+        let editAction: () -> Void = {
+            guard canMutate, store.canMutate else { return }
+            pendingDeletion = nil
+            edit(operation)
+        }
+        let deleteAction: () -> Void = {
+            guard canMutate, store.canMutate else { return }
+            showsFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
+            pendingDeletion = PendingDeletion(operation: operation)
+        }
+        return HStack(spacing: 1) {
+            AuroraSymbolAction(symbolName: "pencil", surface: surface, tone: .secondary,
+                               accessibilityLabel: AppText.string("money.editNamed", title, amount), action: editAction)
+                .help(AppText.string("money.edit"))
+                .accessibilityIdentifier(editID)
+                .uiSmokeControl(id: editID, action: editAction)
+            AuroraSymbolAction(symbolName: "trash", surface: surface, tone: .secondary,
+                               accessibilityLabel: AppText.string("money.deleteNamed", title, amount), action: deleteAction)
+                .help(AppText.string("money.delete"))
+                .focusable()
+                .focused($focusedTrigger, equals: operation.id)
+                .accessibilityIdentifier(deleteID)
+                .uiSmokeControl(id: deleteID, action: deleteAction)
+        }
+        .disabled(!canMutate || !store.canMutate)
+    }
+
+    private func cancelDeletion() {
+        guard !store.isSaving, let id = phase.requestID else { return }
+        pendingDeletion = nil
+        focusedTrigger = id
+    }
+
+    private func remove(_ id: UUID) {
+        guard let snapshot = pendingDeletion?.operation, phase == .ready(id), canMutate, store.canMutate,
+              let index = operations.firstIndex(of: snapshot), let write = store.remove(snapshot) else { return }
+        let next = operations.indices.contains(index + 1) ? operations[index + 1].id : operations[..<index].last?.id
+        Task { @MainActor in
+            guard await write.value else { return }
+            pendingDeletion = nil
+            if let next {
+                focusedTrigger = next
+            } else if let focusAfterLastDelete {
+                focusAfterLastDelete()
+            } else {
+                emptyFocused = true
+            }
+        }
+    }
+}
+
+struct MoneyDeletionPrompt: View {
+    let operation: MoneyOperation
+    let controlPrefix: String
+    let phase: DeletionConfirmationPhase
+    let focus: FocusState<DeletionConfirmationFocus?>.Binding
+    let showsFocus: Binding<Bool>
+    let canConfirm: Bool
+    let cancel: (UUID) -> Void
+    let confirm: (UUID) -> Void
+
+    @Environment(\.locale) private var locale
+
+    var body: some View {
+        let kind = MoneyOperationPresentation.kind(operation.kind)
+        let amount = MoneyAmount.format(operation.amount, locale: locale)
+        let date = MoneyOperationPresentation.date(operation.day, locale: locale)
+        DeletionConfirmation(
+            kind: .money, name: MoneyOperationPresentation.title(operation), controlPrefix: controlPrefix,
+            requestID: phase.requestID, focus: focus, showsFocusEffect: showsFocus,
+            warningOverride: AppText.string("money.deleteWarning", "\(kind) \(amount) · \(date)"),
+            confirmDisabled: !canConfirm, cancel: cancel, confirm: confirm
+        )
+    }
+}
+
+private struct MoneyJournalStatus: View {
+    @ObservedObject var store: MoneyStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if store.isLoading {
+                ProgressView()
+                    .controlSize(.small)
+                    .accessibilityIdentifier("money.loading")
+            } else if let error = store.error {
+                Text(AppText.string("money.unavailableTitle"))
+                    .font(.custom("Georgia", size: 22))
+                    .accessibilityAddTraits(.isHeader)
+                Text(error)
+                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button(AppText.string("money.retry")) {
+                    Task { await store.load() }
+                }
+                .auroraSecondaryAction()
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct MoneyWriteError: View {
+    @ObservedObject var store: MoneyStore
+
+    var body: some View {
+        if let error = store.error, !store.isUnavailable {
+            HStack {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(Color(nsColor: .systemRed))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button(AppText.string("common.ok"), action: store.clearError)
+                    .buttonStyle(.borderless)
+            }
+        }
+    }
+}

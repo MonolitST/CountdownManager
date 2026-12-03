@@ -55,6 +55,8 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Event-copy captures | `./verify.sh event-copy-capture <marked-output-directory>` | The focused copy scenario plus native Light/Dark/Increase Contrast images, manifest and retained tested app |
 | Undated records | `./verify.sh records` | Focused native record creation, scoped search, checklist, editing, and dated-event navigation using an isolated profile |
 | Record captures | `./verify.sh records-capture <marked-output-directory>` | The same focused scenario with native window and mini-panel captures, executable manifest and retained app |
+| Money journal | `./verify.sh money` | Isolated native mini-panel amount input, add and row deletion, desktop handoff, annual drill-down and report sheet |
+| Money captures | `./verify.sh money-capture <marked-output-directory>` | The same scenario with current native Light/Dark and contrast captures, and executable provenance |
 | Inline deletion | `./verify.sh deletion` | Isolated desktop and shared-editor confirmations, named targets, settled layout, Escape, draft preservation and durable explicit record deletion |
 | Inline deletion captures | `./verify.sh deletion-capture <marked-output-directory>` | The same focused scenario with native Light/Dark captures and executable provenance |
 | First steps and contextual help | `./verify.sh onboarding` | Focused native background, first mini/desktop entries and existing-profile onboarding, help and return-to-window checks |
@@ -739,6 +741,39 @@ remain separate mechanical gates.
 This follows OpenAI's approach of making the running UI and evidence directly inspectable and
 turning observed failures into repeatable checks. See [Harness engineering](https://openai.com/index/harness-engineering/)
 and [Testing Agent Skills Systematically with Evals](https://developers.openai.com/blog/eval-skills).
+
+### Money journal
+
+CoreChecks covers exact cents, civil-date buckets, conflicting writers and safe replacement.
+UIChecks exercises stale edits and deletions, missing or unreadable data, chart scales, and
+month selection and pagination in the PDF renderer. `./verify.sh money-capture` uses a fresh
+native profile and captures both surfaces. It checks the first panel state, a real click on
+mini-panel trash, recovery without loss of a draft, both handoff directions, report chooser
+cancel and neighboring section selection. It checks the 960 × 640 content floor before
+capturing the minimum desktop.
+The date-focus check starts with the AppKit date field focused, clicks a chart point and
+verifies that the displayed date changes and the field releases focus. It refocuses the
+field and checks keyboard editing before leaving it through the period selector.
+
+The Money XCUITests exercise ordinary keyboard and pointer input, persistent edits and the
+system Save panel. The report scenario verifies the destination is inside its isolated home
+before choosing Save and checks the resulting PDF's text. The in-process scenario can
+observe the chooser and cancel it. It leaves the remote system Save action to XCUITest.
+The external Quit scenario holds the isolated journal directory lock during a confirmed
+inline deletion. It checks that the app stays running until the deletion has been written,
+then exits and preserves the other operation.
+
+The external Money monkey scenarios use seeds 417 and 826. Each runs a fixed set of actions
+in a seeded order across the mini-panel and desktop. They include accepted writes, invalid
+input, canceled drafts and deletions, an exact deletion among equivalent rows, chart selection,
+and reopening after process restart. At each checkpoint the test compares the full journal
+against its independent model and events and records against their original bytes.
+
+```sh
+./run-xcui-tests.sh \
+  -only-testing:CountdownManagerXCUITests/CountdownManagerXCUITests/testMoneyMonkeySeed417 \
+  -only-testing:CountdownManagerXCUITests/CountdownManagerXCUITests/testMoneyMonkeySeed826
+```
 
 ### First steps and contextual help
 

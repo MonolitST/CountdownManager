@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import ServiceManagement
 import CountdownCore
@@ -6,12 +7,28 @@ import CountdownCore
 enum PlannerSection: String {
     case events
     case records
+    case money
 
     var title: String {
         switch self {
         case .events: AppText.string("record.section.events")
         case .records: AppText.string("record.section.records")
+        case .money: AppText.string("money.section")
         }
+    }
+}
+
+@MainActor
+final class MoneyHandoff {
+    // The app can queue a request before the desktop's retained view has been created.
+    let desktop = CurrentValueSubject<DesktopRequest?, Never>(nil)
+    let panel = CurrentValueSubject<UUID?, Never>(nil)
+    let leavingPanel = PassthroughSubject<Void, Never>()
+    let leavingDesktop = PassthroughSubject<Void, Never>()
+
+    struct DesktopRequest {
+        let id = UUID()
+        let day: Day?
     }
 }
 
@@ -25,17 +42,19 @@ struct PlannerSectionPicker: View {
         Picker(AppText.string("record.section.label"), selection: $selection) {
             Text(PlannerSection.events.title).tag(PlannerSection.events)
             Text(PlannerSection.records.title).tag(PlannerSection.records)
+            Text(PlannerSection.money.title).tag(PlannerSection.money)
         }
         .pickerStyle(.segmented)
         // AppKit uses a white title on the selected tinted segment in both appearances.
         .tint(AuroraInstrument.accentInk(for: .light, highContrast: colorScheme == .light || accessibilitySettings.prefersHighContrast))
         .labelsHidden()
-        .frame(width: 184)
+        .frame(width: 236)
         .accessibilityLabel(AppText.string("record.section.label"))
         .accessibilityIdentifier("\(surface).section")
         .uiSmokeControl(id: "\(surface).section", value: { selection.rawValue })
         .uiSmokeControl(id: "\(surface).section.events", action: { selection = .events })
         .uiSmokeControl(id: "\(surface).section.records", action: { selection = .records })
+        .uiSmokeControl(id: "\(surface).section.money", action: { selection = .money })
     }
 }
 
@@ -57,6 +76,8 @@ struct ManagerView: View {
     @ObservedObject var weather: WeatherController
     let diagnosticsContext: () -> DiagnosticExportContext
     var showDesktop: () -> Void = {}
+    var showMoneyDesktop: (Day?) -> Void = { _ in }
+    var moneyHandoff: MoneyHandoff?
     var showWhatsNew: () -> Void = {}
     @ObservedObject var onboarding: OnboardingSession = .inactive
     @State private var showingOnboardingHelp = false
@@ -69,6 +90,9 @@ struct ManagerView: View {
     @State private var textAttachmentRequest: TextAttachmentRequest?
     @State private var editing: Countdown?
     @State private var recordEditor: RecordEditorRequest?
+    @State private var moneyEditor: MoneyEditorRequest?
+    @State private var historicalOperationID: UUID?
+    @State private var lastMoneyHandoff: UUID?
     @State private var section: PlannerSection = .events
     @State private var copying: Countdown?
     private var showingEditor: Bool { editorSession.isPresented }
@@ -87,6 +111,11 @@ struct ManagerView: View {
 
     private struct RecordEditorRequest {
         let record: UndatedRecord?
+    }
+
+    private struct MoneyEditorRequest {
+        let operation: MoneyOperation?
+        let day: Day
     }
 
     private var attachmentListOwner: SavedMaterialOwner? {
@@ -126,7 +155,7 @@ struct ManagerView: View {
     }
 
     private var showsFirstSteps: Bool {
-        !editorSession.hasActiveEditor && !store.hasPendingPersistence
+        section != .money && !editorSession.hasActiveEditor && !store.hasPendingPersistence
             && (store.eventCreationIsAvailable || store.recordCreationIsAvailable)
             && onboarding.showsFirstSteps(on: .panel)
     }
@@ -202,7 +231,11 @@ struct ManagerView: View {
                                                 hasCompletedTask: record.subtasks.contains(where: \.isCompleted), on: .panel)
                     }, done: finishEditor)
                 }
-                if showingEditor, textAttachmentRequest == nil, weekCreation == nil, recordEditor == nil {
+                if showingEditor, let moneyEditor {
+                    MoneyEditorView(store: store.money, operation: moneyEditor.operation, defaultDay: moneyEditor.day,
+                                    today: store.today, saved: moneySaved, close: finishEditor)
+                }
+                if showingEditor, textAttachmentRequest == nil, weekCreation == nil, recordEditor == nil, moneyEditor == nil {
                     EditorView(
                         store: store,
                         item: editing,
@@ -298,6 +331,14 @@ struct ManagerView: View {
                     .allowsHitTesting(section == .records && !showsFirstSteps)
                     .accessibilityElement(children: section == .records ? .contain : .ignore)
                     .accessibilityHidden(section != .records || showsFirstSteps)
+                MoneyPanelView(store: store.money, today: store.today, canMutate: canApplyMoneyHandoff && section == .money,
+                    add: { openMoneyEditor(nil) }, edit: openMoneyEditor,
+                    historicalOperationID: historicalOperationID, openHistoricalDay: { openMoneyDesktop(on: $0) },
+                    dismissals: moneyHandoff?.leavingPanel.eraseToAnyPublisher())
+                    .opacity(section == .money ? 1 : 0)
+                    .disabled(section != .money)
+                    .allowsHitTesting(section == .money)
+                    .accessibilityHidden(section != .money)
                 if showsFirstSteps {
                     OnboardingFirstStepsView(onDesktop: false, isActive: !listScreenCovered,
                         isReplay: onboarding.isReplaying(on: .panel), enabledActions: onboardingActions,
@@ -310,6 +351,20 @@ struct ManagerView: View {
             Divider()
             footer
         }
+        .onReceive(moneyHandoff?.panel.eraseToAnyPublisher() ?? Empty<UUID?, Never>().eraseToAnyPublisher()) {
+            applyMoneyHandoff($0)
+        }
+        .onChange(of: canApplyMoneyHandoff) { allowed in
+            if allowed { applyMoneyHandoff(moneyHandoff?.panel.value) }
+        }
+    }
+
+    private var canApplyMoneyHandoff: Bool { !listScreenCovered && canSelectSection }
+
+    private func applyMoneyHandoff(_ request: UUID?) {
+        guard canApplyMoneyHandoff, let request, lastMoneyHandoff != request else { return }
+        lastMoneyHandoff = request
+        sectionSelection.wrappedValue = .money
     }
 
     private var eventList: some View {
@@ -896,7 +951,7 @@ struct ManagerView: View {
                 .onboardingHelpButtonFocus($onboardingHelpFocused, onDesktop: false, activate: openOnboardingHelp)
                 .disabled(editorSession.hasActiveEditor || store.isHandlingMaterials)
             }
-            Button(action: showDesktop) {
+            Button(action: openDesktop) {
                 Image(systemName: "macwindow")
                     .font(.system(size: 14))
                     .frame(width: 22, height: 22)
@@ -904,7 +959,7 @@ struct ManagerView: View {
             .help(AppText.string("app.menu.openMainWindow"))
             .accessibilityLabel(AppText.string("app.menu.openMainWindow"))
             .accessibilityIdentifier("desktop.open")
-            .uiSmokeControl(id: "desktop.open", action: showDesktop)
+            .uiSmokeControl(id: "desktop.open", action: openDesktop)
             Button(action: openSettings) {
                 Image(systemName: "gearshape")
                     .font(.system(size: 14))
@@ -1023,6 +1078,7 @@ struct ManagerView: View {
         textAttachmentRequest = nil
         weekCreation = nil
         recordEditor = nil
+        moneyEditor = nil
         editorSession.endPanelEditor()
         if let editorReturn = onboardingEditorReturn {
             section = editorReturn.section
@@ -1056,6 +1112,7 @@ struct ManagerView: View {
     }
 
     private func replayOnboarding() {
+        if section == .money { section = .events }
         onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: .countdown)
         closeOnboardingHelp()
         onboarding.replayFirstSteps(on: .panel)
@@ -1094,6 +1151,27 @@ struct ManagerView: View {
 
     private func createRecord() {
         openRecordEditor(nil)
+    }
+
+    private func openDesktop() {
+        if section == .money { openMoneyDesktop(on: nil) }
+        else { showDesktop() }
+    }
+
+    private func openMoneyDesktop(on day: Day?) {
+        if day != nil { historicalOperationID = nil }
+        showMoneyDesktop(day)
+    }
+
+    private func openMoneyEditor(_ operation: MoneyOperation?) {
+        guard section == .money, !listScreenCovered, canSelectSection, store.money.canMutate,
+              editorSession.beginPanelEditor() else { return }
+        moneyEditor = MoneyEditorRequest(operation: operation, day: operation?.day ?? store.today)
+    }
+
+    private func moneySaved(_ operation: MoneyOperation) {
+        historicalOperationID = operation.day < store.today ? operation.id : nil
+        finishEditor()
     }
 
     private func openRecordEditor(_ recordID: UUID?) {

@@ -52,7 +52,7 @@ enum DeletionConfirmationPhase: Equatable {
 
 struct DeletionConfirmation: View {
     enum Kind {
-        case event, record
+        case event, record, money
     }
 
     let kind: Kind
@@ -77,6 +77,7 @@ struct DeletionConfirmation: View {
         switch kind {
         case .event: AppText.string("deletion.confirmEvent", name)
         case .record: AppText.string("deletion.confirmRecord", name)
+        case .money: AppText.string("money.confirmDelete", name)
         }
     }
 
@@ -85,6 +86,7 @@ struct DeletionConfirmation: View {
         switch kind {
         case .event: return AppText.string("deletion.eventWarning")
         case .record: return AppText.string("deletion.recordWarning")
+        case .money: return AppText.string("money.deleteWarning", name)
         }
     }
 
@@ -92,6 +94,7 @@ struct DeletionConfirmation: View {
         switch kind {
         case .event: AppText.string("event.delete")
         case .record: AppText.string("record.delete")
+        case .money: AppText.string("money.delete")
         }
     }
 

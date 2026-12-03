@@ -272,6 +272,17 @@ Positions animate over 150 ms and update immediately with Reduce Motion. The min
 checklist and material controls independently interactive. In the desktop browser the card
 starts the drag. The card's accessibility actions move it one position up or down.
 
+### Money
+
+The Money section extends the existing segmented selector on both surfaces. The mini-panel
+keeps its 60-point timer strip, date header and fixed service footer. Its paper or graphite
+summary uses Georgia for today's spending and the ordinary compact creation button. The daily
+list scrolls below the summary and places the existing pencil and trash controls side by side.
+The desktop combines period totals and the spending chart with a day inspector. It uses
+terracotta for the selected period or point and keeps the selected point readable by label.
+Both lists and the shared editor use the native named inline deletion confirmation.
+The editor and monthly report use the desktop's existing native sheet family.
+
 ## Elevation & Depth
 
 Depth is primarily tonal. Event cards are quiet paper surfaces without general drop shadows; Increase Contrast adds a one-point outline. Thin rules separate timer, headings, settings groups, and fixed action regions. Calendar leaves retain a restrained rotation (3 degrees featured, 2 degrees secondary), without a drop shadow. Their one-point outline is inset within the clipped silhouette to keep the edge clean.

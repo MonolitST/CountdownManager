@@ -149,6 +149,8 @@ struct CountdownManagerRootView: View {
     let keepAwake: KeepAwakeController
     let weather: WeatherController
     var showDesktop: () -> Void = {}
+    var showMoneyDesktop: (Day?) -> Void = { _ in }
+    var moneyHandoff: MoneyHandoff?
     var showWhatsNew: () -> Void = {}
     @ObservedObject var accessibilitySettings: AuroraAccessibilitySettings
     @ObservedObject var visualEnvironment: UISmokeVisualEnvironment
@@ -169,6 +171,7 @@ struct CountdownManagerRootView: View {
             }
             ManagerView(store: store, updates: updates, editorSession: editorSession, keepAwake: keepAwake,
                         weather: weather, diagnosticsContext: makeDiagnosticsContext, showDesktop: showDesktop,
+                        showMoneyDesktop: showMoneyDesktop, moneyHandoff: moneyHandoff,
                         showWhatsNew: showWhatsNew, onboarding: onboarding)
         }
         .frame(width: 390, height: 600)

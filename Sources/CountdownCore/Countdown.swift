@@ -1,7 +1,7 @@
 import Foundation
 
 /// A civil date, independent of the time zone in which it was created.
-public struct Day: Codable, Equatable, Comparable {
+public struct Day: Codable, Equatable, Comparable, Sendable {
     public let year: Int
     public let month: Int
     public let day: Int

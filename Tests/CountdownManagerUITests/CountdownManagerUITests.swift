@@ -23,6 +23,9 @@ enum UIChecks {
         try await testMaterialIntake(in: directory.appendingPathComponent("materials"))
         try await testEventLinkWorkflows(in: directory.appendingPathComponent("links"))
         try await testRecordStore(in: directory.appendingPathComponent("records"))
+        testMoneyChartScale()
+        try testMoneyMonthlyReport(in: directory.appendingPathComponent("money-report"))
+        try await testMoneyStorePersistenceAndRecovery(in: directory.appendingPathComponent("money-store"))
         try await testSubtaskReorderPersistence(in: directory.appendingPathComponent("subtask-reorder"))
         let today = Day(Date())
         let yesterdayDate = Day.calendar.date(byAdding: .day, value: -1, to: today.date())!

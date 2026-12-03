@@ -704,6 +704,20 @@ retry. Success makes the independent copies durable before releasing attempt pin
 uses its ordinary draft cleanup. JSON and file bytes retain their existing ordered persistence and
 crash-cleanup guarantees. Persisted records keep the existing event schema.
 
+## Money journal
+
+`CountdownCore/MoneyLedger.swift` owns operation validation, integer minor units, civil-date
+periods and aggregation. `MoneyStore` coordinates one application-owned journal through
+its isolated repository with atomic replacement and snapshot checking. When a UI action
+accepts a write, MoneyStore reserves it synchronously before scheduling persistence. Store supplies the
+journal path beside the existing event data, including under an isolated test home.
+The mini-panel and desktop observe the same MoneyStore and keep their own browsing state.
+The existing EventEditorSession retains exclusive editing and sheet ownership, and the
+AppDelegate performs surface handoff through the existing native window actions.
+
+The desktop derives the period view and chart from saved operations. MoneyReport snapshots
+one calendar month and generates the PDF for the explicit save destination.
+
 ## Keep-awake state
 
 File: `Sources/CountdownManager/KeepAwake.swift`

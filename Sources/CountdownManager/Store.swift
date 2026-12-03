@@ -466,6 +466,7 @@ package final class Store: ObservableObject {
     @Published package var error: String?
     @Published package private(set) var loginStatus: SMAppService.Status
     package let loginItemManagementIsAvailable: Bool
+    package let money: MoneyStore
     private let fileURL: URL
     private let repository: CountdownRepository
     private let persistenceSaveOverride: ((CountdownData, Int) async throws -> Bool)?
@@ -514,6 +515,7 @@ package final class Store: ObservableObject {
         self.fileURL = resolvedURL
         today = Day(now())
         repository = CountdownRepository(fileURL: resolvedURL)
+        money = MoneyStore(fileURL: resolvedURL.deletingLastPathComponent().appendingPathComponent("money.json"), now: now)
         self.persistenceSaveOverride = persistenceSaveOverride
         self.openWebURL = openWebURL
         self.now = now
@@ -528,6 +530,7 @@ package final class Store: ObservableObject {
         )
         Task { await load() }
         Task { await loadRecords() }
+        Task { await money.load() }
         rescheduleMidnightTimer()
         Timer.publish(every: 30, on: .main, in: .common).autoconnect()
             .sink { [weak self] _ in self?.refresh() }.store(in: &subscriptions)

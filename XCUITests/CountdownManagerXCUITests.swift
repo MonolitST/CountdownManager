@@ -1,6 +1,8 @@
 import AppKit
 import XCTest
 import Carbon
+import Darwin
+import PDFKit
 
 final class CountdownManagerXCUITests: XCTestCase {
     private let eventID = "11111111-1111-1111-1111-111111111111"
@@ -33,13 +35,15 @@ final class CountdownManagerXCUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        if testRun?.hasSucceeded == false, let app {
-            let snapshot = XCTAttachment(screenshot: app.screenshot())
-            snapshot.name = "Failed user scenario"
-            snapshot.lifetime = .keepAlways
-            add(snapshot)
+        if let app, app.state != .notRunning {
+            if testRun?.hasSucceeded == false {
+                let snapshot = XCTAttachment(screenshot: app.screenshot())
+                snapshot.name = "Failed user scenario"
+                snapshot.lifetime = .keepAlways
+                add(snapshot)
+            }
+            app.terminate()
         }
-        app?.terminate()
         if testRun?.hasSucceeded == false, let testHome {
             let logURL = testHome.appendingPathComponent("Application Support/CountdownManager/Logs/countdown.log")
             if let log = try? String(contentsOf: logURL, encoding: .utf8) {
@@ -287,6 +291,698 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(waitForValue(search, equals: "XCUITest Event"))
         XCTAssertTrue(event.waitForExistence(timeout: 3))
         XCTAssertEqual(try Data(contentsOf: dataURL), eventBytes)
+    }
+
+    func testMoneyNativeAmountEntryAndExactRowDeletionAcrossSurfaces() throws {
+        let neighborID = "74000000-0000-0000-0000-000000000001"
+        try writeMoneyFixture(id: neighborID, note: "701", amount: 2_500)
+        try writeItems(persistedItems(), primaryID: nil)
+        let eventBytes = try Data(contentsOf: dataURL)
+        let panel = launchMiniMoney()
+        panel.buttons["panel.money.add"].click()
+
+        let amount = app.textFields["money.editor.amount"]
+        let save = app.buttons["money.editor.save"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        XCTAssertFalse(save.isEnabled)
+        // Type into the initial focus without clicking the field.
+        app.typeText("x-0")
+        XCTAssertTrue(waitForValue(amount, equals: "0"))
+        XCTAssertFalse(save.isEnabled, "Zero must remain unsavable")
+        app.typeKey(.delete, modifierFlags: [])
+        app.typeText("37,5.6x9")
+        XCTAssertTrue(waitForValue(amount, equals: "37,56"), "Reject a second separator, letters and excess precision")
+        XCTAssertTrue(save.isEnabled)
+        replace(app.textFields["money.editor.note"], with: "702")
+        save.click()
+        XCTAssertTrue(waitForAbsence(amount))
+
+        let created = try XCTUnwrap(persistedMoney().first { $0["note"] as? String == "702" })
+        let createdID = try XCTUnwrap(created["id"] as? String)
+        let day = moneyDayFields()
+        let chartPointID = "desktop.money.chart.day.\(day["year", default: 0])-\(day["month", default: 0])-\(day["day", default: 0])"
+        XCTAssertEqual(created["amount"] as? Int, 3_756)
+        XCTAssertEqual(created["kind"] as? String, "expense")
+        XCTAssertEqual(created["day"] as? [String: Int], day)
+        XCTAssertTrue(waitForValue(panel.staticTexts["panel.money.spent"], equals: "62,56 ₽"))
+        assertMoneyRowActions(in: panel, prefix: "panel.money", id: createdID, title: "702")
+        let savedBytes = try Data(contentsOf: moneyURL)
+
+        let desktop = openDesktopMoney(from: panel)
+        assertMoneyRowActions(in: desktop, prefix: "desktop.money", id: createdID, title: "702")
+        let chartPoint = desktop.buttons[chartPointID]
+        XCTAssertTrue(waitForValue(chartPoint, equals: "62,56 ₽"))
+        XCTAssertTrue(desktop.buttons["desktop.money.edit.\(neighborID)"].exists)
+        desktop.buttons["desktop.money.delete.\(createdID)"].click()
+        let desktopConfirmation = "desktop.money.deletion"
+        assertMoneyDeletionPrompt(in: desktop, prefix: desktopConfirmation, title: "702", amount: "37,56")
+        desktop.buttons["\(desktopConfirmation).cancel"].click()
+        XCTAssertTrue(waitForAbsence(desktop.buttons["\(desktopConfirmation).confirm"]))
+        XCTAssertEqual(try Data(contentsOf: moneyURL), savedBytes)
+
+        desktop.buttons["desktop.panel"].click()
+        let delete = panel.buttons["panel.money.delete.\(createdID)"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 4))
+        delete.click()
+        let miniConfirmation = "panel.money.deletion"
+        assertMoneyDeletionPrompt(in: panel, prefix: miniConfirmation, title: "702", amount: "37,56")
+        panel.buttons["\(miniConfirmation).confirm"].click()
+        XCTAssertTrue(waitForAbsence(delete))
+        XCTAssertTrue(panel.buttons["panel.money.edit.\(neighborID)"].exists)
+        XCTAssertTrue(waitForValue(panel.staticTexts["panel.money.spent"], equals: "25 ₽"))
+        XCTAssertEqual(try persistedMoney().compactMap { $0["id"] as? String }, [neighborID])
+        XCTAssertEqual(try Data(contentsOf: dataURL), eventBytes)
+
+        _ = openDesktopMoney(from: panel)
+        XCTAssertTrue(waitForValue(desktop.staticTexts["desktop.money.day.spent"], equals: "25 ₽"))
+        XCTAssertTrue(waitForValue(chartPoint, equals: "25 ₽"))
+        XCTAssertFalse(desktop.buttons["desktop.money.edit.\(createdID)"].exists)
+    }
+
+    func testMoneyMonkeySeed417() throws {
+        try runMoneyMonkey(seed: 417)
+    }
+
+    func testMoneyMonkeySeed826() throws {
+        try runMoneyMonkey(seed: 826)
+    }
+
+    func testMoneyDesktopEditDeletionEscapeAndRelaunch() throws {
+        let id = "74000000-0000-0000-0000-000000000002"
+        try writeMoneyFixture(id: id, note: "801", amount: 3_200)
+        try writeItems(persistedItems(), primaryID: nil)
+        let savedBytes = try Data(contentsOf: moneyURL)
+        try configureMoneyDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let edit = desktop.buttons["desktop.money.edit.\(id)"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 3))
+        edit.click()
+
+        let amount = app.textFields["money.editor.amount"]
+        let note = app.textFields["money.editor.note"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        XCTAssertEqual(amount.value as? String, "32")
+        XCTAssertEqual(note.value as? String, "801")
+        replace(amount, with: "71.9")
+        replace(note, with: "802")
+        app.buttons["money.editor.delete"].click()
+        let confirmation = "money.editor.deletion"
+        assertMoneyDeletionPrompt(in: app, prefix: confirmation, title: "801", amount: "32")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(app.buttons["\(confirmation).confirm"]))
+        XCTAssertTrue(waitForValue(amount, equals: "71.9"))
+        XCTAssertEqual(note.value as? String, "802")
+        XCTAssertEqual(try Data(contentsOf: moneyURL), savedBytes)
+
+        app.buttons["money.editor.save"].click()
+        XCTAssertTrue(waitForAbsence(amount))
+        XCTAssertTrue(waitForLabel(edit, containing: "802"))
+        XCTAssertTrue(waitForValue(desktop.staticTexts["desktop.money.day.spent"], equals: "71,90 ₽"))
+        let updated = try XCTUnwrap(persistedMoney().first)
+        XCTAssertEqual(updated["id"] as? String, id)
+        XCTAssertEqual(updated["amount"] as? Int, 7_190)
+        XCTAssertEqual(updated["note"] as? String, "802")
+
+        app.terminate()
+        _ = launchDesktopMoney()
+        XCTAssertTrue(waitForLabel(edit, containing: "802"))
+        edit.click()
+        XCTAssertTrue(waitForValue(amount, equals: "71,90"))
+        XCTAssertEqual(note.value as? String, "802")
+    }
+
+    func testMoneyNativeMonthlyPDFCancelAndSave() throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let priorMonth = try XCTUnwrap(calendar.date(byAdding: .month, value: -1, to: Date.now))
+        let monthFields = moneyDayFields(for: priorMonth)
+        let note = "Проверка PDF 704"
+        try writeMoneyFixture(id: "74000000-0000-0000-0000-000000000003", note: note, amount: 4_450, date: priorMonth)
+        try writeItems(persistedItems(), primaryID: nil)
+        let savedJournal = try Data(contentsOf: moneyURL)
+        let folder = testHome.appendingPathComponent("Money-PDF-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try Data().write(to: folder.appendingPathComponent(".countdown-money-pdf-xcui-environment"))
+        let stem = String(format: "Countdown-Report-%04d-%02d", monthFields["year", default: 0], monthFields["month", default: 0])
+        let destination = folder.appendingPathComponent(stem + ".pdf")
+        let dateFormatter = DateFormatter()
+        dateFormatter.locale = Locale(identifier: "ru_RU")
+        dateFormatter.setLocalizedDateFormatFromTemplate("LLLL y")
+        let month = dateFormatter.string(from: priorMonth)
+
+        let desktop = openDesktopMoney(from: launchMiniMoney())
+        let report = desktop.buttons["desktop.money.report"]
+        XCTAssertTrue(report.waitForExistence(timeout: 4))
+        report.click()
+        let monthPicker = app.popUpButtons["money.report.month"]
+        XCTAssertTrue(monthPicker.waitForExistence(timeout: 3))
+        XCTAssertNotEqual(monthPicker.value as? String, month)
+        monthPicker.click()
+        let monthItem = app.menuItems[month].firstMatch
+        XCTAssertTrue(monthItem.waitForExistence(timeout: 3))
+        monthItem.click()
+        XCTAssertTrue(waitForValue(monthPicker, equals: month))
+
+        let export = app.buttons["money.report.save"]
+        let panel = app.sheets["save-panel"]
+        export.click()
+        XCTAssertTrue(panel.waitForExistence(timeout: 3), "The native save panel must be reachable from the report sheet")
+        panel.buttons["CancelButton"].click()
+        XCTAssertTrue(waitForAbsence(panel))
+        XCTAssertTrue(waitForValue(monthPicker, equals: month))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
+        XCTAssertEqual(try Data(contentsOf: moneyURL), savedJournal)
+
+        export.click()
+        XCTAssertTrue(panel.waitForExistence(timeout: 3))
+        let filename = panel.textFields["saveAsNameTextField"]
+        XCTAssertTrue(filename.waitForExistence(timeout: 3))
+        XCTAssertTrue([stem, stem + ".pdf"].contains(filename.value as? String ?? ""))
+        try navigateMoneySavePanel(panel, to: folder)
+        panel.buttons["OKButton"].click()
+        XCTAssertTrue(waitForAbsence(panel))
+        XCTAssertTrue(waitForAbsence(export), "A successful export should close the report sheet")
+        XCTAssertTrue(waitForAttachmentFile(destination, exists: true))
+        let pdf = try XCTUnwrap(PDFDocument(url: destination))
+        let content = try XCTUnwrap(pdf.string)
+        let textWithoutWhitespace = content.filter { !$0.isWhitespace }
+        XCTAssertEqual(pdf.pageCount, 1)
+        XCTAssertTrue(textWithoutWhitespace.contains(month.filter { !$0.isWhitespace }),
+                      "Expected the selected month in PDF text: \(content)")
+        XCTAssertTrue(textWithoutWhitespace.contains(note.filter { !$0.isWhitespace }))
+        XCTAssertTrue(content.contains("44,50"))
+        XCTAssertEqual(try Data(contentsOf: moneyURL), savedJournal)
+    }
+
+    func testMoneyQuitWaitsForAcceptedJournalWrite() throws {
+        let removedID = "74000000-0000-0000-0000-000000000004"
+        let retainedID = "74000000-0000-0000-0000-000000000005"
+        let day = moneyDayFields()
+        let fixture: [[String: Any]] = [
+            ["id": removedID, "kind": "expense", "day": day, "amount": 1_234, "note": "705"],
+            ["id": retainedID, "kind": "expense", "day": day, "amount": 950, "note": "706"]
+        ]
+        try JSONSerialization.data(withJSONObject: fixture).write(to: moneyURL, options: .atomic)
+        try writeItems(persistedItems(), primaryID: nil)
+        let savedJournal = try Data(contentsOf: moneyURL)
+        try configureMoneyDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let trash = desktop.buttons["desktop.money.delete.\(removedID)"]
+        XCTAssertTrue(trash.waitForExistence(timeout: 3))
+        trash.click()
+        let confirm = desktop.buttons["desktop.money.deletion.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+
+        let directory = moneyURL.deletingLastPathComponent()
+        let descriptor = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
+        XCTAssertGreaterThanOrEqual(descriptor, 0)
+        defer { close(descriptor) }
+        XCTAssertEqual(flock(descriptor, LOCK_EX | LOCK_NB), 0)
+        XCTAssertTrue(confirm.isEnabled)
+        confirm.click()
+        XCTAssertFalse(confirm.isEnabled, "The row should acknowledge the confirmed write while its journal is locked")
+        let appMenu = app.menuBars.menuBarItems["Countdown Manager"]
+        XCTAssertTrue(appMenu.waitForExistence(timeout: 3))
+        appMenu.click()
+        let quit = app.menuItems["Выйти из Countdown Manager"].firstMatch
+        XCTAssertTrue(quit.waitForExistence(timeout: 3))
+        XCTAssertTrue(quit.isEnabled)
+        quit.click()
+        let exited = NSPredicate { _, _ in self.app.state == .notRunning }
+        let prematureExit = XCTNSPredicateExpectation(predicate: exited, object: nil)
+        prematureExit.isInverted = true
+        XCTAssertEqual(XCTWaiter.wait(for: [prematureExit], timeout: 1), .completed)
+        XCTAssertEqual(try Data(contentsOf: moneyURL), savedJournal)
+
+        XCTAssertEqual(flock(descriptor, LOCK_UN), 0)
+        let written = NSPredicate { _, _ in
+            (try? self.persistedMoney().compactMap { $0["id"] as? String }) == [retainedID]
+        }
+        let committed = XCTNSPredicateExpectation(predicate: written, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [committed], timeout: 5), .completed)
+        let finished = XCTNSPredicateExpectation(predicate: exited, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [finished], timeout: 5), .completed, "Quit should finish after the durable write")
+        let operations = try persistedMoney()
+        XCTAssertEqual(operations.compactMap { $0["id"] as? String }, [retainedID])
+        XCTAssertEqual(operations.first?["amount"] as? Int, 950)
+    }
+
+    private func navigateMoneySavePanel(_ panel: XCUIElement, to directory: URL) throws {
+        let destinationPath = directory.resolvingSymlinksInPath().path
+        panel.textFields["saveAsNameTextField"].click()
+        activateForKeyboardInput()
+        app.typeKey(try currentLayoutShortcutKey("g"), modifierFlags: [.command, .shift])
+        let goTo = app.sheets["GoToWindow"]
+        XCTAssertTrue(goTo.waitForExistence(timeout: 3))
+        let path = goTo.textFields["PathTextField"]
+        path.click()
+        path.typeKey(try currentLayoutShortcutKey("a"), modifierFlags: .command)
+        path.typeKey(.delete, modifierFlags: [])
+        XCTAssertEqual(path.value as? String, "")
+        recordKeyboardInputSources(phase: "native money PDF destination before ordinary typing")
+        path.typeText(destinationPath)
+        XCTAssertEqual(path.value as? String, destinationPath)
+        path.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(goTo))
+        let displaysDestination = NSPredicate { _, _ in
+            panel.popUpButtons.allElementsBoundByIndex.contains {
+                $0.value as? String == directory.lastPathComponent || $0.label == directory.lastPathComponent
+            }
+        }
+        let selected = XCTNSPredicateExpectation(predicate: displaysDestination, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [selected], timeout: 3), .completed,
+                      "Save is allowed only after the native dialog displays the isolated destination")
+    }
+
+    private func configureMoneyDesktopPreview() throws {
+        try Data().write(to: testHome.appendingPathComponent(".countdown-visual-preview-environment"))
+        app.launchArguments = ["--visual-preview", "--desktop-preview", "-CountdownLaunchLanguage", "ru", "-AppleLanguages", "(ru)"]
+    }
+
+    private func launchMiniMoney() -> XCUIElement {
+        app.launch()
+        let panel = app.windows["main.panel"]
+        let money = panel.radioButtons["Деньги"]
+        XCTAssertTrue(money.waitForExistence(timeout: 4))
+        money.click()
+        XCTAssertTrue(panel.buttons["panel.money.add"].waitForExistence(timeout: 3))
+        return panel
+    }
+
+    private func openDesktopMoney(from panel: XCUIElement) -> XCUIElement {
+        panel.buttons["desktop.open"].click()
+        let desktop = app.windows["desktop.window"]
+        XCTAssertTrue(desktop.buttons["desktop.money.add"].waitForExistence(timeout: 4),
+                      "The panel footer should bring forward the desktop Money section")
+        assertMoneyDesktopOnScreen(desktop)
+        return desktop
+    }
+
+    private func launchDesktopMoney() -> XCUIElement {
+        app.launch()
+        let desktop = app.windows["desktop.window"]
+        let money = desktop.radioButtons["Деньги"]
+        XCTAssertTrue(money.waitForExistence(timeout: 4))
+        activateForKeyboardInput()
+        assertMoneyDesktopOnScreen(desktop)
+        money.click()
+        return desktop
+    }
+
+    private func assertMoneyDesktopOnScreen(_ desktop: XCUIElement) {
+        let screens = NSScreen.screens
+        guard let primary = screens.first else {
+            XCTFail("Desktop acceptance requires an active display")
+            return
+        }
+        let visibleFrames = screens.map { screen in
+            let visible = screen.visibleFrame
+            return CGRect(x: visible.minX, y: primary.frame.maxY - visible.maxY, width: visible.width, height: visible.height)
+        }
+        let frame = desktop.frame
+        XCTAssertTrue(!frame.isEmpty && visibleFrames.contains { $0.contains(frame) },
+                      "The displayed desktop frame \(frame) must fit inside a visible display frame: \(visibleFrames)")
+    }
+
+    private func assertMoneyRowActions(in window: XCUIElement, prefix: String, id: String, title: String) {
+        let pencil = window.buttons["\(prefix).edit.\(id)"]
+        let trash = window.buttons["\(prefix).delete.\(id)"]
+        XCTAssertTrue(pencil.waitForExistence(timeout: 3))
+        XCTAssertTrue(pencil.isHittable)
+        XCTAssertTrue(trash.isHittable)
+        XCTAssertTrue(pencil.label.contains(title))
+        XCTAssertTrue(trash.label.contains(title))
+        guard let rowName = window.staticTexts.allElementsBoundByIndex.first(where: { ($0.value as? String) == title }) else {
+            XCTFail("The operation's title is missing from the visible list")
+            return
+        }
+        XCTAssertLessThan(rowName.frame.maxX, pencil.frame.minX)
+        XCTAssertLessThanOrEqual(pencil.frame.maxX, trash.frame.minX)
+        XCTAssertTrue(pencil.frame.minY...pencil.frame.maxY ~= rowName.frame.midY)
+        XCTAssertTrue(trash.frame.minY...trash.frame.maxY ~= rowName.frame.midY)
+    }
+
+    private func assertMoneyDeletionPrompt(in surface: XCUIElement, prefix: String, title: String, amount: String) {
+        let confirm = surface.buttons["\(prefix).confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        XCTAssertEqual(surface.staticTexts["\(prefix).title"].label, "Удалить «\(title)»?")
+        let explanation = surface.staticTexts["\(prefix).explanation"].value as? String ?? ""
+        XCTAssertTrue(explanation.contains("\(amount) ₽"), "Unexpected confirmation details: \(explanation)")
+        let locale = Locale(identifier: "ru_RU")
+        let date = Date.now.formatted(Date.FormatStyle(locale: locale).year().month(.wide).day())
+        XCTAssertTrue(explanation.contains(date), "Unexpected confirmation details: \(explanation)")
+    }
+
+    private var moneyURL: URL { dataURL.deletingLastPathComponent().appendingPathComponent("money.json") }
+
+    private func persistedMoney() throws -> [[String: Any]] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: moneyURL)) as? [[String: Any]])
+    }
+
+    private func writeMoneyFixture(id: String, note: String, amount: Int, date: Date = .now) throws {
+        let operation: [String: Any] = [
+            "id": id, "kind": "expense", "day": moneyDayFields(for: date), "amount": amount, "note": note
+        ]
+        try JSONSerialization.data(withJSONObject: [operation]).write(to: moneyURL, options: .atomic)
+    }
+
+    private func moneyDayFields(for date: Date = .now) -> [String: Int] {
+        let fields = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: date)
+        return ["year": fields.year ?? 0, "month": fields.month ?? 0, "day": fields.day ?? 0]
+    }
+
+    private struct MoneyMonkeyOperation: Codable, Equatable {
+        let id: UUID
+        let kind: String
+        let day: [String: Int]
+        let amount: Int
+        let note: String
+    }
+
+    private struct MoneyMonkeyJournal {
+        let seed: Int
+        let eventBytes: Data
+        let recordBytes: Data
+        var expected: [MoneyMonkeyOperation]
+        var previousBytes: Data
+        var step = 0
+    }
+
+    private struct MoneyMonkeyGenerator: RandomNumberGenerator {
+        var state: UInt64
+
+        mutating func next() -> UInt64 {
+            state = state &* 6_364_136_223_846_793_005 &+ 1
+            return state
+        }
+    }
+
+    private func runMoneyMonkey(seed: Int) throws {
+        let calendar = Calendar(identifier: .gregorian)
+        let now = calendar.startOfDay(for: .now)
+        let recent = try XCTUnwrap(calendar.date(byAdding: .day, value: -2, to: now))
+        let monthStart = try XCTUnwrap(calendar.dateInterval(of: .month, for: now)).start
+        let previousMonth = try XCTUnwrap(calendar.date(byAdding: .month, value: -1, to: monthStart))
+        let today = moneyDayFields(for: now)
+        let recentDay = moneyDayFields(for: recent)
+        let historicalDay = moneyDayFields(for: previousMonth)
+        let startsInMini = !seed.isMultiple(of: 2)
+        let draftDay = startsInMini ? today : recentDay
+        let duplicateAmount = 2_000 + seed % 100
+        let fixtures = [
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(1), kind: "expense", day: today, amount: duplicateAmount, note: "501"),
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(2), kind: "expense", day: today, amount: duplicateAmount, note: "501"),
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(3), kind: "expense", day: recentDay, amount: 405, note: "502"),
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(4), kind: "expense", day: historicalDay, amount: 4_097, note: "503"),
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(5), kind: "income", day: historicalDay, amount: 8_012, note: "504")
+        ]
+        let removed = fixtures[startsInMini ? 1 : 0]
+        let retained = fixtures[startsInMini ? 0 : 1]
+        let fixtureBytes = try JSONEncoder().encode(fixtures)
+        try fixtureBytes.write(to: moneyURL, options: .atomic)
+        try writeItems(persistedItems(), primaryID: nil)
+        let recordID = moneyMonkeyFixtureID(6).uuidString
+        let record: [[String: Any]] = [
+            ["id": recordID, "title": "Adjacent record", "subtasks": [], "attachments": [], "links": []]
+        ]
+        let recordBytes = try JSONSerialization.data(withJSONObject: record)
+        try recordBytes.write(to: recordsURL, options: .atomic)
+        var journal = MoneyMonkeyJournal(seed: seed, eventBytes: try Data(contentsOf: dataURL),
+                                         recordBytes: recordBytes, expected: fixtures, previousBytes: fixtureBytes)
+
+        try configureMoneyDesktopPreview()
+        let panel = launchMoneyMonkeyPanel()
+        try moneyMonkeyCheckpoint("opened mini Money from the desktop footer", journal: &journal)
+        checkMoneyMonkeyMini(panel, day: today, journal: journal)
+        let desktop = app.windows["desktop.window"]
+        if !startsInMini {
+            _ = openDesktopMoney(from: panel)
+            moneyMonkeyOpenChartDay(recentDay, desktop: desktop, journal: journal)
+        }
+
+        let creationWindow = startsInMini ? panel : desktop
+        let creationPrefix = startsInMini ? "panel.money" : "desktop.money"
+        let created = try moneyMonkeyAdd(in: creationWindow, prefix: creationPrefix, day: draftDay, seed: seed)
+        journal.expected.append(created)
+        try moneyMonkeyCheckpoint("filtered invalid input, then saved expense from \(creationPrefix)", journal: &journal, wrote: true)
+        if startsInMini {
+            checkMoneyMonkeyMini(panel, day: today, journal: journal)
+            _ = openDesktopMoney(from: panel)
+        } else {
+            checkMoneyMonkeyDesktopDay(desktop, day: draftDay, journal: journal)
+        }
+
+        let alternateWindow = startsInMini ? desktop : panel
+        let alternatePrefix = startsInMini ? "desktop.money" : "panel.money"
+        if !startsInMini { moneyMonkeyReturnToPanel(desktop: desktop, panel: panel) }
+        try moneyMonkeyCancelDraft(in: alternateWindow, prefix: alternatePrefix, operation: retained, journal: &journal)
+        try moneyMonkeyDelete(in: alternateWindow, prefix: alternatePrefix, operation: removed, confirm: false, journal: &journal)
+        if !startsInMini {
+            _ = openDesktopMoney(from: panel)
+            moneyMonkeyOpenChartDay(recentDay, desktop: desktop, journal: journal)
+        }
+
+        try moneyMonkeyEdit(created, in: desktop, journal: &journal)
+        checkMoneyMonkeyDesktopDay(desktop, day: draftDay, journal: journal)
+
+        if startsInMini {
+            try moneyMonkeyExploreYear(on: desktop, day: historicalDay, after: previousMonth, journal: &journal)
+            moneyMonkeyReturnToPanel(desktop: desktop, panel: panel)
+        } else {
+            moneyMonkeyOpenChartDay(today, desktop: desktop, journal: journal)
+        }
+        try moneyMonkeyDelete(in: creationWindow, prefix: creationPrefix, operation: removed, confirm: true, journal: &journal)
+        XCTAssertTrue(creationWindow.buttons["\(creationPrefix).edit.\(retained.id.uuidString)"].exists)
+        if startsInMini {
+            checkMoneyMonkeyMini(panel, day: today, journal: journal)
+            _ = openDesktopMoney(from: panel)
+        } else {
+            checkMoneyMonkeyDesktopDay(desktop, day: today, journal: journal)
+            try moneyMonkeyExploreYear(on: desktop, day: historicalDay, after: previousMonth, journal: &journal)
+        }
+        moneyMonkeyOpenChartDay(today, desktop: desktop, journal: journal)
+        try moneyMonkeyCheckpoint("returned to today's chart and verified surviving IDs", journal: &journal)
+        XCTAssertFalse(desktop.buttons["desktop.money.edit.\(removed.id.uuidString)"].exists)
+        XCTAssertTrue(desktop.buttons["desktop.money.edit.\(retained.id.uuidString)"].exists)
+
+        desktop.radioButtons["События"].click()
+        XCTAssertTrue(desktop.buttons["desktop.event.\(eventID)"].waitForExistence(timeout: 3))
+        desktop.radioButtons["Записи"].click()
+        XCTAssertTrue(desktop.buttons["desktop.record.\(recordID)"].waitForExistence(timeout: 3))
+        desktop.radioButtons["Деньги"].click()
+        checkMoneyMonkeyDesktopDay(desktop, day: today, journal: journal)
+        try moneyMonkeyCheckpoint("checked adjacent sections and returned to Money", journal: &journal)
+
+        app.terminate()
+        let relaunched = launchMoneyMonkeyPanel()
+        checkMoneyMonkeyMini(relaunched, day: today, journal: journal)
+        try moneyMonkeyCheckpoint("relaunched and read the same journal", journal: &journal)
+    }
+
+    private func moneyMonkeyFixtureID(_ index: Int) -> UUID {
+        // Fixed fixture IDs make it possible to reproduce selection between identical rows.
+        UUID(uuid: (0x74, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, UInt8(index)))
+    }
+
+    private func moneyMonkeyAdd(in window: XCUIElement, prefix: String, day: [String: Int], seed: Int) throws -> MoneyMonkeyOperation {
+        window.buttons["\(prefix).add"].click()
+        let amount = app.textFields["money.editor.amount"]
+        let save = app.buttons["money.editor.save"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        XCTAssertFalse(save.isEnabled)
+        let separator = seed.isMultiple(of: 2) ? "." : ","
+        var generator = MoneyMonkeyGenerator(state: UInt64(seed))
+        let invalid = ["0", "1 2", "4\(separator)"].shuffled(using: &generator)
+        print("Money monkey seed=\(seed) invalid amount schedule: \(invalid)")
+        for value in invalid {
+            replace(amount, with: value)
+            XCTAssertFalse(save.isEnabled, "Seed \(seed) accepted invalid amount \(value)")
+        }
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(amount.exists, "Seed \(seed) committed an invalid amount from the keyboard")
+        let rubles = 10 + seed % 50
+        let cents = 10 + seed % 80
+        let valid = "\(rubles)\(separator)\(cents)"
+        replace(amount, with: valid)
+        app.typeText(".x9")
+        XCTAssertTrue(waitForValue(amount, equals: valid), "Extra separator, letter and precision must preserve the valid value")
+        let note = String(seed)
+        replace(app.textFields["money.editor.note"], with: note)
+        XCTAssertTrue(save.isEnabled)
+        save.click()
+        XCTAssertTrue(waitForAbsence(amount))
+
+        // The generated ID is the only field obtained from the implementation under test.
+        let savedRows = try moneyMonkeyRead()
+        let generated = try XCTUnwrap(savedRows.first { $0.note == note })
+        return MoneyMonkeyOperation(id: generated.id, kind: "expense", day: day, amount: rubles * 100 + cents, note: note)
+    }
+
+    private func moneyMonkeyCancelDraft(in window: XCUIElement, prefix: String, operation: MoneyMonkeyOperation,
+                                        journal: inout MoneyMonkeyJournal) throws {
+        let pencil = window.buttons["\(prefix).edit.\(operation.id.uuidString)"]
+        XCTAssertTrue(pencil.waitForExistence(timeout: 4))
+        pencil.click()
+        let amount = app.textFields["money.editor.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        replace(amount, with: "91.09")
+        let note = app.textFields["money.editor.note"]
+        replace(note, with: "901")
+        app.buttons["money.editor.delete"].click()
+        assertMoneyDeletionPrompt(in: app, prefix: "money.editor.deletion", title: operation.note,
+                                  amount: moneyMonkeyCurrency(operation.amount).replacingOccurrences(of: " ₽", with: ""))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(app.buttons["money.editor.deletion.confirm"]))
+        XCTAssertTrue(waitForValue(amount, equals: "91.09"))
+        XCTAssertTrue(waitForValue(note, equals: "901"))
+        app.buttons["money.editor.cancel"].click()
+        XCTAssertTrue(waitForAbsence(amount))
+        try moneyMonkeyCheckpoint("escaped editor deletion and canceled a dirty draft in \(prefix)", journal: &journal)
+    }
+
+    private func moneyMonkeyEdit(_ operation: MoneyMonkeyOperation, in desktop: XCUIElement,
+                                 journal: inout MoneyMonkeyJournal) throws {
+        let pencil = desktop.buttons["desktop.money.edit.\(operation.id.uuidString)"]
+        XCTAssertTrue(pencil.waitForExistence(timeout: 4))
+        pencil.click()
+        let amount = app.textFields["money.editor.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        let income = app.radioButtons["Приход"]
+        XCTAssertTrue(income.waitForExistence(timeout: 3))
+        income.click()
+        replace(amount, with: "83,07")
+        let note = String(journal.seed * 10 + 1)
+        replace(app.textFields["money.editor.note"], with: note)
+        app.buttons["money.editor.save"].click()
+        XCTAssertTrue(waitForAbsence(amount))
+        let index = try XCTUnwrap(journal.expected.firstIndex { $0.id == operation.id })
+        journal.expected[index] = MoneyMonkeyOperation(id: operation.id, kind: "income", day: operation.day, amount: 8_307, note: note)
+        try moneyMonkeyCheckpoint("desktop edit converts expense to income and keeps ID", journal: &journal, wrote: true)
+    }
+
+    private func moneyMonkeyDelete(in window: XCUIElement, prefix: String, operation: MoneyMonkeyOperation,
+                                   confirm: Bool, journal: inout MoneyMonkeyJournal) throws {
+        let trash = window.buttons["\(prefix).delete.\(operation.id.uuidString)"]
+        XCTAssertTrue(trash.waitForExistence(timeout: 4))
+        trash.click()
+        let confirmation = "\(prefix).deletion"
+        assertMoneyDeletionPrompt(in: window, prefix: confirmation, title: operation.note,
+                                  amount: moneyMonkeyCurrency(operation.amount).replacingOccurrences(of: " ₽", with: ""))
+        let action = confirm ? "confirm" : "cancel"
+        window.buttons["\(confirmation).\(action)"].click()
+        XCTAssertTrue(waitForAbsence(window.buttons["\(confirmation).confirm"]))
+        if confirm { journal.expected.removeAll { $0.id == operation.id } }
+        XCTAssertEqual(trash.exists, !confirm)
+        try moneyMonkeyCheckpoint("\(action) inline deletion in \(prefix) for \(operation.id)", journal: &journal, wrote: confirm)
+    }
+
+    private func moneyMonkeyExploreYear(on desktop: XCUIElement, day: [String: Int], after date: Date,
+                                        journal: inout MoneyMonkeyJournal) throws {
+        let year = desktop.radioButtons["12 мес."]
+        XCTAssertTrue(year.waitForExistence(timeout: 3))
+        year.click()
+        let monthKey = "\(day["year", default: 0])-\(day["month", default: 0])"
+        let monthPoint = desktop.buttons["desktop.money.chart.month.\(monthKey)"]
+        let monthRows = journal.expected.filter { $0.day["year"] == day["year"] && $0.day["month"] == day["month"] }
+        moneyMonkeyMetric(monthPoint, equals: moneyMonkeyTotal(monthRows, kind: "expense"), journal: journal)
+        monthPoint.click()
+        moneyMonkeyOpenChartDay(day, desktop: desktop, journal: journal)
+        desktop.buttons["desktop.money.day.next"].click()
+        let next = try XCTUnwrap(Calendar(identifier: .gregorian).date(byAdding: .day, value: 1, to: date))
+        checkMoneyMonkeyDesktopDay(desktop, day: moneyDayFields(for: next), journal: journal)
+        desktop.buttons["desktop.money.day.previous"].click()
+        checkMoneyMonkeyDesktopDay(desktop, day: day, journal: journal)
+        desktop.buttons["desktop.money.chart.back"].click()
+        moneyMonkeyMetric(monthPoint, equals: moneyMonkeyTotal(monthRows, kind: "expense"), journal: journal)
+        desktop.radioButtons["7 дней"].click()
+        try moneyMonkeyCheckpoint("annual chart, month drill-down, day arrows and return to week", journal: &journal)
+    }
+
+    private func moneyMonkeyOpenChartDay(_ day: [String: Int], desktop: XCUIElement, journal: MoneyMonkeyJournal) {
+        let key = "\(day["year", default: 0])-\(day["month", default: 0])-\(day["day", default: 0])"
+        let point = desktop.buttons["desktop.money.chart.day.\(key)"]
+        moneyMonkeyMetric(point, equals: moneyMonkeyTotal(journal.expected.filter { $0.day == day }, kind: "expense"), journal: journal)
+        point.click()
+        checkMoneyMonkeyDesktopDay(desktop, day: day, journal: journal)
+    }
+
+    private func moneyMonkeyReturnToPanel(desktop: XCUIElement, panel: XCUIElement) {
+        desktop.buttons["desktop.panel"].click()
+        XCTAssertTrue(panel.buttons["panel.money.add"].waitForExistence(timeout: 4), "Desktop footer must restore mini Money")
+    }
+
+    private func launchMoneyMonkeyPanel() -> XCUIElement {
+        // Start on an active desktop, then enter the mini-panel using its real handoff.
+        let desktop = launchDesktopMoney()
+        let panel = app.windows["main.panel"]
+        moneyMonkeyReturnToPanel(desktop: desktop, panel: panel)
+        return panel
+    }
+
+    private func checkMoneyMonkeyMini(_ panel: XCUIElement, day: [String: Int], journal: MoneyMonkeyJournal) {
+        let rows = journal.expected.filter { $0.day == day }
+        moneyMonkeyMetric(panel.staticTexts["panel.money.spent"], equals: moneyMonkeyTotal(rows, kind: "expense"), journal: journal)
+        moneyMonkeyMetric(panel.staticTexts["panel.money.received"], equals: moneyMonkeyTotal(rows, kind: "income"), journal: journal)
+    }
+
+    private func checkMoneyMonkeyDesktopDay(_ desktop: XCUIElement, day: [String: Int], journal: MoneyMonkeyJournal) {
+        let calendar = Calendar(identifier: .gregorian)
+        let fields = DateComponents(year: day["year"], month: day["month"], day: day["day"])
+        if let date = calendar.date(from: fields) {
+            let expectedDate = date.formatted(Date.FormatStyle(locale: Locale(identifier: "ru_RU")).year().month(.wide).day())
+            XCTAssertTrue(waitForValue(desktop.staticTexts["desktop.money.day.date"], equals: expectedDate))
+        } else {
+            XCTFail("Seed \(journal.seed) expected a valid day at step \(journal.step)")
+        }
+        let rows = journal.expected.filter { $0.day == day }
+        moneyMonkeyMetric(desktop.staticTexts["desktop.money.day.spent"], equals: moneyMonkeyTotal(rows, kind: "expense"), journal: journal)
+        moneyMonkeyMetric(desktop.staticTexts["desktop.money.day.received"], equals: moneyMonkeyTotal(rows, kind: "income"), journal: journal)
+        for row in rows {
+            XCTAssertTrue(waitForLabel(desktop.buttons["desktop.money.edit.\(row.id.uuidString)"], containing: row.note))
+        }
+        if rows.isEmpty { XCTAssertTrue(desktop.staticTexts["desktop.money.empty"].exists, "Selected day must have no rows") }
+    }
+
+    private func moneyMonkeyTotal(_ rows: [MoneyMonkeyOperation], kind: String) -> Int {
+        rows.filter { $0.kind == kind }.reduce(0) { $0 + $1.amount }
+    }
+
+    private func moneyMonkeyCurrency(_ cents: Int) -> String {
+        let rubles = cents / 100
+        let fraction = cents % 100
+        let number = fraction == 0 ? String(rubles) : String(format: "%d,%02d", rubles, fraction)
+        return number + " ₽"
+    }
+
+    private func moneyMonkeyMetric(_ element: XCUIElement, equals cents: Int, journal: MoneyMonkeyJournal) {
+        let expected = moneyMonkeyCurrency(cents)
+        let matched = waitForValue(element, equals: expected)
+        let actual = element.value as? String ?? "missing"
+        let trace = "Money monkey seed=\(journal.seed) step=\(journal.step) AX \(element.identifier)=\(actual) expected=\(expected)"
+        print(trace)
+        XCTAssertTrue(matched, trace)
+    }
+
+    private func moneyMonkeyRead() throws -> [MoneyMonkeyOperation] {
+        try JSONDecoder().decode([MoneyMonkeyOperation].self, from: Data(contentsOf: moneyURL))
+    }
+
+    private func moneyMonkeyCheckpoint(_ action: String, journal: inout MoneyMonkeyJournal, wrote: Bool = false) throws {
+        journal.step += 1
+        let actual = try moneyMonkeyRead().sorted { $0.id.uuidString < $1.id.uuidString }
+        let expected = journal.expected.sorted { $0.id.uuidString < $1.id.uuidString }
+        let trace = "Money monkey seed=\(journal.seed) step=\(journal.step) \(action) rows=\(actual.count) "
+            + "expense=\(moneyMonkeyTotal(actual, kind: "expense")) income=\(moneyMonkeyTotal(actual, kind: "income")) cents"
+        let attachment = XCTAttachment(string: trace)
+        attachment.name = trace
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        print(trace)
+        XCTAssertEqual(actual, expected, trace)
+        let bytes = try Data(contentsOf: moneyURL)
+        XCTAssertEqual(bytes == journal.previousBytes, !wrote, trace)
+        XCTAssertEqual(try Data(contentsOf: dataURL), journal.eventBytes, "\(trace) changed neighboring events")
+        XCTAssertEqual(try Data(contentsOf: recordsURL), journal.recordBytes, "\(trace) changed neighboring records")
+        journal.previousBytes = bytes
     }
 
     func testNewNoteOverflowAndNativeFocus() throws {

@@ -156,6 +156,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var updates: ApplicationUpdates!
     private var weather: WeatherController!
     private let editorSession = EventEditorSession()
+    private let moneyHandoff = MoneyHandoff()
     private var keepAwake: KeepAwakeController!
     private let accessibilitySettings = AuroraAccessibilitySettings()
     private let visualEnvironment = UISmokeVisualEnvironment()
@@ -166,6 +167,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var languageSubscription: AnyCancellable?
     private var subscription: AnyCancellable?
     private var timerCompletionSubscription: AnyCancellable?
+    private var moneyTerminationSubscription: AnyCancellable?
     private var weatherSubscription: AnyCancellable?
     private var weatherEnvironmentSubscriptions = Set<AnyCancellable>()
     private lazy var timerCompletionAlert = TimerCompletionAlertPresenter(
@@ -243,7 +245,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             if case .running = self.timer.phase { timerIsRunning = true } else { timerIsRunning = false }
             return updateRestartBlockReason(
                 editorIsPresented: self.editorSession.hasActiveEditor,
-                persistenceIsBusy: self.store.hasPendingPersistence,
+                persistenceIsBusy: self.store.hasPendingPersistence || self.store.money.isSaving,
                 timerIsRunning: timerIsRunning
             )
         }
@@ -272,6 +274,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 keepAwake: keepAwake,
                 weather: weather,
                 showDesktop: { [weak self] in self?.showDesktopWindow() },
+                showMoneyDesktop: { [weak self] day in self?.showDesktopMoney(on: day) },
+                moneyHandoff: moneyHandoff,
                 showWhatsNew: { [weak self] in self?.showWhatsNew() },
                 accessibilitySettings: accessibilitySettings,
                 visualEnvironment: visualEnvironment,
@@ -801,6 +805,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 visualEnvironment: visualEnvironment,
                 appPreferences: appPreferences,
                 onboarding: onboarding ?? .inactive,
+                moneyHandoff: moneyHandoff,
                 showPanel: { [weak self] in self?.showPanel() },
                 switchToPanel: { [weak self] destination in self?.switchToPanel(destination) == true },
                 diagnosticsContext: {
@@ -843,6 +848,12 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         )
     }
 
+    private func showDesktopMoney(on day: Day?) {
+        moneyHandoff.leavingPanel.send(())
+        moneyHandoff.desktop.send(.init(day: day))
+        showDesktopWindow()
+    }
+
     private func switchToPanel(_ destination: DesktopPanelDestination) -> Bool {
         let switched = desktopController?.hideForPanel {
             let hadPanelHere = isPanelPresentedHere
@@ -857,7 +868,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             onboarding?.didOpen(.panel)
             return true
         } == true
-        if switched, destination == .panel { offerWhatsNewIfNeeded() }
+        if switched, destination == .money {
+            moneyHandoff.leavingDesktop.send(())
+            moneyHandoff.panel.send(UUID())
+        }
+        if switched, destination != .timerLesson { offerWhatsNewIfNeeded() }
         return switched
     }
 
@@ -947,8 +962,20 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard updates?.shouldCancelUpdateTermination == true else { return .terminateNow }
-        DiagnosticLog.shared.record("updates.termination cancelled-active-work")
+        if updates?.shouldCancelUpdateTermination == true {
+            DiagnosticLog.shared.record("updates.termination cancelled-active-work")
+            return .terminateCancel
+        }
+        guard let money = store?.money, money.isSaving else { return .terminateNow }
+        if moneyTerminationSubscription == nil {
+            moneyTerminationSubscription = money.$isSaving.filter { !$0 }.prefix(1)
+                .receive(on: RunLoop.main)
+                .sink { [weak self, weak sender] _ in
+                    self?.moneyTerminationSubscription = nil
+                    if money.error == nil { sender?.terminate(nil) }
+                }
+        }
+        // Keep the main run loop available to the write and retry Quit after it settles.
         return .terminateCancel
     }
 

@@ -185,6 +185,8 @@ final class DesktopSmokeRuntime {
                     try await verifySubtaskTransfer()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-records") {
                     try await verifyRecords()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-money") {
+                    try await verifyMoney()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-records-monkey") {
                     try await verifyRecordsMonkey()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-deletion") {
@@ -1127,6 +1129,258 @@ final class DesktopSmokeRuntime {
                 && title.maxY < confirm.minY && !cancel.intersects(confirm)
                 && self.controls.entries["\(prefix).cancel"]?.isEnabled == true
                 && self.controls.entries["\(prefix).confirm"]?.isEnabled == true
+        }
+    }
+
+    private func verifyMoney() async throws {
+        try await wait("isolated money journal loaded") { self.store.money.canMutate }
+        try require(store.money.operations.isEmpty, "money scenario requires an empty isolated profile")
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
+        captureFixture = ["scenario": "money", "data": "Synthetic RUB expenses and income in isolated Application Support"]
+        defer { captureFixture = nil }
+        let today = store.today
+        let priorMonth = try value(MoneyMonth(today).adding(-1), "prior calendar month")
+
+        try await wait("money status item available") { self.statusButton()?.window?.screen != nil }
+        showPanel()
+        let panel = try value(panelWindow(), "money mini-panel")
+        try await wait("money mini-panel key") { panel.isVisible && panel.isKeyWindow }
+        try await expect("panel.section", "events")
+        try capture("mini-money-entry-baseline", window: panel)
+        try await press("panel.section.money")
+        try await press("panel.money.add")
+        try await wait("focused native amount field") {
+            panel.firstResponder is NSTextView && self.controls.frame("money.editor.amount") != nil
+        }
+        let field = try value(panel.firstResponder as? NSTextView, "money field editor")
+        field.insertText("рубли", replacementRange: field.selectedRange())
+        try require(field.string.isEmpty, "letters entered the native money field")
+        field.insertText("125,50", replacementRange: field.selectedRange())
+        try require(field.string == "125,50", "decimal amount was rejected")
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("12 34,56", forType: .string)
+        field.selectAll(nil)
+        try require(!field.readSelection(from: pasteboard, type: .string) && field.string == "125,50",
+                    "invalid paste replaced the previous amount")
+        try await replaceFocusedText(control: "money.editor.note", text: "Кофе", inputWindow: panel)
+        try await press("money.editor.save")
+        try await wait("mini money operation persisted") { self.store.money.operations.first?.amount == 12_550 }
+        let first = try value(store.money.operations.first, "saved money operation")
+        try require(first.note == "Кофе" && first.day == today && first.kind == .expense, "saved money fields differ")
+        try await verifyMoneyEditorRecovery(in: panel, first: first)
+        passed.append("Native mini-panel focus, numeric editing and precise save")
+
+        let income = try MoneyOperation(kind: .income, day: today, amount: 500_000, note: "Оплата за работу")
+        let groceries = try MoneyOperation(kind: .expense, day: today, amount: 171_450, note: "Продукты")
+        let fuel = try MoneyOperation(kind: .expense, day: priorMonth.firstDay, amount: 318_000, note: "Бензин")
+        for operation in [income, groceries, fuel] {
+            let saved = await store.money.insert(operation)?.value ?? false
+            try require(saved, "cannot seed isolated money operation")
+        }
+        try await captureWindowThemes("mini-money", window: panel)
+        try await captureRecordsContrast("mini-money", window: panel)
+        try await clickMoneyTrash(first.id, in: panel)
+        try await wait("mini inline confirmation") { self.controls.frame("panel.money.deletion.cancel") != nil }
+        try await captureWindowThemes("mini-money-deletion", window: panel)
+        try await press("panel.money.deletion.cancel")
+        try require(store.money.operations.contains(first), "cancel deleted the mini operation")
+        try await press("panel.money.delete.\(first.id.uuidString)")
+        try await wait("mini confirmation is pending before handoff") {
+            self.controls.entries["panel.money.deletion.confirm"]?.isEnabled == true
+        }
+
+        try await press("desktop.open")
+        let desktop = try value(desktopWindow(), "money desktop")
+        try await wait("Money handoff to desktop") {
+            desktop.isVisible && desktop.isKeyWindow && self.controls.value("desktop.section") == "money"
+        }
+        let screen = try value(desktop.screen, "money desktop display")
+        try require(screen.visibleFrame.insetBy(dx: -1, dy: -1).contains(desktop.frame),
+                    "money desktop opens partially offscreen: \(desktop.frame), available \(screen.visibleFrame)")
+        desktop.setContentSize(NSSize(width: 1120, height: 720))
+        try await verifyMoneyDateFocus(in: desktop)
+        try await press("desktop.money.period.twelveMonths")
+        try await captureWindowThemes("desktop-money", window: desktop)
+        try await captureRecordsContrast("desktop-money", window: desktop)
+        let minimum = DesktopWindowController.minimumContentSize
+        try require(desktop.contentMinSize == minimum,
+                    "Money changed the desktop minimum window size: \(desktop.contentMinSize)")
+        desktop.setContentSize(minimum)
+        try await wait("desktop reaches the accepted minimum content size") {
+            desktop.contentView?.bounds.size == minimum
+        }
+        try await captureWindowThemes("desktop-money-minimum", window: desktop)
+        desktop.setContentSize(NSSize(width: 1120, height: 720))
+        let monthDay = priorMonth.firstDay
+        try await press("desktop.money.chart.month.\(monthDay.year)-\(monthDay.month)")
+        try await wait("month plot opens saved day") {
+            self.controls.frame("desktop.money.edit.\(fuel.id.uuidString)") != nil
+        }
+        try await press("desktop.money.add")
+        try await expect("money.editor.date", MoneyChartPoint.key(monthDay))
+        try await press("money.editor.cancel")
+        try await wait("desktop Add Cancel releases editor") {
+            desktop.attachedSheet == nil && !self.editorSession.hasActiveEditor
+        }
+        try await press("desktop.money.chart.back")
+        try await press("desktop.money.report")
+        try await wait("native report sheet") { desktop.attachedSheet?.isKeyWindow == true }
+        let report = try value(desktop.attachedSheet, "money report")
+        try await captureWindowThemes("desktop-money-report", window: report)
+        try await verifyMoneyPDFChooser(report: report, desktop: desktop, monthDay: monthDay)
+        passed.append("Native handoff, annual drill-down and report sheet")
+
+        try await press("desktop.money.delete.\(fuel.id.uuidString)")
+        try await wait("desktop confirmation is pending before handoff") {
+            self.controls.entries["desktop.money.deletion.confirm"]?.isEnabled == true
+        }
+        try await press("desktop.panel")
+        try await wait("Money handoff to mini") {
+            panel.isKeyWindow && self.controls.value("panel.section") == "money"
+        }
+        try await wait("mini confirmation was dismissed by handoff") {
+            self.controls.entries["panel.money.deletion.confirm"]?.isEnabled != true
+        }
+        try await clickMoneyTrash(first.id, in: panel)
+        try await press("panel.money.deletion.confirm")
+        try await wait("confirmed mini deletion is durable") {
+            self.store.money.operations.count == 3 && !self.store.money.operations.contains(first)
+        }
+        try require(store.money.operations.contains(income) && store.money.operations.contains(groceries)
+                    && store.money.operations.contains(fuel), "unrelated operation changed")
+        try await press("desktop.open")
+        try await wait("desktop returns after confirmed mini deletion") {
+            desktop.isKeyWindow && self.controls.value("desktop.section") == "money"
+        }
+        try await wait("desktop confirmation was dismissed by handoff") {
+            self.controls.entries["desktop.money.deletion.confirm"]?.isEnabled != true
+        }
+        try await press("desktop.money.period.today")
+        try require(MoneyTotals(store.money.operations.filter { $0.day == today }).expenses == 171_450,
+                    "shared daily total did not update")
+        try await press("desktop.section.records")
+        try await expect("desktop.section", "records")
+        try await press("desktop.section.events")
+        try await expect("desktop.section", "events")
+        try capture("desktop-money-neighbors", window: desktop)
+        try await verifyMoneyHandoffDuringSettings(desktop: desktop, panel: panel)
+        try require(store.active.isEmpty && store.records.isEmpty, "money changed events or records")
+        passed.append("Visible mini trash, cancel, shared delete and neighboring sections")
+    }
+
+    private func verifyMoneyDateFocus(in window: NSWindow) async throws {
+        let root = try value(window.contentView, "money desktop root")
+        let picker = try value(copyDatePicker(in: root), "native money date picker")
+        let calendar = MoneyLedger.civilCalendar
+        let previous = try value(MoneyLedger.adjacentDay(store.today, by: -1), "previous day")
+        let point = "desktop.money.chart.day.\(MoneyChartPoint.key(previous))"
+        try await wait("chart point visible beside the date picker") { self.controls.frame(point) != nil }
+        let dateHasFocus: () -> Bool = {
+            guard let responder = window.firstResponder else { return false }
+            return responder === picker || picker.currentEditor() === responder
+                || (responder as? NSView)?.isDescendant(of: picker) == true
+        }
+        try require(window.makeFirstResponder(picker), "date picker does not accept keyboard focus")
+        try await wait("date picker has its native field focus") { dateHasFocus() }
+
+        let frame = try value(controls.frame(point), "chart point bounds")
+        let center = root.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+        let mouse = CGPoint(x: center.x, y: window.frame.height - center.y)
+        try postReorderMouse(.leftMouseDown, at: mouse, in: window)
+        try postReorderMouse(.leftMouseUp, at: mouse, in: window)
+        try await wait("chart updates the date and ends direct date editing") {
+            Day(picker.dateValue, calendar: calendar) == previous && !dateHasFocus()
+        }
+
+        try require(window.makeFirstResponder(picker), "date picker cannot be refocused after chart navigation")
+        try await wait("refocused date picker is ready for keyboard input") { dateHasFocus() }
+        try postOnboardingKey("\u{F701}", code: 125, to: window)
+        try await wait("keyboard edits the date while its field is focused") {
+            Day(picker.dateValue, calendar: calendar) < previous && dateHasFocus()
+        }
+        try await press("desktop.money.period.today")
+        try await wait("period control ends date editing") { !dateHasFocus() }
+        passed.append("Chart ends native date editing and the date field accepts keyboard input again")
+    }
+
+    private func verifyMoneyEditorRecovery(in panel: NSWindow, first: MoneyOperation) async throws {
+        try await press("panel.money.add")
+        try await wait("second money amount field focused") { panel.firstResponder is NSTextView }
+        let field = try value(panel.firstResponder as? NSTextView, "money recovery amount field")
+        field.insertText("20,25", replacementRange: field.selectedRange())
+        try await expect("money.editor.amount", "20,25")
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let backup = journal.deletingLastPathComponent().appendingPathComponent("money-smoke-backup.json")
+        let manager = FileManager.default
+        try manager.moveItem(at: journal, to: backup)
+        try manager.createDirectory(at: journal, withIntermediateDirectories: false)
+        try await press("money.editor.save")
+        try await wait("unavailable journal exposes Retry inside the money draft") {
+            self.store.money.isUnavailable && self.controls.entries["money.editor.retry"]?.isEnabled == true
+        }
+        try await expect("money.editor.amount", "20,25")
+        try manager.removeItem(at: journal)
+        try manager.moveItem(at: backup, to: journal)
+        try await press("money.editor.retry")
+        try await wait("money draft recovers without changing the saved journal") { self.store.money.canMutate }
+        try await expect("money.editor.amount", "20,25")
+        try await press("money.editor.cancel")
+        try require(store.money.operations == [first], "retrying a read and canceling changed saved operations")
+        passed.append("Unreadable-journal retry preserves the native draft")
+    }
+
+    private func verifyMoneyPDFChooser(report: NSWindow, desktop: NSWindow, monthDay: Day) async throws {
+        let name = String(format: "Countdown-Report-%04d-%02d.pdf", monthDay.year, monthDay.month)
+        try await press("money.report.save")
+        try await wait("first PDF save panel attaches to report") { report.attachedSheet is NSSavePanel }
+        let canceled = try value(report.attachedSheet as? NSSavePanel, "report save panel")
+        try require(canceled.isSheet && canceled.nameFieldStringValue == name, "wrong month or parent for the native PDF chooser")
+        canceled.cancel(nil)
+        try await wait("cancel keeps report and month") {
+            report.attachedSheet == nil && desktop.attachedSheet === report
+                && self.controls.entries["money.report.save"]?.isEnabled == true
+        }
+        try await press("money.report.save")
+        try await wait("PDF save panel reopens") { report.attachedSheet is NSSavePanel }
+        let dialog = try value(report.attachedSheet as? NSSavePanel, "reopened report save panel")
+        try require(dialog.nameFieldStringValue == name, "cancel changed the report month")
+        dialog.cancel(nil)
+        try await wait("native chooser releases report controls") {
+            report.attachedSheet == nil && self.controls.entries["money.report.cancel"]?.isEnabled == true
+        }
+        try await press("money.report.cancel")
+        try await wait("report closes and releases editor") {
+            desktop.attachedSheet == nil && !self.editorSession.hasActiveEditor
+        }
+    }
+
+    private func clickMoneyTrash(_ id: UUID, in panel: NSWindow) async throws {
+        let control = "panel.money.delete.\(id.uuidString)"
+        try await wait("visible mini trash target") {
+            panel.isKeyWindow && self.controls.entries[control]?.isEnabled == true
+        }
+        let root = try value(panel.contentView, "mini money root")
+        let frame = try value(controls.frame(control), "mini money trash frame")
+        try require(frame.width >= 27 && frame.height >= 27, "mini money trash hit area shrank")
+        let center = root.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
+        let point = CGPoint(x: center.x, y: panel.frame.height - center.y)
+        try postReorderMouse(.leftMouseDown, at: point, in: panel)
+        try postReorderMouse(.leftMouseUp, at: point, in: panel)
+    }
+
+    private func verifyMoneyHandoffDuringSettings(desktop: NSWindow, panel: NSWindow) async throws {
+        try await press("desktop.settings")
+        try await wait("settings sheet opens") { desktop.attachedSheet?.isVisible == true }
+        showPanel()
+        try await wait("mini-panel retains Money with desktop settings open") {
+            panel.isKeyWindow && self.controls.value("panel.section") == "money"
+        }
+        try await press("desktop.open")
+        try await wait("desktop settings resumes before pending Money handoff") { desktop.attachedSheet?.isKeyWindow == true }
+        try await press("settings.close")
+        try await wait("pending handoff applies after settings closes") {
+            desktop.attachedSheet == nil && self.controls.value("desktop.section") == "money"
         }
     }
 

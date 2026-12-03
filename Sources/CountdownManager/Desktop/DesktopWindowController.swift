@@ -4,6 +4,9 @@ import CountdownCore
 
 @MainActor
 final class DesktopWindowController: NSWindowController, NSWindowDelegate {
+    static let minimumContentSize = NSSize(width: 960, height: 640)
+    private static let initialContentSize = NSSize(width: 1140, height: 760)
+
     private let hostingController: NSHostingController<DesktopRootView>
     private let editorSession: EventEditorSession
     private let didRestore: () -> Void
@@ -20,19 +23,23 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate {
         self.didRestore = didRestore
         self.didHide = didHide
         hostingController = NSHostingController(rootView: rootView)
+        // The hosted view supplies the agreed minimum. Leave the actual window
+        // bounds to AppKit so an intrinsic fitting pass cannot move controls offscreen.
+        hostingController.sizingOptions = [.minSize]
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1140, height: 760),
+            contentRect: NSRect(origin: .zero, size: Self.initialContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = AppText.string("app.name")
         window.identifier = NSUserInterfaceItemIdentifier("desktop.window")
-        window.contentMinSize = NSSize(width: 960, height: 640)
         window.isReleasedWhenClosed = false
         super.init(window: window)
         hostingController.rootView.registerPasteAction = { [weak self] action in self?.pasteAction = action }
         window.contentViewController = hostingController
+        window.contentMinSize = Self.minimumContentSize
+        window.setContentSize(Self.initialContentSize)
         window.delegate = self
         window.center()
     }

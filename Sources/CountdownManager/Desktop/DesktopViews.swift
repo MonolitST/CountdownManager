@@ -1,15 +1,18 @@
 import AppKit
+import Combine
 import CountdownCore
 import SwiftUI
 
 enum DesktopPanelDestination {
-    case panel, timerLesson
+    case panel, money, timerLesson
 }
 
 struct DesktopRootView: View {
     private enum DesktopSheet: Equatable {
         case editor
         case recordEditor
+        case moneyEditor
+        case moneyReport
         case week
         case textAttachment
         case settings
@@ -43,6 +46,7 @@ struct DesktopRootView: View {
     @ObservedObject var visualEnvironment: UISmokeVisualEnvironment
     @ObservedObject var appPreferences: ApplicationPreferences
     @ObservedObject var onboarding: OnboardingSession = .inactive
+    var moneyHandoff: MoneyHandoff?
     let showPanel: () -> Void
     let switchToPanel: (DesktopPanelDestination) -> Bool
     let diagnosticsContext: () -> DiagnosticExportContext
@@ -51,6 +55,11 @@ struct DesktopRootView: View {
     var registerPasteAction: (((() -> Void)?) -> Void)?
     @State private var mode = DesktopEventViewMode.collection
     @State private var section = PlannerSection.events
+    @State private var browsingMoney = false
+    @State private var moneyDay: Day?
+    @State private var editingMoney: MoneyOperation?
+    @State private var moneyEditorDay: Day?
+    @State private var lastMoneyHandoff: UUID?
     @State private var eventQuery = ""
     @State private var recordQuery = ""
     @State private var selectedEventID: UUID?
@@ -138,11 +147,11 @@ struct DesktopRootView: View {
     private var showingAttachmentReader: Bool { attachmentPreview.selection != nil }
     private var showingEditor: Bool {
         presentedSheet == .editor || presentedSheet == .recordEditor || presentedSheet == .textAttachment
-            || presentedSheet == .week
+            || presentedSheet == .week || presentedSheet == .moneyEditor || presentedSheet == .moneyReport
     }
     private var showingSettings: Bool { presentedSheet == .settings }
     private var showsFirstSteps: Bool {
-        !editorSession.hasActiveEditor && !store.hasPendingPersistence
+        !browsingMoney && !editorSession.hasActiveEditor && !store.hasPendingPersistence
             && (store.eventCreationIsAvailable || store.recordCreationIsAvailable)
             && onboarding.showsFirstSteps(on: .desktop)
     }
@@ -172,10 +181,23 @@ struct DesktopRootView: View {
             Divider()
             if let error = store.error, !showingEditor, !showingAttachmentReader { errorBanner(error) }
             if editorSession.isPresented || editorSession.subtaskTransfer?.surface == .panel { panelEditorBanner }
-            splitContent(collection, records: records)
+            ZStack {
+                splitContent(collection, records: records)
+                    .opacity(browsingMoney ? 0 : 1)
+                    .disabled(browsingMoney)
+                    .allowsHitTesting(!browsingMoney)
+                    .accessibilityHidden(browsingMoney)
+                moneyContent
+                    .opacity(browsingMoney ? 1 : 0)
+                    .disabled(!browsingMoney)
+                    .allowsHitTesting(browsingMoney)
+                    .accessibilityHidden(!browsingMoney)
+            }
             Divider()
             footer
         }
+        .frame(minWidth: DesktopWindowController.minimumContentSize.width,
+               minHeight: DesktopWindowController.minimumContentSize.height)
         .background(AuroraInstrument.canvas(for: colorScheme))
         .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
         .tint(AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
@@ -221,6 +243,13 @@ struct DesktopRootView: View {
         }
         .onDisappear { registerPasteAction?(nil) }
         .onChange(of: visibleIDs) { reconcileSelection($0) }
+        .onReceive(moneyHandoff?.desktop.eraseToAnyPublisher()
+            ?? Empty<MoneyHandoff.DesktopRequest?, Never>().eraseToAnyPublisher()) { request in
+            applyMoneyHandoff(request)
+        }
+        .onChange(of: canBrowseSelection) { allowed in
+            if allowed { applyMoneyHandoff(moneyHandoff?.desktop.value) }
+        }
         .onChange(of: search.query) { _ in
             if onboarding.tip(on: .desktop)?.targetID != selectedID { onboarding.abandonTip(on: .desktop) }
         }
@@ -300,6 +329,12 @@ struct DesktopRootView: View {
                 EditorView(store: store, record: editingRecord, didSave: recordSaved, done: dismissSheet)
             }
             .frame(width: 430, height: 600)
+        case .moneyEditor:
+            MoneyEditorView(store: store.money, operation: editingMoney, defaultDay: moneyEditorDay ?? store.today,
+                today: store.today, saved: moneySaved, close: dismissSheet)
+                .frame(width: 430, height: 560)
+        case .moneyReport:
+            MoneyReportView(store: store.money, selectedDay: moneyDay ?? store.today, today: store.today, close: dismissSheet)
         case .week:
             if let weekCreation {
                 VStack(spacing: 0) {
@@ -343,7 +378,9 @@ struct DesktopRootView: View {
     private func splitContent(_ collection: DesktopEventCollection, records: [UndatedRecord]) -> some View {
         let visibleSection = section
         return GeometryReader { geometry in
-            let minimum = desktopMinimumPaneWidth(contentWidth: geometry.size.width)
+            let available = max(0, geometry.size.width - 1)
+            let minimum = min(desktopMinimumPaneWidth(contentWidth: geometry.size.width), available / 2)
+            let maximum = available - minimum
             HSplitView {
                 DesktopEventBrowser(
                     store: store, weather: weather, section: section, collection: collection, records: records, mode: mode,
@@ -364,7 +401,7 @@ struct DesktopRootView: View {
                         && !isProcessingActions && pendingActions.isEmpty && search.query.isEmpty && records.count > 1,
                     editorSession: editorSession, showTextAttachment: presentTextAttachment
                 )
-                .frame(minWidth: minimum, maxWidth: geometry.size.width - minimum - 1)
+                .frame(minWidth: minimum, maxWidth: maximum)
                 .layoutPriority(1)
                 .uiSmokeControl(id: "desktop.overview")
                 ZStack {
@@ -373,7 +410,7 @@ struct DesktopRootView: View {
                         .disabled(coversInspector)
                         .allowsHitTesting(!coversInspector)
                         .accessibilityHidden(coversInspector)
-                    if showingOnboardingHelp {
+                    if showingOnboardingHelp && !browsingMoney {
                         OnboardingHelpView(onDesktop: true, state: $onboardingHelpState,
                             isActive: presentedSheet == nil, enabledActions: onboardingActions,
                             choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp)
@@ -386,10 +423,28 @@ struct DesktopRootView: View {
                         }
                     }
                 }
-                .frame(minWidth: minimum, maxWidth: geometry.size.width - minimum - 1)
+                .frame(minWidth: minimum, maxWidth: maximum)
             }
             .overlay { DesktopDividerGrip() }
             .uiSmokeControl(id: "desktop.split")
+        }
+    }
+
+    private var moneyContent: some View {
+        ZStack(alignment: .trailing) {
+            MoneyDesktopView(store: store.money, today: store.today, canMutate: canUseMoneyActions,
+                selectedDay: $moneyDay, edit: beginMoneyEditor,
+                dismissals: moneyHandoff?.leavingDesktop.eraseToAnyPublisher())
+                .disabled(showingOnboardingHelp)
+                .accessibilityHidden(showingOnboardingHelp)
+            if browsingMoney && showingOnboardingHelp {
+                OnboardingHelpView(onDesktop: true, state: $onboardingHelpState,
+                    isActive: presentedSheet == nil, enabledActions: onboardingActions,
+                    choose: chooseOnboardingAction, showFirstSteps: replayOnboarding, dismiss: dismissOnboardingHelp)
+                    .frame(width: 360)
+                    .frame(maxHeight: .infinity)
+                    .background(AuroraPanelCanvas())
+            }
         }
     }
 
@@ -451,54 +506,66 @@ struct DesktopRootView: View {
 
     private var desktopCommandBar: some View {
         HStack(spacing: 12) {
-            PlannerSectionPicker(selection: Binding(get: { section }, set: selectSection), surface: "desktop")
+            PlannerSectionPicker(selection: Binding(get: { browsingMoney ? .money : section }, set: selectSection),
+                                 surface: "desktop")
                 .disabled(!canBrowseSelection)
-            Picker(AppText.string("desktop.modeLabel"), selection: $mode) {
-                ForEach(DesktopEventViewMode.allCases, id: \.self) { mode in
-                    Label(mode.title, systemImage: mode.systemImage)
-                        .labelStyle(.iconOnly)
-                        .help(mode.title)
-                        .accessibilityLabel(mode.title)
-                        .tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 80)
-            .accessibilityLabel(AppText.string("desktop.modeLabel"))
-            .accessibilityIdentifier("desktop.mode")
-            .uiSmokeControl(id: "desktop.mode", action: {
-                mode = mode == .collection ? .feed : .collection
-            }, value: { mode.rawValue })
-            Spacer(minLength: 12)
-            let searchTitle = section == .events ? AppText.string("desktop.search") : AppText.string("desktop.searchRecords")
-            let searchHint = section == .events ? AppText.string("desktop.searchHint") : AppText.string("desktop.searchRecordsHint")
-            TextField(searchTitle, text: query)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 180)
-                .focused($searchFocused)
-                .accessibilityLabel(searchTitle)
-                .accessibilityHint(searchHint)
-                .accessibilityIdentifier("desktop.search")
-                .uiSmokeControl(id: "desktop.search", action: { searchFocused = true }, value: { query.wrappedValue })
-                .disabled(hasQueuedEditor || store.isResolvingMaterials)
-            if section == .events {
-                eventCreationControls
-            } else if !store.showsEmptyRecordList || !search.query.isEmpty {
-                Button { beginRecordEditor() } label: {
-                    AuroraToolbarLabel(title: AppText.string("record.title"), systemImage: "plus", showsMenuIndicator: false)
-                }
-                .auroraToolbarAction()
-                .keyboardShortcut("n", modifiers: .command)
-                .accessibilityIdentifier("desktop.record.create")
-                .uiSmokeControl(id: "desktop.record.create", action: { beginRecordEditor() })
-                .disabled(!canMutate)
+            if browsingMoney {
+                Spacer(minLength: 12)
+                MoneyDesktopActions(store: store.money, isEnabled: canUseMoneyActions,
+                    report: presentMoneyReport, add: { beginMoneyEditor(nil) })
+            } else {
+                plannerCommandControls
             }
         }
         .padding(.horizontal, 20)
         .frame(height: 54)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.command-bar")
+    }
+
+    @ViewBuilder
+    private var plannerCommandControls: some View {
+        Picker(AppText.string("desktop.modeLabel"), selection: $mode) {
+            ForEach(DesktopEventViewMode.allCases, id: \.self) { mode in
+                Label(mode.title, systemImage: mode.systemImage)
+                    .labelStyle(.iconOnly)
+                    .help(mode.title)
+                    .accessibilityLabel(mode.title)
+                    .tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .frame(width: 80)
+        .accessibilityLabel(AppText.string("desktop.modeLabel"))
+        .accessibilityIdentifier("desktop.mode")
+        .uiSmokeControl(id: "desktop.mode", action: {
+            mode = mode == .collection ? .feed : .collection
+        }, value: { mode.rawValue })
+        Spacer(minLength: 12)
+        let searchTitle = section == .events ? AppText.string("desktop.search") : AppText.string("desktop.searchRecords")
+        let searchHint = section == .events ? AppText.string("desktop.searchHint") : AppText.string("desktop.searchRecordsHint")
+        TextField(searchTitle, text: query)
+            .textFieldStyle(.roundedBorder)
+            .frame(width: 180)
+            .focused($searchFocused)
+            .accessibilityLabel(searchTitle)
+            .accessibilityHint(searchHint)
+            .accessibilityIdentifier("desktop.search")
+            .uiSmokeControl(id: "desktop.search", action: { searchFocused = true }, value: { query.wrappedValue })
+            .disabled(hasQueuedEditor || store.isResolvingMaterials)
+        if section == .events {
+            eventCreationControls
+        } else if !store.showsEmptyRecordList || !search.query.isEmpty {
+            Button { beginRecordEditor() } label: {
+                AuroraToolbarLabel(title: AppText.string("record.title"), systemImage: "plus", showsMenuIndicator: false)
+            }
+            .auroraToolbarAction()
+            .keyboardShortcut("n", modifiers: .command)
+            .accessibilityIdentifier("desktop.record.create")
+            .uiSmokeControl(id: "desktop.record.create", action: { beginRecordEditor() })
+            .disabled(!canMutate)
+        }
     }
 
     @ViewBuilder private var eventCreationControls: some View {
@@ -533,7 +600,8 @@ struct DesktopRootView: View {
     }
 
     private var footer: some View {
-        let storage = section == .events ? AppText.string("desktop.localStorage") : AppText.string("panel.localStorage")
+        let storage = !browsingMoney && section == .events
+            ? AppText.string("desktop.localStorage") : AppText.string("panel.localStorage")
         return HStack(spacing: 16) {
             Label(storage, systemImage: "internaldrive")
                 .font(.system(size: 11))
@@ -613,17 +681,50 @@ struct DesktopRootView: View {
         selectedID = desktopSelection(current: selectedID, available: visibleIDs)
     }
 
+    private func applyMoneyHandoff(_ request: MoneyHandoff.DesktopRequest?) {
+        guard canBrowseSelection, let request, lastMoneyHandoff != request.id else { return }
+        lastMoneyHandoff = request.id
+        selectSection(.money)
+        if let day = request.day { moneyDay = day }
+    }
+
     private func selectSection(_ nextSection: PlannerSection) {
-        guard canBrowseSelection, section != nextSection else { return }
+        guard canBrowseSelection, (browsingMoney ? .money : section) != nextSection else { return }
         onboarding.abandonTip(on: .desktop)
         searchFocused = false
+        browsingMoney = nextSection == .money
         switch nextSection {
         case .events:
             selectedEventID = desktopSelection(current: selectedEventID, available: collection.events.map(\.id))
         case .records:
             selectedRecordID = desktopSelection(current: selectedRecordID, available: recordCollection.map(\.id))
+        case .money:
+            if editorSession.subtaskTransfer?.surface == .desktop { editorSession.endSubtaskTransfer() }
+            return
         }
         section = nextSection
+    }
+
+    private var canUseMoneyActions: Bool {
+        browsingMoney && canBrowseSelection && !showingOnboardingHelp
+            && !editorSession.hasActiveEditor && !isProcessingActions && pendingActions.isEmpty
+    }
+
+    private func beginMoneyEditor(_ operation: MoneyOperation?) {
+        guard canUseMoneyActions, store.money.canMutate, editorSession.beginDesktopEditor() else { return }
+        editingMoney = operation
+        moneyEditorDay = operation?.day ?? moneyDay ?? store.today
+        presentedSheet = .moneyEditor
+    }
+
+    private func moneySaved(_ operation: MoneyOperation) {
+        moneyDay = operation.day
+        dismissSheet()
+    }
+
+    private func presentMoneyReport() {
+        guard canUseMoneyActions, store.money.canMutate, editorSession.beginDesktopEditor() else { return }
+        presentedSheet = .moneyReport
     }
 
     private func resetFilters() { query.wrappedValue = "" }
@@ -687,6 +788,8 @@ struct DesktopRootView: View {
         weekCreation = nil
         editing = nil
         editingRecord = nil
+        editingMoney = nil
+        moneyEditorDay = nil
         copying = nil
         sheetIsClosing = false
         if wasEditor {
@@ -720,6 +823,7 @@ struct DesktopRootView: View {
     }
 
     private func replayOnboarding() {
+        browsingMoney = false
         onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: .countdown)
         closeOnboardingHelp()
         onboarding.replayFirstSteps(on: .desktop)
@@ -727,14 +831,16 @@ struct DesktopRootView: View {
 
     private func chooseOnboardingAction(_ action: OnboardingAction) {
         guard showingOnboardingHelp || showsFirstSteps, onboardingActions.contains(action) else { return }
-        let origin = section
+        let origin = browsingMoney ? .money : section
         let firstStep = showingOnboardingHelp ? nil : action
         onboardingFirstStepFocus = nil
         switch action {
         case .countdown:
+            browsingMoney = false
             section = .events
             beginEditor(preset: .tomorrow(after: store.today), selectDate: true)
         case .record:
+            browsingMoney = false
             section = .records
             beginRecordEditor()
         case .timer:
@@ -746,14 +852,16 @@ struct DesktopRootView: View {
         if editorSession.desktopIsPresented {
             onboardingEditorReturn = OnboardingEditorReturn(section: origin, firstStep: firstStep)
         } else {
-            section = origin
+            if origin == .money { browsingMoney = true }
+            else { section = origin }
         }
     }
 
     private func restoreOnboardingEditorOrigin() {
         guard let editorReturn = onboardingEditorReturn else { return }
         onboardingEditorReturn = nil
-        section = editorReturn.section
+        if editorReturn.section == .money { browsingMoney = true }
+        else { section = editorReturn.section }
         if let firstStep = editorReturn.firstStep, onboarding.isOpen(on: .desktop) {
             onboardingFirstStepFocus = OnboardingFirstStepFocusRequest(action: firstStep)
         }
@@ -761,11 +869,11 @@ struct DesktopRootView: View {
 
     private func switchSurfaceToPanel() {
         guard canSwitchToPanel else { return }
-        _ = switchToPanel(.panel)
+        _ = switchToPanel(browsingMoney ? .money : .panel)
     }
 
     private func pasteTextAttachment() {
-        guard !coversInspector, !(NSApp.keyWindow?.firstResponder is NSTextView), let selectedID,
+        guard !browsingMoney, !coversInspector, !(NSApp.keyWindow?.firstResponder is NSTextView), let selectedID,
               let text = NSPasteboard.general.string(forType: .string) else { return }
         presentTextAttachment(ownerID: section == .events ? .event(selectedID) : .record(selectedID), text: text)
     }
@@ -999,6 +1107,33 @@ struct DesktopRootView: View {
         }
         let unavailable = scope == .events ? AppText.string("desktop.queuedTargetMissing") : AppText.string("record.error.unavailable")
         store.reportQueuedActionFailure(fallback: unavailable, hadRemainingActions: hadRemainingActions)
+    }
+}
+
+private struct MoneyDesktopActions: View {
+    @ObservedObject var store: MoneyStore
+    let isEnabled: Bool
+    let report: () -> Void
+    let add: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: report) {
+                AuroraToolbarLabel(title: AppText.string("money.report.action"),
+                                   systemImage: "doc.text", showsMenuIndicator: false)
+            }
+            .auroraToolbarAction()
+            .accessibilityIdentifier("desktop.money.report")
+            .uiSmokeControl(id: "desktop.money.report", action: report)
+            Button(action: add) {
+                AuroraToolbarLabel(title: AppText.string("money.add"), systemImage: "plus", showsMenuIndicator: false)
+            }
+            .auroraToolbarAction()
+            .keyboardShortcut("n", modifiers: .command)
+            .accessibilityIdentifier("desktop.money.add")
+            .uiSmokeControl(id: "desktop.money.add", action: add)
+        }
+        .disabled(!isEnabled || !store.canMutate)
     }
 }
 

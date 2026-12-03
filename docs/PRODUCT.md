@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.30.1 uses the read-only `What’s New` / `Что нового` screen to show how to recognise and
-dismiss the confirmation for deleting an event or record. The release-help window
+Release 1.32.0 uses the read-only `What’s New` / `Что нового` screen to introduce the Money
+section, spending charts and monthly PDF reports. The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
 command. A later release follows the normal update behaviour.
@@ -336,6 +336,40 @@ and toggling or reordering subtasks preserve the record's list position.
 Desktop search matches titles, descriptions, subtask text, filenames, and link names and addresses
 within the selected section. A record does not participate in event ordering, batch day creation,
 the menu-bar countdown, or event expiry.
+
+## Money
+
+Both surfaces offer a **Money** section. It shares one local journal and uses Russian rubles.
+An operation is an expense or income with a positive amount to two decimal places, a civil
+date no later than today and an optional label of up to 80 characters. A comma or period is
+accepted as the decimal separator. Letters and invalid pasted amounts do not replace the
+current field value. Explicit Save applies the operation and Cancel preserves the journal.
+
+The mini-panel keeps its timer and standard footer. The Money overview shows today's spending,
+income and operations. Adding starts with today's date and the amount field focused. A saved
+historical operation can be opened on its recorded day in the desktop. The standard
+window button opens or brings forward Money; the desktop footer returns to the mini-panel.
+The desktop opens new operations on the selected day.
+
+Both lists show a pencil and trash button. Inline confirmation names the saved operation with
+its amount and date. Cancel or Escape preserves it. In the editor, canceling confirmation
+preserves the draft. Confirmed deletion removes only the selected operation and recalculates
+the displayed summaries and graph. One shared editor reservation applies across both surfaces.
+An accepted journal write finishes before Quit completes. A failed write leaves the app open
+so its error remains available.
+
+The desktop reports expenses, income and their difference for Today, the last 7 or 30 calendar
+days, or the last 12 calendar months including the current partial month. Daily bars open the
+day's operations. Monthly bars open the month's daily chart and provide a return to the year.
+Using the chart, period selector, or day arrows ends any active editing of the day field.
+The day field remains keyboard-editable when focused directly.
+Days without expenses have no bar. A dot with a legend represents a small nonzero expense
+below the display scale and the selectable point still reports the exact amount.
+
+**PDF Report** selects a calendar month and exports its expenses, income, difference and
+operations ordered by date to a user-selected local file. The current month runs through
+today, and a month with no operations can be exported with zero totals. Closing the save
+dialog preserves the report selection. Export uses the saved journal as of the request.
 
 ## Settings
 
@@ -1216,6 +1250,11 @@ The production event data location is:
 Undated records are stored in the sibling `records.json` with their app-managed copies under
 `RecordAttachments`. A record write leaves the event file untouched. The event store and its
 existing attachment directory remain readable by versions that predate records.
+
+Money operations are stored in the sibling `money.json`. Writes replace that journal
+atomically and publish their result only after persistence succeeds. A missing file starts
+an empty journal. An unreadable or conflicting journal remains unavailable for mutation until
+it can be read again. Money data is excluded from diagnostics.
 
 Attachment metadata is stored with its event; file bytes are stored separately under the sibling
 `Attachments` directory. Legacy JSON without `attachments` decodes as an empty collection, and

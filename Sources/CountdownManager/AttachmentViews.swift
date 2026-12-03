@@ -105,6 +105,7 @@ final class EditorAttachmentSession: ObservableObject {
         switch section {
         case .events: await store.beginAttachmentDraft(id)
         case .records: await store.beginRecordAttachmentDraft(id)
+        case .money: false
         }
     }
 
