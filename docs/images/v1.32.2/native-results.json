@@ -1,0 +1,96 @@
+{
+  "version": "1.32.2",
+  "build": "63",
+  "executableSHA256": "600c85dfff7e818ca76758234e0c6632de1cece12238c5ceca4accf723eebe0a",
+  "profiles": [
+    {
+      "scenario": "money",
+      "language": "ru",
+      "result": "DesktopSmoke\n✓ Unreadable-journal retry preserves the native draft\n✓ Native mini-panel focus, numeric editing and precise save\n✓ Chart ends native date editing and the date field accepts keyboard input again\n✓ Native handoff, annual drill-down and report sheet\n✓ Visible mini trash, cancel, shared delete and neighboring sections\nPASS: 5/5",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "mini-money-light.png",
+          "fixture": {
+            "data": "Synthetic RUB expenses and income in isolated Application Support",
+            "scenario": "money"
+          },
+          "height": 1200,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 401633.64269116666,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 780,
+          "sha256": "03644cb5afee967f92964fe2f67c65e49dd2c8bb7a4c09bf002cd3aee737909c"
+        },
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-today-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB expenses and income in isolated Application Support",
+            "scenario": "money"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 401634.92889495834,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "1f265467c1d3323c6f210c505cae93071c787703472619e26201a790f2d4b4dc"
+        }
+      ]
+    },
+    {
+      "scenario": "whats-new",
+      "language": "ru",
+      "result": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "whats-new-ru-dark.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 401643.23736945837,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "57be51562be2fcd41601ad7082a6eab5a54836153cd7d452037485aa97c6ad83"
+        }
+      ]
+    },
+    {
+      "scenario": "whats-new",
+      "language": "en",
+      "result": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-en-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 401647.19540795835,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "464f2198297157431d16afb879f6e550ad875cd67c8c720f98fd6bca90c262bb"
+        }
+      ]
+    }
+  ]
+}
