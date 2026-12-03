@@ -10,7 +10,8 @@ was published as [Latest](https://github.com/MonolitST/CountdownManager/releases
 The annotated tag targets reviewed main commit `0ff46f950653f6497ce0a15553ed0dba3ae270e7`.
 [Public verification](images/v1.32.0/publication.json) and
 [package evidence](images/v1.32.0/PROVENANCE.md) record the signed assets and README.
-The verified previous release, 1.31.0 / build 60, was left running for the owner's manual update.
+The handoff started on verified 1.31.0 / build 60. The final check found 1.32.0 / build 61
+running from Applications with the executable hash of the published package.
 [Handoff](images/v1.32.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`

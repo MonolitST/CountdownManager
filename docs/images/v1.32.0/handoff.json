@@ -1,14 +1,20 @@
 {
-  "status": "previous published version verified installed and running",
-  "installedVersion": "1.31.0",
-  "installedBuild": "60",
+  "status": "public release verified running at final check",
   "publishedVersion": "1.32.0",
   "publishedBuild": "61",
   "previousArchiveSHA256": "6af9809abbdfdd8c633966f6ff33b5d9d3613958ab29f361ff3ee78db79a7037",
   "installedBundleEntriesCompared": 174,
-  "installedExecutableSHA256": "d45a49713392c8861fa970b8d6176b86bc581f2b28dd6f015938f06195f54417",
   "runningExecutableVerified": true,
   "updateTriggeredByReleaseWorkflow": false,
   "removedTaskTemporaryEntries": 29,
-  "manualDemoProfilePreserved": true
+  "manualDemoProfilePreserved": true,
+  "previousVersionVerifiedRunning": "1.31.0",
+  "previousBuildVerifiedRunning": "60",
+  "previousInstalledExecutableSHA256": "d45a49713392c8861fa970b8d6176b86bc581f2b28dd6f015938f06195f54417",
+  "installedVersion": "1.32.0",
+  "installedBuild": "61",
+  "installedExecutableSHA256": "54117e6227e87d7490c8d4827d477f7f3231287535c5e91079bdd0112c43af9e",
+  "installedExecutableMatchesPublicArtifact": true,
+  "installedDeepStrictCodesignPassed": true,
+  "updateInitiatorVerified": false
 }
