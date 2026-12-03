@@ -304,6 +304,9 @@ swiftlint lint --config .swiftlint.yml --strict --no-cache
 ./run-xcui-tests.sh    # внешний macOS XCUITest; нужен полный Xcode
 ```
 
+SwiftLint проверяет границу `CountdownCore` и запрещает в нём импорты `AppKit`, `Cocoa` и `SwiftUI`.
+Проверка самого правила описана в [карте проверок](docs/VERIFICATION.md#commands).
+
 Выбирайте проверки по изменённому поведению, а не по количеству прогонов.
 Приёмка изменений кода включает отдельное ревью реализации и архитектуры. [Правила приёмки кода](docs/VERIFICATION.md#code-acceptance)
 По умолчанию выполняйте точечную приёмку изменённого сценария и непосредственно связанных

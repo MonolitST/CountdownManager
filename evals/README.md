@@ -49,10 +49,11 @@ Use `--case proposal-default-is-not-acceptance` when that evaluation is requeste
 Native component/source drift also has a deterministic gate:
 `python3 -B Tests/test_native_design_system.py`. It checks the inventoried shared action and toolbar
 consumers (including native Menu button style, a hidden framework indicator and the shared native
-SF-chevron label), named symbol roles, the frozen `theme-v1` token recipe and the absence of rejected addition-Undo/status
-source. Its direct mutation tests must reject real style/token/status changes. This guard and the
-separate native build-contract guard run before CoreChecks/UIChecks in `verify.sh fast`; neither
-proves pixel identity, actual SDK use from a patched metadata field, or live agent compliance.
+SF-chevron label), named symbol roles, the frozen `native-calendar-graphite-v2` token recipe and the
+absence of rejected addition-Undo/status source. Its direct mutation tests must reject real
+style/token/status changes. This guard and the separate native build-contract guard run before
+CoreChecks/UIChecks in `verify.sh fast`; neither proves pixel identity, actual SDK use from a
+patched metadata field, or live agent compliance.
 
 ## Run
 

@@ -70,6 +70,7 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Combined | `./verify.sh full` | `fast`, then Real UI Smoke |
 | XCUITest | `./run-xcui-tests.sh` | External keyboard and normal button interaction through Xcode |
 | Native field outline guard | `python3 -B Tests/test_native_field_chrome.py` | Exercises actual SwiftLint rejection of a second outline on native rounded-border fields, plus allowed native fields and selection controls |
+| Core import guard | `python3 -B Tests/test_core_import_boundary.py` | Exercises real SwiftLint on isolated fixtures through full and changed-file linting, including imports allowed in the UI target |
 | Hook regression checks | `python3 -B Tests/test_swift_harness.py` | Deterministic Python hook checks; no application data or Swift builds |
 | Eval runner checks | `python3 -B Tests/test_agent_evals.py` | Deterministic checks of fixtures, grading and execution; no model calls |
 | Native transport checks | `python3 -B Tests/test_native_hooks.py` | Local protocol/cleanup regression checks; no Codex process or model calls |
@@ -80,6 +81,12 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Native Codex hooks | `python3 -B evals/native_hooks.py --model <supported-cli-model> --output evals/artifacts/<new-native-run>` | Opt-in real app-server delivery, trusted hooks, lint/fast failures and automatic repair; CLI 0.157.1 |
 
 SwiftLint must be available on `PATH`; on macOS install it with `brew install swiftlint`.
+
+The `countdown_core_ui_import` rule enforces the Core/UI boundary for ordinary and scoped
+imports of `AppKit`, `Cocoa` and `SwiftUI` under `Sources/CountdownCore/`. It runs during
+changed-file and full SwiftLint and points to `CountdownManagerUI` for UI-dependent code.
+`Cocoa` is included because its umbrella header imports AppKit. This source rule checks
+explicit import declarations. Package target dependencies remain defined in `Package.swift`.
 
 SwiftLint also rejects direct extra `overlay`, `border` or the retired `auroraInputChrome` modifier
 on a native `.roundedBorder` text-field modifier chain. The existing edit/Stop hooks enforce
