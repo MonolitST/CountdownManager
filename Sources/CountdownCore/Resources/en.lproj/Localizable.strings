@@ -457,10 +457,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.dividerHeading" = "Resizable Desktop Panes";
-"whatsNew.dividerText" = "The pointer shows a horizontal resize cursor over the divider in Events, Records, and Money. Drag it to adjust the width of the right pane.";
-"whatsNew.moneyHelpHeading" = "Money in First Steps and Help";
-"whatsNew.moneyHelpText" = "Record an expense or income from First Steps. Help explains transactions, spending charts, and monthly PDF reports. In the main window, the chart remains usable beside Help.";
+"whatsNew.moneyIncomeHeading" = "Income Is Easier to Spot";
+"whatsNew.moneyIncomeText" = "In Money, incoming amounts and totals received are highlighted in green in the main window and mini-panel. Transactions keep their plus and minus signs.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

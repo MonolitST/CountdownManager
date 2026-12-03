@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.32.1 uses the read-only `What’s New` / `Что нового` screen to introduce Money in
-First Steps and Help, and the resizable divider in the main window. The release-help window
+Release 1.32.2 uses the read-only `What’s New` / `Что нового` screen to describe the green
+accent for income in Money. The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
 command. A later release follows the normal update behaviour.
