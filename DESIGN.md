@@ -285,6 +285,17 @@ summary uses Georgia for today's spending and the ordinary compact creation butt
 list scrolls below the summary and places the existing pencil and trash controls side by side.
 The desktop combines period totals and the spending chart with a day inspector. It uses
 terracotta for the selected period or point and keeps the selected point readable by label.
+Its native chart selector switches between the two-row cash flow chart and one terracotta
+spending-pace line. The cash flow chart aligns terracotta expense bars above sage-green
+income bars on a common date axis. Each row names its own ruble scale and reports its exact
+selected amount. A shared date target spans both rows for click, focus and selection.
+The pace axis stays aligned to the plot while dates scroll, and the selected day is
+marked on the line, including at the plot edges. Keep keyboard focus on the chart for
+arrow navigation. Show selection through the point and its date, with no blue focus
+outline around the plot. The chart readout names that date, its
+seven-day average and the calculation interval. The visible period and history slider have
+separate labels. The Today action is available beside the chart, and the selected date's
+average sits with the day totals in the inspector.
 Both surfaces use sage-green ink for incoming amounts and nonzero received totals.
 Operation signs and type labels distinguish income and expenses independently of color.
 The chart and day inspector have a thin resizable divider with the same pointer target and

@@ -1175,7 +1175,9 @@ final class DesktopSmokeRuntime {
         let income = try MoneyOperation(kind: .income, day: today, amount: 500_000, note: "Оплата за работу")
         let groceries = try MoneyOperation(kind: .expense, day: today, amount: 171_450, note: "Продукты")
         let fuel = try MoneyOperation(kind: .expense, day: priorMonth.firstDay, amount: 318_000, note: "Бензин")
-        for operation in [income, groceries, fuel] {
+        let earlierIncome = try MoneyOperation(kind: .income, day: priorMonth.firstDay, amount: 21_600, note: "Возврат оплаты")
+        let survivingOperations = [income, groceries, fuel, earlierIncome]
+        for operation in survivingOperations {
             let saved = await store.money.insert(operation)?.value ?? false
             try require(saved, "cannot seed isolated money operation")
         }
@@ -1203,9 +1205,16 @@ final class DesktopSmokeRuntime {
             self.controls.frame("desktop.money.edit.\(income.id.uuidString)") != nil
                 && self.controls.frame("desktop.money.edit.\(groceries.id.uuidString)") != nil
         }
+        try await wait("both daily Money chart lanes are visible and vertically separated") {
+            guard let expenses = self.controls.frame("desktop.money.chart.lane.expenses"),
+                  let income = self.controls.frame("desktop.money.chart.lane.income") else { return false }
+            return !expenses.isEmpty && !income.isEmpty && expenses.maxY <= income.minY
+        }
+        try await expectMoneyChartAmounts(expenses: first.amount + groceries.amount, income: income.amount)
         try await captureMoneyAppearance("desktop-money-today", window: desktop)
         try await verifyMoneyDateFocus(in: desktop)
         try await press("desktop.money.period.twelveMonths")
+        try await expectMoneyChartAmounts(expenses: first.amount + groceries.amount, income: income.amount)
         try await captureWindowThemes("desktop-money", window: desktop)
         try await captureRecordsContrast("desktop-money", window: desktop)
         let minimum = DesktopWindowController.minimumContentSize
@@ -1219,9 +1228,11 @@ final class DesktopSmokeRuntime {
         desktop.setContentSize(NSSize(width: 1120, height: 720))
         let monthDay = priorMonth.firstDay
         try await press("desktop.money.chart.month.\(monthDay.year)-\(monthDay.month)")
-        try await wait("month plot opens saved day") {
+        try await wait("month plot opens the day with both saved operation types") {
             self.controls.frame("desktop.money.edit.\(fuel.id.uuidString)") != nil
+                && self.controls.frame("desktop.money.edit.\(earlierIncome.id.uuidString)") != nil
         }
+        try await expectMoneyChartAmounts(expenses: fuel.amount, income: earlierIncome.amount)
         try await press("desktop.money.add")
         try await expect("money.editor.date", MoneyChartPoint.key(monthDay))
         try await press("money.editor.cancel")
@@ -1250,10 +1261,9 @@ final class DesktopSmokeRuntime {
         try await clickMoneyTrash(first.id, in: panel)
         try await press("panel.money.deletion.confirm")
         try await wait("confirmed mini deletion is durable") {
-            self.store.money.operations.count == 3 && !self.store.money.operations.contains(first)
+            self.store.money.operations.count == survivingOperations.count && !self.store.money.operations.contains(first)
         }
-        try require(store.money.operations.contains(income) && store.money.operations.contains(groceries)
-                    && store.money.operations.contains(fuel), "unrelated operation changed")
+        try require(survivingOperations.allSatisfy { store.money.operations.contains($0) }, "unrelated operation changed")
         try await press("desktop.open")
         try await wait("desktop returns after confirmed mini deletion") {
             desktop.isKeyWindow && self.controls.value("desktop.section") == "money"
@@ -1272,6 +1282,330 @@ final class DesktopSmokeRuntime {
         try await verifyMoneyHandoffDuringSettings(desktop: desktop, panel: panel)
         try require(store.active.isEmpty && store.records.isEmpty, "money changed events or records")
         passed.append("Visible mini trash, cancel, shared delete and neighboring sections")
+
+        try await verifyMoneyChartIncomeOnly(in: desktop, today: today)
+        try await verifyMoneySpendingPace(in: desktop, today: today)
+        try await verifyMoneyPaceZeroHistory(in: desktop, today: today)
+        try await verifyMoneyPaceDayRollover(today: today)
+    }
+
+    private func expectMoneyChartAmounts(expenses: Int64, income: Int64) async throws {
+        let locale = AppText.language.locale
+        try await expect("desktop.money.chart.selected.expenses", MoneyAmount.format(expenses, locale: locale))
+        try await expect("desktop.money.chart.selected.income", MoneyAmount.format(income, locale: locale))
+    }
+
+    private func verifyMoneyChartIncomeOnly(in window: NSWindow, today: Day) async throws {
+        let yesterday = try value(MoneyLedger.adjacentDay(today, by: -1), "date with income and no expenses")
+        let income = try MoneyOperation(kind: .income, day: yesterday, amount: 80_250, note: "Перевод")
+        let saved = await store.money.insert(income)?.value ?? false
+        try require(saved, "cannot seed an isolated income-only day")
+        try await press("desktop.money.period.sevenDays")
+        try await press("desktop.money.chart.day.\(MoneyChartPoint.key(yesterday))")
+        try await expectMoneyChartAmounts(expenses: 0, income: income.amount)
+        try await wait("an income-only chart point opens the incoming operation") {
+            self.controls.frame("desktop.money.edit.\(income.id.uuidString)") != nil
+        }
+        try await captureWindowThemes("desktop-money-income-only", window: window)
+        passed.append("Independent spending and income scales retain both amounts across daily and annual navigation")
+    }
+
+    private func verifyMoneySpendingPace(in window: NSWindow, today: Day) async throws {
+        let chart = "desktop.money.pace.chart"
+        let firstVisibleDay = try value(MoneyLedger.adjacentDay(today, by: -29), "first date of the 30-day window")
+        let oldestDay = try value(MoneyLedger.adjacentDay(today, by: -67), "oldest pace fixture date")
+        let oldestWindowEnd = try value(MoneyLedger.adjacentDay(oldestDay, by: 29), "oldest window's right edge")
+        let historicalDay = try value(MoneyLedger.adjacentDay(oldestWindowEnd, by: -1), "historical expense date")
+        let historicalExpense = try MoneyOperation(kind: .expense, day: historicalDay, amount: 154_000, note: "Ремонт")
+        let expenses: [(Int, Int64, String)] = [
+            (-67, 210_000, "Книги"), (-55, 36_000, "Проезд"), (-48, 89_000, "Аптека"),
+            (-43, 84_000, "Заправка"), (-30, 145_000, "Продукты"), (-25, 36_000, "Транспорт"),
+            (-23, 95_000, "Поездка"), (-19, 210_000, "Дом"), (-16, 64_000, "Полка"),
+            (-11, 21_000, "Кофе"), (-8, 180_000, "Продукты"), (-6, 38_550, "Лекарства")
+        ]
+        var fixture = [historicalExpense]
+        for (offset, amount, note) in expenses {
+            let day = try value(MoneyLedger.adjacentDay(today, by: offset), "pace expense fixture date")
+            fixture.append(try MoneyOperation(kind: .expense, day: day, amount: amount, note: note))
+        }
+        for operation in fixture {
+            let saved = await store.money.insert(operation)?.value ?? false
+            try require(saved, "cannot seed isolated pace expense")
+        }
+
+        let previousCaptureFixture = captureFixture
+        captureFixture = ["scenario": "money-spending-pace", "data": "Synthetic RUB history across 68 dates in isolated Application Support"]
+        defer { captureFixture = previousCaptureFixture }
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let before = try Data(contentsOf: journal)
+        let locale = AppText.language.locale
+
+        try await press("desktop.money.period.sevenDays")
+        try await press("desktop.money.chart.day.\(MoneyChartPoint.key(today))")
+        try await press("desktop.money.chart.pace")
+        try await expect(chart, MoneyChartPoint.key(today))
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(firstVisibleDay))
+        try await expect("desktop.money.pace.average", MoneyAmount.format(30_000, locale: locale))
+        try await expect("desktop.money.pace.selection", MoneyAmount.format(30_000, locale: locale))
+        try await captureMoneyAppearance("desktop-money-pace-today", window: window)
+
+        let oldestWindowEndKey = MoneyChartPoint.key(oldestWindowEnd)
+        for _ in 0..<2 where controls.value(chart) != oldestWindowEndKey {
+            let previousEdge = controls.value(chart)
+            try await dragMoneyPaceHistory(in: window)
+            try await wait("horizontal chart drag moves the right boundary into history") {
+                self.controls.value(chart).map { $0 != previousEdge } == true
+            }
+        }
+        try await expect(chart, oldestWindowEndKey)
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(oldestDay))
+
+        let root = try value(window.contentView, "Money Spending Pace root")
+        let picker = try value(copyDatePicker(in: root), "Spending Pace date field")
+        try require(window.makeFirstResponder(picker), "cannot focus the date field before selecting a pace point")
+        try await wait("date field receives focus before using the line") {
+            self.moneyDateFieldHasFocus(picker, in: window)
+        }
+        let frame = try moneyPacePlotFrame(in: window)
+        // The last two cell centers are half and one-and-a-half day widths from the right edge.
+        let historicalPoint = CGPoint(x: frame.maxX - 1.5 * frame.width / 30, y: frame.midY)
+        try postReorderMouse(.leftMouseDown, at: historicalPoint, in: window)
+        try postReorderMouse(.leftMouseUp, at: historicalPoint, in: window)
+        try await wait("selecting a historical pace point ends date editing and reveals that day's operation") {
+            Day(picker.dateValue, calendar: MoneyLedger.civilCalendar) == historicalDay
+                && !self.moneyDateFieldHasFocus(picker, in: window)
+                && self.controls.frame("desktop.money.edit.\(historicalExpense.id.uuidString)") != nil
+        }
+        let firstAverageDay = try value(MoneyLedger.adjacentDay(historicalDay, by: -6), "historical seven-day average start")
+        let week = store.money.operations.filter { firstAverageDay <= $0.day && $0.day <= historicalDay }
+        let historicalSpent = MoneyTotals(week).expenses
+        let historicalAverage = (historicalSpent + 3) / 7
+        let historicalAmount = MoneyAmount.format(historicalAverage, locale: locale)
+        try await expect("desktop.money.pace.average", historicalAmount)
+        try await expect("desktop.money.pace.selection", historicalAmount)
+        let keyboardDay = try value(MoneyLedger.adjacentDay(historicalDay, by: 1), "keyboard-selected pace date")
+        try postOnboardingKey("\u{F703}", code: 124, to: window)
+        do {
+            try await expect("desktop.money.day.date", MoneyOperationPresentation.date(keyboardDay, locale: locale))
+        } catch {
+            let responder = window.firstResponder.map { String(describing: type(of: $0)) } ?? "none"
+            throw Failure("Spending Pace Right after click: firstResponder=\(responder), windowIsKey=\(window.isKeyWindow)")
+        }
+        try postOnboardingKey("\u{F702}", code: 123, to: window)
+        try await expect("desktop.money.day.date", MoneyOperationPresentation.date(historicalDay, locale: locale))
+        let focusedPlot = window.firstResponder as? MoneyPacePlotInput.InputView
+        try require(focusedPlot?.focusRingType == NSFocusRingType.none,
+                    "the focused Spending Pace plot must render without a surrounding focus ring")
+        try await captureWindowThemes("desktop-money-pace-history", window: window)
+
+        try await press("desktop.money.chart.expenses")
+        try await expect("desktop.money.period.today", MoneyPeriod.sevenDays.rawValue)
+        try await wait("switching to bars keeps the historical operation and inspector date") {
+            Day(picker.dateValue, calendar: MoneyLedger.civilCalendar) == historicalDay
+                && self.controls.frame("desktop.money.edit.\(historicalExpense.id.uuidString)") != nil
+        }
+        try await press("desktop.money.chart.pace")
+        try await expect("desktop.money.pace.selection", MoneyAmount.format(historicalAverage, locale: locale))
+        try await press("desktop.money.chart.expenses")
+        try await press("desktop.money.chart.day.\(MoneyChartPoint.key(today))")
+        try await wait("the spending bars select today while the pace viewport is retained") {
+            Day(picker.dateValue, calendar: MoneyLedger.civilCalendar) == today
+        }
+        try await press("desktop.money.chart.pace")
+        try await expect(chart, MoneyChartPoint.key(today))
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(firstVisibleDay))
+
+        try await dragMoneyPaceHistory(in: window)
+        let todayControl = "desktop.money.pace.today"
+        let todayKey = MoneyChartPoint.key(today)
+        var stableEdge: String?
+        var lastEdgeChange = ProcessInfo.processInfo.systemUptime
+        try await wait("historical viewport settles before pressing Today") {
+            guard let edge = self.controls.value(chart), edge != todayKey,
+                  self.controls.entries[todayControl]?.isEnabled == true else { return false }
+            let now = ProcessInfo.processInfo.systemUptime
+            if edge != stableEdge {
+                stableEdge = edge
+                lastEdgeChange = now
+            }
+            return now - lastEdgeChange >= 0.10
+        }
+        try await press(todayControl)
+        try await expect(chart, todayKey)
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(firstVisibleDay))
+        try await expect("desktop.money.pace.average", MoneyAmount.format(30_000, locale: locale))
+        try await press("desktop.money.chart.expenses")
+        try await expect("desktop.money.period.today", MoneyPeriod.sevenDays.rawValue)
+        try await wait("return to the spending bars shows today's operation controls") {
+            self.controls.frame("desktop.money.chart.day.\(MoneyChartPoint.key(today))") != nil
+                && Day(picker.dateValue, calendar: MoneyLedger.civilCalendar) == today
+        }
+        let after = try Data(contentsOf: journal)
+        try require(after == before, "Spending Pace navigation changed the stored journal")
+        passed.append("Spending Pace opens 30 days, follows selection across modes, shows a seven-day average and jumps to today")
+    }
+
+    private func verifyMoneyPaceZeroHistory(in window: NSWindow, today: Day) async throws {
+        let oldMonth = try value(MoneyMonth(today).adding(-3), "month earlier than the first expense")
+        let oldDay = oldMonth.firstDay
+        let income = try MoneyOperation(kind: .income, day: oldDay, amount: 1_480_000, note: "Архивный перевод")
+        let saved = await store.money.insert(income)?.value ?? false
+        try require(saved, "cannot seed historical income")
+        try await press("desktop.money.period.twelveMonths")
+        try await press("desktop.money.chart.month.\(oldDay.year)-\(oldDay.month)")
+        try await press("desktop.money.chart.day.\(MoneyChartPoint.key(oldDay))")
+        let locale = AppText.language.locale
+        let zero = MoneyAmount.format(0, locale: locale)
+        let date = MoneyOperationPresentation.date(oldDay, locale: locale)
+        try await expect("desktop.money.day.date", date)
+        try await press("desktop.money.chart.pace")
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(oldDay))
+        try await expect("desktop.money.pace.selection", zero)
+        try await press("desktop.money.delete.\(income.id.uuidString)")
+        try await press("desktop.money.deletion.confirm")
+        try await wait("the historical operation is removed, but its date remains selected") {
+            !self.store.money.operations.contains(income) && self.controls.value("desktop.money.day.date") == date
+        }
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(oldDay))
+        try await expect("desktop.money.pace.selection", zero)
+        let nextDay = try value(MoneyLedger.adjacentDay(oldDay, by: 1), "day after the historical boundary")
+        let oneDay = try moneyPacePlotFrame(in: window).width / 30
+        try dragMoneyPace(by: -oneDay, in: window)
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(nextDay))
+        try dragMoneyPace(by: oneDay, in: window)
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(oldDay))
+        let wheelStep = Int32(oneDay.rounded())
+        try scrollMoneyPace(by: -wheelStep, in: window)
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(nextDay))
+        try scrollMoneyPace(by: wheelStep, in: window)
+        try await expect("desktop.money.pace.visible-start", MoneyChartPoint.key(oldDay))
+        try await press("desktop.money.pace.today")
+        try await expect("desktop.money.pace.chart", MoneyChartPoint.key(today))
+
+        let originalSize = try value(window.contentView?.bounds.size, "spending pace desktop content size")
+        defer { window.setContentSize(originalSize) }
+        let minimum = DesktopWindowController.minimumContentSize
+        window.setContentSize(minimum)
+        try await wait("spending pace at the desktop minimum content size") {
+            window.contentView?.bounds.size == minimum && self.controls.frame("desktop.money.pace.plot")?.isEmpty == false
+        }
+        try await captureWindowThemes("desktop-money-pace-minimum", window: window)
+        for operation in store.money.operations {
+            let removed = await store.money.remove(operation)?.value ?? false
+            try require(removed, "cannot clear the isolated journal for the empty-chart check")
+        }
+        try await expect("desktop.money.pace.selection", zero)
+        try await expect("desktop.money.pace.average", zero)
+        try await expect("desktop.money.pace.chart", MoneyChartPoint.key(today))
+        try capture("desktop-money-pace-empty", window: window)
+        passed.append("Spending Pace retains zero-valued history after deleting the oldest operation and fits the minimum window")
+    }
+
+    private final class MoneyPaceRolloverClock: ObservableObject {
+        @Published var history: MoneySpendingPace
+
+        init(history: MoneySpendingPace) {
+            self.history = history
+        }
+    }
+
+    private struct MoneyPaceRolloverView: View {
+        @ObservedObject var clock: MoneyPaceRolloverClock
+        let selectedDay: Day
+        @State private var visibleEndDay: Day?
+
+        var body: some View {
+            let history = clock.history
+            MoneySpendingPaceChart(history: history, selectedDay: selectedDay, visibleEndDay: $visibleEndDay,
+                                   select: { _ in }, endDateEditing: {})
+                .uiSmokeControl(id: "day", value: { MoneyChartPoint.key(history.today) })
+                .uiSmokeControlScope("rollover.")
+        }
+    }
+
+    private func verifyMoneyPaceDayRollover(today: Day) async throws {
+        let selectedDay = try value(MoneyLedger.adjacentDay(today, by: -29), "rollover selection at left edge")
+        let older = try value(MoneyLedger.adjacentDay(selectedDay, by: -2), "older rollover history")
+        let tomorrow = try value(MoneyLedger.adjacentDay(today, by: 1), "next civil day")
+        let operations = [try MoneyOperation(kind: .expense, day: older, amount: 70_000, note: "")]
+        let clock = MoneyPaceRolloverClock(history: MoneySpendingPace(operations: operations, today: today))
+        let model = MoneyPaceRolloverView(clock: clock, selectedDay: selectedDay)
+        let controller = NSHostingController(rootView: model.environmentObject(accessibilitySettings))
+        let host = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 650, height: 400),
+                            styleMask: [.borderless], backing: .buffered, defer: false)
+        host.isReleasedWhenClosed = false
+        host.contentViewController = controller
+        defer { host.close() }
+        host.orderFront(nil)
+        host.contentView?.layoutSubtreeIfNeeded()
+        let leftEdge = "rollover.desktop.money.pace.visible-start"
+        let rightEdge = "rollover.desktop.money.pace.chart"
+        let selectionKey = MoneyChartPoint.key(selectedDay)
+        let initialRight = MoneyChartPoint.key(today)
+        try await wait("the rollover fixture mounts with the selected date at the left edge") {
+            self.controls.value("rollover.day") == initialRight && self.controls.value(leftEdge) == selectionKey
+                && self.controls.value(rightEdge) == initialRight
+        }
+
+        clock.history = MoneySpendingPace(operations: operations, today: tomorrow)
+        try await expect("rollover.day", MoneyChartPoint.key(tomorrow))
+        do {
+            try await wait("rollover keeps the selected date at the left edge") {
+                self.controls.value(leftEdge) == selectionKey && self.controls.value(rightEdge) == initialRight
+            }
+        } catch {
+            let actualLeft = controls.value(leftEdge) ?? "unregistered"
+            let actualRight = controls.value(rightEdge) ?? "unregistered"
+            throw Failure("rollover expected \(selectionKey)…\(initialRight), found \(actualLeft)…\(actualRight)")
+        }
+        try await expect("rollover.desktop.money.pace.selection",
+                         MoneyAmount.format(10_000, locale: AppText.language.locale))
+        passed.append("Spending Pace keeps a selected edge date visible across a civil-day rollover")
+    }
+
+    private func dragMoneyPace(by distance: CGFloat, in window: NSWindow) throws {
+        let frame = try moneyPacePlotFrame(in: window)
+        let start = CGPoint(x: frame.midX, y: frame.midY)
+        let end = CGPoint(x: frame.midX + distance, y: frame.midY)
+        try postReorderMouse(.leftMouseDown, at: start, in: window)
+        defer { try? postReorderMouse(.leftMouseUp, at: end, in: window) }
+        try postReorderMouse(.leftMouseDragged, at: end, in: window)
+    }
+
+    private func scrollMoneyPace(by pixels: Int32, in window: NSWindow) throws {
+        let frame = try moneyPacePlotFrame(in: window)
+        let windowPoint = CGPoint(x: frame.midX, y: window.frame.height - frame.midY)
+        let root = try value(window.contentView, "Money Spending Pace root")
+        let hitPoint = root.superview?.convert(windowPoint, from: nil) ?? windowPoint
+        let plot = try value(root.hitTest(hitPoint), "Spending Pace wheel target")
+        let wheel = try value(CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2,
+                                     wheel1: 0, wheel2: pixels, wheel3: 0), "Spending Pace horizontal wheel")
+        wheel.location = window.convertPoint(toScreen: windowPoint)
+        let event = try value(NSEvent(cgEvent: wheel), "native Spending Pace horizontal wheel event")
+        try require(event.scrollingDeltaX != 0 && event.scrollingDeltaY == 0, "wheel fixture must be purely horizontal")
+        plot.scrollWheel(with: event)
+    }
+
+    private func moneyPacePlotFrame(in window: NSWindow) throws -> CGRect {
+        let root = try value(window.contentView, "Money Spending Pace root")
+        let frame = try value(controls.frame("desktop.money.pace.plot"), "Spending Pace plot")
+        let native = root.convert(frame, to: nil)
+        let input = CGRect(x: native.minX, y: window.frame.height - native.maxY, width: native.width, height: native.height)
+        try require(window.isKeyWindow && input.width > 100 && CGRect(origin: .zero, size: window.frame.size).contains(input),
+                    "Spending Pace plot is outside the key window: \(input)")
+        return input
+    }
+
+    private func dragMoneyPaceHistory(in window: NSWindow) async throws {
+        let frame = try moneyPacePlotFrame(in: window)
+        let start = CGPoint(x: frame.minX + 0.10 * frame.width, y: frame.midY)
+        let end = CGPoint(x: frame.minX + 0.88 * frame.width, y: frame.midY)
+        try postReorderMouse(.leftMouseDown, at: start, in: window)
+        defer { try? postReorderMouse(.leftMouseUp, at: end, in: window) }
+        for fraction: CGFloat in [0.36, 0.64, 0.88] {
+            try await Task.sleep(nanoseconds: 35_000_000)
+            try postReorderMouse(.leftMouseDragged, at: CGPoint(x: frame.minX + fraction * frame.width, y: frame.midY), in: window)
+        }
     }
 
     private func captureMoneyAppearance(_ name: String, window: NSWindow) async throws {
@@ -1288,11 +1622,7 @@ final class DesktopSmokeRuntime {
         let previous = try value(MoneyLedger.adjacentDay(store.today, by: -1), "previous day")
         let point = "desktop.money.chart.day.\(MoneyChartPoint.key(previous))"
         try await wait("chart point visible beside the date picker") { self.controls.frame(point) != nil }
-        let dateHasFocus: () -> Bool = {
-            guard let responder = window.firstResponder else { return false }
-            return responder === picker || picker.currentEditor() === responder
-                || (responder as? NSView)?.isDescendant(of: picker) == true
-        }
+        let dateHasFocus = { self.moneyDateFieldHasFocus(picker, in: window) }
         try require(window.makeFirstResponder(picker), "date picker does not accept keyboard focus")
         try await wait("date picker has its native field focus") { dateHasFocus() }
 
@@ -1314,6 +1644,12 @@ final class DesktopSmokeRuntime {
         try await press("desktop.money.period.today")
         try await wait("period control ends date editing") { !dateHasFocus() }
         passed.append("Chart ends native date editing and the date field accepts keyboard input again")
+    }
+
+    private func moneyDateFieldHasFocus(_ picker: NSDatePicker, in window: NSWindow) -> Bool {
+        guard let responder = window.firstResponder else { return false }
+        return responder === picker || picker.currentEditor() === responder
+            || (responder as? NSView)?.isDescendant(of: picker) == true
     }
 
     private func verifyMoneyEditorRecovery(in panel: NSWindow, first: MoneyOperation) async throws {

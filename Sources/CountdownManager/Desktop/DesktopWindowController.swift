@@ -3,19 +3,78 @@ import SwiftUI
 import CountdownCore
 
 private final class DesktopWindow: NSWindow {
+    private weak var activeMoneyPlot: MoneyPacePlotInput.InputView?
+    private var ownsMoneyPlotGesture = false
+
     override func sendEvent(_ event: NSEvent) {
+        if routeMoneyPlotGesture(event) { return }
         super.sendEvent(event)
         switch event.type {
         case .mouseMoved, .mouseEntered, .cursorUpdate:
-            guard isKeyWindow, attachedSheet == nil, let contentView else { return }
-            let location = mouseLocationOutsideOfEventStream
-            let point = contentView.superview?.convert(location, from: nil) ?? location
+            guard isKeyWindow, attachedSheet == nil else { return }
             // SwiftUI's cursor handling can replace a cursor set by a hosted view during dispatch.
             // Apply the grip cursor after the native event, only when the grip owns this point.
-            (contentView.hitTest(point) as? DesktopDividerGripView)?.applyResizeCursor()
+            (desktopHitTest(at: mouseLocationOutsideOfEventStream) as? DesktopDividerGripView)?.applyResizeCursor()
         default:
             break
         }
+    }
+
+    override func resignKey() {
+        cancelMoneyPlotGesture()
+        super.resignKey()
+    }
+
+    private func routeMoneyPlotGesture(_ event: NSEvent) -> Bool {
+        switch event.type {
+        case .leftMouseDown:
+            cancelMoneyPlotGesture()
+            let target = moneyPlotLeavingDateEditor(at: event.locationInWindow)
+            ownsMoneyPlotGesture = target != nil
+            guard let plot = target else { return false }
+            activeMoneyPlot = plot
+            plot.mouseDown(with: event)
+            return true
+        case .leftMouseDragged, .leftMouseUp:
+            guard ownsMoneyPlotGesture else { return false }
+            if event.type == .leftMouseUp { ownsMoneyPlotGesture = false }
+            guard let plot = activeMoneyPlot, plot.window === self, isKeyWindow, attachedSheet == nil else {
+                cancelMoneyPlotGesture()
+                return true
+            }
+            if event.type == .leftMouseUp {
+                activeMoneyPlot = nil
+                plot.mouseUp(with: event)
+            } else {
+                plot.mouseDragged(with: event)
+            }
+            return true
+        default:
+            return false
+        }
+    }
+
+    private func cancelMoneyPlotGesture() {
+        activeMoneyPlot?.cancelPointerGesture()
+        activeMoneyPlot = nil
+    }
+
+    private func moneyPlotLeavingDateEditor(at location: NSPoint) -> MoneyPacePlotInput.InputView? {
+        guard isKeyWindow, attachedSheet == nil, let editor = firstResponder as? NSDatePicker,
+              let plot = desktopHitTest(at: location) as? MoneyPacePlotInput.InputView else { return nil }
+        // An active date segment can first hand focus back to its SwiftUI host.
+        // After that handoff, keep this one pointer sequence with the hit-tested plot.
+        makeFirstResponder(plot)
+        if firstResponder !== editor, firstResponder !== plot {
+            makeFirstResponder(plot)
+        }
+        return firstResponder === plot ? plot : nil
+    }
+
+    private func desktopHitTest(at location: NSPoint) -> NSView? {
+        guard let contentView else { return nil }
+        let point = contentView.superview?.convert(location, from: nil) ?? location
+        return contentView.hitTest(point)
     }
 }
 

@@ -45,6 +45,63 @@ func testMoneyAmountsAndCalendarBuckets() throws {
     precondition(monthsForReports.count == 13 && monthsForReports.first == MoneyMonth(today))
     precondition(monthsForReports.last == MoneyMonth(oldEntry.day))
     print("PASS money amounts and periods: exact cents, numeric input, calendar boundaries and no future buckets")
+    try testMoneySpendingPace()
+}
+
+private func testMoneySpendingPace() throws {
+    let today = moneyDay(2026, 1, 3)
+    let firstExpense = try MoneyOperation(kind: .expense, day: moneyDay(2025, 12, 27), amount: 7_000)
+    let decemberExpense = try MoneyOperation(kind: .expense, day: moneyDay(2025, 12, 28), amount: 701)
+    let januaryExpense = try MoneyOperation(kind: .expense, day: moneyDay(2026, 1, 2), amount: 2)
+    let sameDayExpense = try MoneyOperation(kind: .expense, day: januaryExpense.day, amount: 1)
+    let income = try MoneyOperation(kind: .income, day: moneyDay(2025, 12, 6), amount: 90_000)
+    let tomorrow = moneyDay(2026, 1, 4)
+    let future = try MoneyOperation(kind: .expense, day: tomorrow, amount: 999_999)
+    let pace = MoneySpendingPace(operations: [future, januaryExpense, firstExpense, income, sameDayExpense, decemberExpense], today: today)
+
+    precondition(pace.hasExpenses && pace.firstDay == moneyDay(2025, 12, 5))
+    precondition(pace.maximumAverage == 1_101, "The maximum must be the combined trailing average, excluding income and future dates")
+    let points = pace.points(from: moneyDay(2025, 12, 30), through: tomorrow)
+    precondition(points.map(\.day) == [moneyDay(2025, 12, 30), moneyDay(2025, 12, 31), moneyDay(2026, 1, 1), januaryExpense.day, today])
+    precondition(points.map(\.expenses) == [0, 0, 0, 3, 0])
+    precondition(points.map(\.average) == [1_100, 1_100, 1_100, 1_101, 101],
+                 "Only the current day and six previous civil days belong to the average, including zero days in the denominator")
+    precondition(pace.point(on: today) == points.last && pace.point(on: tomorrow) == nil)
+    precondition(pace.point(on: income.day)?.average == 0)
+    precondition(pace.points(from: tomorrow, through: today).isEmpty)
+    precondition(pace.points(from: tomorrow, through: tomorrow).isEmpty)
+    precondition(pace.points(from: moneyDay(2020, 7, 1), through: income.day).map(\.day) == [pace.firstDay, income.day])
+
+    let noExpenses = MoneySpendingPace(operations: [income, future], today: today)
+    precondition(!noExpenses.hasExpenses && noExpenses.maximumAverage == 0)
+    precondition(noExpenses.firstDay == pace.firstDay)
+    precondition(noExpenses.point(on: today)?.average == 0)
+
+    let olderDay = moneyDay(2020, 7, 1)
+    let olderIncome = try MoneyOperation(kind: .income, day: olderDay, amount: 90_000)
+    let incomeOnly = MoneySpendingPace(operations: [olderIncome], today: today)
+    precondition(incomeOnly.firstDay == olderDay && !incomeOnly.hasExpenses)
+    precondition(incomeOnly.point(on: olderDay)?.average == 0)
+    let afterDeletion = MoneySpendingPace(operations: [], today: today)
+    let selectedHistory = afterDeletion.including(olderDay)
+    precondition(afterDeletion.point(on: olderDay) == nil, "The default range should still show the recent 30 days")
+    precondition(selectedHistory.firstDay == olderDay && selectedHistory.point(on: olderDay)?.average == 0)
+    precondition(selectedHistory.including(tomorrow).point(on: tomorrow) == nil)
+
+    let firstDay = MoneyLedger.firstSupportedDay
+    let secondDay = moneyDay(1, 1, 2)
+    let oldest = try MoneyOperation(kind: .expense, day: firstDay, amount: 4)
+    let boundary = MoneySpendingPace(operations: [oldest], today: secondDay)
+    precondition(boundary.firstDay == firstDay)
+    precondition(boundary.points(from: firstDay, through: secondDay).map(\.average) == [1, 1],
+                 "The denominator stays seven even at the first supported day")
+
+    let latest = moneyDay(9999, 12, 31)
+    let latestExpense = try MoneyOperation(kind: .expense, day: latest, amount: 7_000)
+    let sparse = MoneySpendingPace(operations: [latestExpense, oldest], today: latest)
+    precondition(sparse.firstDay == firstDay && sparse.maximumAverage == 1_000)
+    precondition(sparse.points(from: moneyDay(9999, 12, 30), through: latest).map(\.average) == [0, 1_000])
+    print("PASS spending pace: seven calendar days, exact kopeck rounding, sparse history and bounded visible ranges")
 }
 
 func testMoneyRepositoryDurabilityAndIsolation() async throws {

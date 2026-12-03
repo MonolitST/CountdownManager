@@ -765,12 +765,24 @@ mini capture shows the neutral zero received total.
 The date-focus check starts with the AppKit date field focused, clicks a chart point and
 verifies that the displayed date changes and the field releases focus. It refocuses the
 field and checks keyboard editing before leaving it through the period selector.
+The income and expenses chart checks both visible rows and their exact selected amounts in
+daily and monthly views, along with an income-only day and the annual drill-down.
+The pace scenario exercises the first 30-day window, a historical scroll and day selection,
+the inspector's seven-day average, Today and the return to the original expense chart.
+It also exercises a date with income before the first expense, one-day scrolling after
+deleting the oldest operation, the minimum desktop size and the zero line in an empty journal.
+It starts with the date field focused before clicking the line and checks that both arrow keys
+then move the selected day. Inspect the focused historical chart in Light and Dark for the
+selected point and the absence of a surrounding focus outline. A mounted chart with an
+injected next civil day keeps its selection on the visible left edge through rollover.
 The external desktop divider test hovers at both edges of the shared grip, checks the
 system cursor outside it and drags across the three sections. The desktop native smoke
 also checks split geometry and click routing around sheets.
 
 The Money XCUITests exercise ordinary keyboard and pointer input, persistent edits and the
-system Save panel. The report scenario verifies the destination is inside its isolated home
+system Save panel. The chart scenario edits the native date segment before the first plot click
+and again after returning from the selected point.
+The report scenario verifies the destination is inside its isolated home
 before choosing Save and checks the resulting PDF's text. The in-process scenario can
 observe the chooser and cancel it. It leaves the remote system Save action to XCUITest.
 The external Quit scenario holds the isolated journal directory lock during a confirmed

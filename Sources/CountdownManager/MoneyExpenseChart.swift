@@ -4,6 +4,7 @@ import SwiftUI
 struct MoneyChartPoint: Identifiable {
     let day: Day
     let expenses: Int64
+    let income: Int64
 
     var id: String { Self.key(day) }
 
@@ -30,6 +31,31 @@ package struct MoneyChartScale {
 }
 
 struct MoneyExpenseChart: View {
+    private enum Lane: String, CaseIterable {
+        case expenses, income
+
+        var title: String {
+            switch self {
+            case .expenses: return AppText.string("money.chart.expensesLane")
+            case .income: return AppText.string("money.chart.incomeLane")
+            }
+        }
+
+        var amount: KeyPath<MoneyChartPoint, Int64> {
+            switch self {
+            case .expenses: return \.expenses
+            case .income: return \.income
+            }
+        }
+    }
+
+    private struct LanePlot: Identifiable {
+        let lane: Lane
+        let scale: MoneyChartScale
+
+        var id: Lane { lane }
+    }
+
     let points: [MoneyChartPoint]
     let currentDay: Day
     let isMonthly: Bool
@@ -42,38 +68,30 @@ struct MoneyExpenseChart: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
 
-    private let plotHeight: CGFloat = 145
+    private let plotHeight: CGFloat = 78
+    private let headingHeight: CGFloat = 20
+    private let laneSpacing: CGFloat = 10
     private let labelHeight: CGFloat = 19
-    private var scale: MoneyChartScale { MoneyChartScale(maximum: points.map(\.expenses).max() ?? 0) }
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
     private var accent: Color { AuroraInstrument.accent(for: colorScheme, highContrast: highContrast) }
     private var secondary: Color { AuroraInstrument.secondaryInk(for: colorScheme) }
     private var stroke: Color { AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast) }
 
     var body: some View {
-        let scale = scale
+        let lanes = Lane.allCases.map { lane in
+            LanePlot(lane: lane, scale: MoneyChartScale(maximum: points.lazy.map { $0[keyPath: lane.amount] }.max() ?? 0))
+        }
         VStack(alignment: .leading, spacing: 10) {
             header
-            HStack(alignment: .top, spacing: 8) {
-                axis(scale)
-                ZStack(alignment: .top) {
-                    grid
-                    HStack(alignment: .top, spacing: 2) {
-                        ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                            column(point, scale: scale, showsTick: showsTick(at: index))
-                        }
-                    }
-                    .onMoveCommand(perform: moveFocus)
-                }
-            }
-            if points.allSatisfy({ $0.expenses == 0 }) {
-                Text(AppText.string("money.noExpenses"))
+            dualPlot(lanes)
+            if points.allSatisfy({ $0.expenses == 0 && $0.income == 0 }) {
+                Text(AppText.string("money.chart.empty"))
                     .font(.caption)
                     .foregroundStyle(secondary)
-            } else if points.contains(where: { usesDot($0, scale: scale) }) {
+            } else if lanes.contains(where: usesSmallMarkers) {
                 HStack(spacing: 5) {
                     Circle().fill(accent).frame(width: 5, height: 5).accessibilityHidden(true)
-                    Text(AppText.string("money.smallExpenseMarkers"))
+                    Text(AppText.string("money.chart.smallMarkers"))
                         .font(.caption)
                         .foregroundStyle(secondary)
                 }
@@ -97,7 +115,7 @@ struct MoneyExpenseChart: View {
     private var header: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(isMonthly ? AppText.string("money.expensesByMonth") : AppText.string("money.expensesByDay"))
+                Text(isMonthly ? AppText.string("money.chart.flowByMonth") : AppText.string("money.chart.flowByDay"))
                     .font(.system(size: 13, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
                 if let expandedMonth {
@@ -106,6 +124,10 @@ struct MoneyExpenseChart: View {
                         .foregroundStyle(secondary)
                 }
                 Text(isMonthly ? AppText.string("money.selectMonth") : AppText.string("money.selectDay"))
+                    .font(.caption)
+                    .foregroundStyle(secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(AppText.string("money.chart.separateScales"))
                     .font(.caption)
                     .foregroundStyle(secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -119,8 +141,61 @@ struct MoneyExpenseChart: View {
                 .accessibilityIdentifier("desktop.money.chart.back")
                 .uiSmokeControl(id: "desktop.money.chart.back", action: back)
             }
-            Text("₽").font(.caption).foregroundStyle(secondary).accessibilityHidden(true)
         }
+    }
+
+    private func dualPlot(_ lanes: [LanePlot]) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .trailing, spacing: 0) {
+                ForEach(lanes) { lane in
+                    Color.clear.frame(width: 0, height: spaceBeforePlot(lane.lane))
+                    axis(lane.scale)
+                }
+            }
+            ZStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(lanes) { lane in
+                        if lane.lane != .expenses { Color.clear.frame(height: laneSpacing) }
+                        laneHeading(lane.lane)
+                        grid.uiSmokeControl(id: "desktop.money.chart.lane.\(lane.id.rawValue)")
+                    }
+                }
+                .allowsHitTesting(false)
+                VStack(spacing: 0) {
+                    Color.clear.frame(width: 0, height: headingHeight)
+                    HStack(alignment: .top, spacing: 2) {
+                        ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                            column(point, lanes: lanes, showsTick: showsTick(at: index))
+                        }
+                    }
+                    .onMoveCommand(perform: moveFocus)
+                }
+            }
+        }
+    }
+
+    private func laneHeading(_ lane: Lane) -> some View {
+        let point = points.first(where: isSelected)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(lane.title)
+                .accessibilityAddTraits(.isHeader)
+            Spacer(minLength: 0)
+            if let point {
+                let amount = MoneyAmount.format(point[keyPath: lane.amount], locale: locale)
+                Text(amount)
+                    .monospacedDigit()
+                    .foregroundStyle(lane == .income && point.income > 0
+                        ? ink(for: lane) : AuroraInstrument.ink(for: colorScheme))
+                    .uiSmokeControl(id: "desktop.money.chart.selected.\(lane.rawValue)", value: { amount })
+            }
+        }
+        .font(.system(size: 11, weight: .semibold))
+        .lineLimit(1)
+        .frame(height: headingHeight, alignment: .top)
+    }
+
+    private func spaceBeforePlot(_ lane: Lane) -> CGFloat {
+        headingHeight + (lane == .expenses ? 0 : laneSpacing)
     }
 
     private func axis(_ scale: MoneyChartScale) -> some View {
@@ -135,6 +210,7 @@ struct MoneyExpenseChart: View {
         .foregroundStyle(secondary)
         .frame(height: plotHeight + 12)
         .offset(y: -6)
+        .frame(height: plotHeight, alignment: .top)
         .accessibilityHidden(true)
     }
 
@@ -145,33 +221,25 @@ struct MoneyExpenseChart: View {
                 if index < 3 { Spacer(minLength: 0) }
             }
         }
-        .frame(height: plotHeight + 1)
+        .frame(height: plotHeight)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }
 
-    private func column(_ point: MoneyChartPoint, scale: MoneyChartScale, showsTick: Bool) -> some View {
+    private func column(_ point: MoneyChartPoint, lanes: [LanePlot], showsTick: Bool) -> some View {
         let selected = isSelected(point)
         let title = isMonthly ? MoneyOperationPresentation.month(MoneyMonth(point.day), locale: locale) :
             MoneyOperationPresentation.date(point.day, locale: locale)
         let id = "desktop.money.chart." + (isMonthly ? "month.\(point.day.year)-\(point.day.month)" : "day.\(point.id)")
-        let amount = MoneyAmount.format(point.expenses, locale: locale)
+        let spent = MoneyAmount.format(point.expenses, locale: locale)
+        let received = MoneyAmount.format(point.income, locale: locale)
+        let summary = AppText.string("money.chart.amounts", spent, received)
         return Button { select(point) } label: {
             VStack(spacing: 0) {
-                GeometryReader { proxy in
-                    ZStack(alignment: .bottom) {
-                        Color.clear
-                        if usesDot(point, scale: scale) {
-                            Circle().fill(accent).frame(width: 5, height: 5)
-                        } else if point.expenses > 0 {
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(accent.opacity(selected || highContrast ? 1 : 0.67))
-                                .frame(width: min(28, proxy.size.width * 0.70),
-                                       height: plotHeight * CGFloat(scale.fraction(for: point.expenses)))
-                        }
-                    }
+                ForEach(lanes) { lane in
+                    if lane.lane != .expenses { Color.clear.frame(height: spaceBeforePlot(lane.lane)) }
+                    bar(point[keyPath: lane.lane.amount], in: lane, selected: selected)
                 }
-                .frame(height: plotHeight)
                 Text(showsTick ? tickLabel(point) : "")
                     .font(.system(size: 10, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? accent : secondary)
@@ -180,18 +248,45 @@ struct MoneyExpenseChart: View {
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
-            .background(selected ? AuroraInstrument.accentSurface(for: colorScheme, highContrast: highContrast) : .clear,
-                        in: RoundedRectangle(cornerRadius: 3))
         }
         .buttonStyle(.plain)
         .focusable()
         .focused($focused, equals: point.id)
-        .help(AppText.string("money.range", title, amount))
+        .help(AppText.string("money.range", title, summary))
         .accessibilityLabel(title)
-        .accessibilityValue(amount)
+        .accessibilityValue(summary)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
-        .uiSmokeControl(id: id, action: { select(point) }, value: { amount })
+        .uiSmokeControl(id: id, action: { select(point) }, value: { spent })
+        // A month and its first day have the same date but represent different actions.
+        .id(id)
+    }
+
+    private func bar(_ amount: Int64, in plot: LanePlot, selected: Bool) -> some View {
+        let color = ink(for: plot.lane)
+        return GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                Color.clear
+                if usesDot(amount, scale: plot.scale) {
+                    Circle().fill(color).frame(width: 5, height: 5)
+                } else if amount > 0 {
+                    RoundedRectangle(cornerRadius: 2)
+                        .fill(color.opacity(selected || highContrast ? 1 : 0.76))
+                        .frame(width: min(28, proxy.size.width * 0.70),
+                               height: plotHeight * CGFloat(plot.scale.fraction(for: amount)))
+                }
+            }
+            .background(selected ? AuroraInstrument.accentSurface(for: colorScheme, highContrast: highContrast) : .clear,
+                        in: RoundedRectangle(cornerRadius: 3))
+        }
+        .frame(height: plotHeight)
+    }
+
+    private func ink(for lane: Lane) -> Color {
+        switch lane {
+        case .expenses: return accent
+        case .income: return MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast)
+        }
     }
 
     private func isSelected(_ point: MoneyChartPoint) -> Bool {
@@ -210,8 +305,12 @@ struct MoneyExpenseChart: View {
         return point.day.day.formatted(.number.locale(locale))
     }
 
-    private func usesDot(_ point: MoneyChartPoint, scale: MoneyChartScale) -> Bool {
-        point.expenses > 0 && scale.fraction(for: point.expenses) * plotHeight < 1
+    private func usesSmallMarkers(in plot: LanePlot) -> Bool {
+        points.contains { usesDot($0[keyPath: plot.lane.amount], scale: plot.scale) }
+    }
+
+    private func usesDot(_ amount: Int64, scale: MoneyChartScale) -> Bool {
+        amount > 0 && scale.fraction(for: amount) * plotHeight < 1
     }
 
     private func moveFocus(_ direction: MoveCommandDirection) {

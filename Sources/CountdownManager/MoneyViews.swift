@@ -16,7 +16,7 @@ enum MoneyOperationPresentation {
         return operation.kind == .income ? "+" + amount : amount
     }
 
-    fileprivate static func incomeInk(for scheme: ColorScheme, highContrast: Bool) -> Color {
+    static func incomeInk(for scheme: ColorScheme, highContrast: Bool) -> Color {
         if scheme == .dark {
             return highContrast ? Color(red: 181.0 / 255, green: 231.0 / 255, blue: 191.0 / 255)
                 : Color(red: 158.0 / 255, green: 208.0 / 255, blue: 170.0 / 255)
@@ -175,6 +175,19 @@ struct MoneyPanelView: View {
 }
 
 struct MoneyDesktopView<Guidance: View>: View {
+    private enum ChartMode: String, CaseIterable, Identifiable {
+        case expenses, pace
+
+        var id: Self { self }
+
+        var title: String {
+            switch self {
+            case .expenses: AppText.string("money.chart.expenses")
+            case .pace: AppText.string("money.pace.title")
+            }
+        }
+    }
+
     @ObservedObject var store: MoneyStore
     let today: Day
     let canMutate: Bool
@@ -187,6 +200,12 @@ struct MoneyDesktopView<Guidance: View>: View {
 
     @State private var period = MoneyPeriod.sevenDays
     @State private var chartMonth: MoneyMonth?
+    @State private var chartMode = ChartMode.expenses
+    @State private var paceEndDay: Day?
+    @State private var paceHistory: MoneySpendingPace?
+    @State private var earliestPaceSelection: Day?
+    @State private var datePickerIdentity = 0
+    @State private var lastDatePickerEdit: Day?
     @FocusState private var datePickerFocused: Bool
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
@@ -196,6 +215,12 @@ struct MoneyDesktopView<Guidance: View>: View {
     private var start: Day { period.firstDay(through: today) }
     private var chartIsMonthly: Bool { period == .twelveMonths && chartMonth == nil }
     private var journalNeedsAttention: Bool { store.isLoading || store.isUnavailable }
+    private var visiblePaceHistory: MoneySpendingPace? {
+        paceHistory?.including(min(earliestPaceSelection ?? currentDay, currentDay))
+    }
+    private var segmentedPickerTint: Color {
+        AuroraInstrument.accentInk(for: .light, highContrast: colorScheme == .light || accessibilitySettings.prefersHighContrast)
+    }
 
     var body: some View {
         Group {
@@ -209,16 +234,27 @@ struct MoneyDesktopView<Guidance: View>: View {
         .accessibilityIdentifier("desktop.money")
         .uiSmokeControl(id: "desktop.money")
         .onChange(of: showsGuidance) { showing in
-            if showing { datePickerFocused = false }
+            if showing { endDateEditing() }
         }
         .onChange(of: selectedDay) { change in
-            guard let change, chartMonth != nil else { return }
-            chartMonth = change < start ? nil : MoneyMonth(min(change, today))
+            if let change {
+                rememberPaceSelection(change)
+                synchronizeChartMonth(with: change)
+            }
+        }
+        .onChange(of: currentDay) { day in
+            guard let lastEdit = lastDatePickerEdit, day != lastEdit else { return }
+            // A native date segment can retain its last edit after an external date change.
+            lastDatePickerEdit = nil
+            datePickerIdentity &+= 1
         }
         .onChange(of: today) { day in
             if let selectedDay, selectedDay > day { self.selectedDay = nil }
             if let chartMonth, chartMonth.firstDay > day || chartMonth.firstDay < start { self.chartMonth = nil }
+            if let paceEndDay, paceEndDay > day { self.paceEndDay = nil }
+            refreshPaceHistory()
         }
+        .onChange(of: store.operations) { _ in refreshPaceHistory() }
     }
 
     private var splitContent: some View {
@@ -249,30 +285,53 @@ struct MoneyDesktopView<Guidance: View>: View {
     private var overview: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 5) {
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            periodHeading
-                            Spacer(minLength: 12)
-                            periodPicker.fixedSize()
-                        }
-                        VStack(alignment: .leading, spacing: 8) {
-                            periodHeading
-                            periodPicker
-                        }
-                    }
-                    Text(periodRange)
-                        .font(.system(size: 12))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
-                }
+                chartModePicker
                 MoneyWriteError(store: store)
-                periodTotals(MoneyTotals(store.operations.filter { start <= $0.day && $0.day <= today }))
-                MoneyExpenseChart(points: chartPoints, currentDay: currentDay, isMonthly: chartIsMonthly,
-                                  expandedMonth: chartMonth, select: selectPoint, back: returnToMonths)
+                if let paceHistory = visiblePaceHistory, chartMode == .pace {
+                    MoneySpendingPaceChart(history: paceHistory, selectedDay: currentDay, visibleEndDay: $paceEndDay,
+                                           select: selectDay, endDateEditing: endDateEditing)
+                } else {
+                    expenseOverview
+                }
             }
             .padding(23)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    private var chartModePicker: some View {
+        Picker(AppText.string("money.chart.mode"), selection: Binding(get: { chartMode }, set: changeChartMode)) {
+            ForEach(ChartMode.allCases) { mode in Text(mode.title).tag(mode) }
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .tint(segmentedPickerTint)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityIdentifier("desktop.money.chart.mode")
+        .uiSmokeControl(id: "desktop.money.chart.expenses", action: { changeChartMode(.expenses) }, value: { chartMode.rawValue })
+        .uiSmokeControl(id: "desktop.money.chart.pace", action: { changeChartMode(.pace) }, value: { chartMode.rawValue })
+    }
+
+    @ViewBuilder private var expenseOverview: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    periodHeading
+                    Spacer(minLength: 12)
+                    periodPicker.fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    periodHeading
+                    periodPicker
+                }
+            }
+            Text(periodRange)
+                .font(.system(size: 12))
+                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+        }
+        periodTotals(MoneyTotals(store.operations.filter { start <= $0.day && $0.day <= today }))
+        MoneyExpenseChart(points: chartPoints, currentDay: currentDay, isMonthly: chartIsMonthly,
+                          expandedMonth: chartMonth, select: selectPoint, back: returnToMonths)
     }
 
     private var periodHeading: some View {
@@ -289,8 +348,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         }
         .labelsHidden()
         .pickerStyle(.segmented)
-        .tint(AuroraInstrument.accentInk(for: .light,
-            highContrast: colorScheme == .light || accessibilitySettings.prefersHighContrast))
+        .tint(segmentedPickerTint)
         .accessibilityIdentifier("desktop.money.period")
         .uiSmokeControl(id: "desktop.money.period.today", action: { changePeriod(.today) }, value: { period.rawValue })
         .uiSmokeControl(id: "desktop.money.period.sevenDays", action: { changePeriod(.sevenDays) })
@@ -365,7 +423,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                         .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
                         .accessibilityIdentifier("desktop.money.day.date")
                         .uiSmokeControl(id: "desktop.money.day.date", value: { MoneyOperationPresentation.date(day, locale: locale) })
-                    if day < start {
+                    if chartMode == .expenses && day < start {
                         Text(AppText.string("money.outsidePeriod"))
                             .font(.caption)
                             .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
@@ -382,6 +440,11 @@ struct MoneyDesktopView<Guidance: View>: View {
                                     identifier: "desktop.money.day.spent")
                         receivedMetric(totals.income, identifier: "desktop.money.day.received")
                     }
+                }
+                if let paceHistory = visiblePaceHistory, chartMode == .pace {
+                    MoneyMetric(label: AppText.string("money.pace.average"), amount: paceHistory.point(on: day)?.average ?? 0,
+                                color: AuroraInstrument.accentInk(for: colorScheme, highContrast: highContrast),
+                                identifier: "desktop.money.pace.average")
                 }
                 Divider()
                 Text(AppText.string("money.transactions"))
@@ -406,7 +469,12 @@ struct MoneyDesktopView<Guidance: View>: View {
             Spacer(minLength: 3)
             moveDay(by: -1, label: AppText.string("money.previousDay"), id: "desktop.money.day.previous", symbol: "chevron.left")
             DatePicker(AppText.string("money.day"), selection: Binding(
-                get: { currentDay.date(calendar: calendar) }, set: { selectDay(Day($0, calendar: calendar)) }
+                get: { currentDay.date(calendar: calendar) },
+                set: { date in
+                    let day = Day(date, calendar: calendar)
+                    lastDatePickerEdit = day
+                    selectDay(day)
+                }
             ), in: MoneyLedger.firstSupportedDay.date(calendar: calendar)...today.date(calendar: calendar),
                displayedComponents: .date)
             .labelsHidden()
@@ -414,6 +482,7 @@ struct MoneyDesktopView<Guidance: View>: View {
             .environment(\.timeZone, calendar.timeZone)
             .focused($datePickerFocused)
             .accessibilityIdentifier("desktop.money.day.picker")
+            .id(datePickerIdentity)
             moveDay(by: 1, label: AppText.string("money.nextDay"), id: "desktop.money.day.next", symbol: "chevron.right")
         }
     }
@@ -422,7 +491,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         let destination = MoneyLedger.adjacentDay(currentDay, by: offset).flatMap { $0 <= today ? $0 : nil }
         let action: () -> Void = {
             guard let destination else { return }
-            datePickerFocused = false
+            endDateEditing()
             selectDay(destination)
         }
         return AuroraSymbolAction(symbolName: symbol, surface: .desktop, tone: .secondary,
@@ -437,24 +506,47 @@ struct MoneyDesktopView<Guidance: View>: View {
     private var chartPoints: [MoneyChartPoint] {
         if chartIsMonthly {
             return MoneyLedger.monthBuckets(store.operations, from: MoneyMonth(start), through: today).map {
-                MoneyChartPoint(day: $0.month.firstDay, expenses: $0.totals.expenses)
+                MoneyChartPoint(day: $0.month.firstDay, expenses: $0.totals.expenses, income: $0.totals.income)
             }
         }
         let last = chartMonth.map { min($0.lastDay, today) } ?? today
         return MoneyLedger.dayBuckets(store.operations, from: chartMonth?.firstDay ?? start, through: last).map {
-            MoneyChartPoint(day: $0.day, expenses: $0.totals.expenses)
+            MoneyChartPoint(day: $0.day, expenses: $0.totals.expenses, income: $0.totals.income)
         }
     }
 
     private func changePeriod(_ next: MoneyPeriod) {
-        datePickerFocused = false
+        endDateEditing()
         period = next
         chartMonth = nil
         if currentDay < start { selectedDay = nil }
     }
 
-    private func selectPoint(_ point: MoneyChartPoint) {
+    private func changeChartMode(_ mode: ChartMode) {
+        guard chartMode != mode else { return }
+        endDateEditing()
+        chartMode = mode
+        rememberPaceSelection(currentDay)
+        refreshPaceHistory()
+        synchronizeChartMonth(with: currentDay)
+    }
+
+    private func refreshPaceHistory() {
+        paceHistory = chartMode == .pace ? MoneySpendingPace(operations: store.operations, today: today) : nil
+    }
+
+    private func rememberPaceSelection(_ day: Day) {
+        guard chartMode == .pace else { return }
+        // The viewport can select a newer day when the old point scrolls out of view.
+        earliestPaceSelection = min(earliestPaceSelection ?? day, day)
+    }
+
+    private func endDateEditing() {
         datePickerFocused = false
+    }
+
+    private func selectPoint(_ point: MoneyChartPoint) {
+        endDateEditing()
         if chartIsMonthly {
             let month = MoneyMonth(point.day)
             chartMonth = month
@@ -470,14 +562,20 @@ struct MoneyDesktopView<Guidance: View>: View {
     }
 
     private func returnToMonths() {
-        datePickerFocused = false
+        endDateEditing()
         chartMonth = nil
     }
 
     private func selectDay(_ day: Day) {
         guard day >= MoneyLedger.firstSupportedDay, day <= today else { return }
+        rememberPaceSelection(day)
         selectedDay = day
-        if chartMonth != nil { chartMonth = day < start ? nil : MoneyMonth(day) }
+        synchronizeChartMonth(with: day)
+    }
+
+    private func synchronizeChartMonth(with day: Day) {
+        guard chartMode == .expenses, chartMonth != nil else { return }
+        chartMonth = day < start ? nil : MoneyMonth(min(day, today))
     }
 }
 
