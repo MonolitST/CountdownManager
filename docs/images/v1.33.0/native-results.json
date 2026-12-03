@@ -1,0 +1,115 @@
+{
+  "version": "1.33.0",
+  "build": "64",
+  "executableSHA256": "7f3eefd40e5cbad5ed62d76069ce0e5c365f519f3faa0f7d904e1051fbc779cb",
+  "profiles": [
+    {
+      "scenario": "money",
+      "language": "ru",
+      "result": "DesktopSmoke\n✓ Unreadable-journal retry preserves the native draft\n✓ Native mini-panel focus, numeric editing and precise save\n✓ Chart ends native date editing and the date field accepts keyboard input again\n✓ Native handoff, annual drill-down and report sheet\n✓ Visible mini trash, cancel, shared delete and neighboring sections\n✓ Independent spending and income scales retain both amounts across daily and annual navigation\n✓ Spending Pace opens 30 days, follows selection across modes, shows a seven-day average and jumps to today\n✓ Spending Pace retains zero-valued history after deleting the oldest operation and fits the minimum window\n✓ Spending Pace keeps a selected edge date visible across a civil-day rollover\nPASS: 9/9",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-flow-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB expenses and income in isolated Application Support",
+            "scenario": "money"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 432031.2193129167,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "83efe8df56daabad703f48086cb016eb352b733ac6f2af60db9a77c5e5962065"
+        },
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-pace-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB history across 68 dates in isolated Application Support",
+            "scenario": "money-spending-pace"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 432041.03854287503,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "06512d0379ce426b8f775b94be5f10b2340c6c2d2e151ced5f33e3cf8cfaecac"
+        },
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "mini-money-light.png",
+          "fixture": {
+            "data": "Synthetic RUB expenses and income in isolated Application Support",
+            "scenario": "money"
+          },
+          "height": 1200,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 432029.95663279167,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 780,
+          "sha256": "3db8e50e30715e5494b78130e23fa6fd13ccc0aebc2b8d1ac6b6c6ede0cffa07"
+        }
+      ]
+    },
+    {
+      "scenario": "whats-new",
+      "language": "ru",
+      "result": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "whats-new-ru-dark.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 432045.42063975,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "80300bd74d741e7363cc0568a1dcd99331785f5caf9f6217097797c9f876988e"
+        }
+      ]
+    },
+    {
+      "scenario": "whats-new",
+      "language": "en",
+      "result": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-en-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 432049.3690793334,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "c32d0be8270ee6715b0db58f6f91ee8f54f1db3721d6c9d054f2eefe217a3d0b"
+        }
+      ]
+    }
+  ]
+}
