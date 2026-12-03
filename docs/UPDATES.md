@@ -2,16 +2,16 @@
 
 ## Current published release
 
-[Countdown Manager 1.32.1 / build 62](https://github.com/MonolitST/CountdownManager/releases/tag/v1.32.1)
+[Countdown Manager 1.32.2 / build 63](https://github.com/MonolitST/CountdownManager/releases/tag/v1.32.2)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-03 Moscow time. It adds Money to First Steps and Help and restores the desktop resize cursor.
-[Release status](releases/v1.32.1.md) and [release notes](releases/v1.32.1-notes.md).
+2026-12-03 Moscow time. It highlights income in Money on both surfaces.
+[Release status](releases/v1.32.2.md) and [release notes](releases/v1.32.2-notes.md).
 
-The annotated tag targets reviewed main commit `34162b66338e8ea5b32526fb769664097f09d6d8`.
-[Public verification](images/v1.32.1/publication.json) and
-[package evidence](images/v1.32.1/PROVENANCE.md) record the signed assets and README.
-The verified previous release, 1.32.0 / build 61, was left running for the owner's manual update.
-[Handoff](images/v1.32.1/handoff.json).
+The annotated tag targets reviewed main commit `250f9302293fd665a59290f82b6107ddad5a570a`.
+[Public verification](images/v1.32.2/publication.json) and
+[package evidence](images/v1.32.2/PROVENANCE.md) record the signed assets and README.
+The verified previous release, 1.32.1 / build 62, was left running for the owner's manual update.
+[Handoff](images/v1.32.2/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.

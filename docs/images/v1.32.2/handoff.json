@@ -1,0 +1,15 @@
+{
+  "status": "previous published version verified installed and running",
+  "installedApplication": "/Applications/Countdown Manager.app",
+  "installedVersion": "1.32.1",
+  "installedBuild": "62",
+  "publishedVersion": "1.32.2",
+  "publishedBuild": "63",
+  "previousArchiveSHA256": "f6816259a49f0638bd878324417da97712f1e4f7af361689e31d11dbcb9de5d7",
+  "installedExecutableSHA256": "6bbc6a706eaba306a5ee659e3b3a3797ccca4417afa8287257ffed22cf3d0760",
+  "installedBundleEntriesCompared": 175,
+  "runningExecutableVerified": true,
+  "productionJSONBytesPreserved": true,
+  "updateTriggeredByReleaseWorkflow": false,
+  "releaseStagingRemoved": true
+}
