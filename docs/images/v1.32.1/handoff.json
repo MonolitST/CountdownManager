@@ -1,0 +1,14 @@
+{
+  "status": "previous published version verified installed and running",
+  "installedVersion": "1.32.0",
+  "installedBuild": "61",
+  "publishedVersion": "1.32.1",
+  "publishedBuild": "62",
+  "previousArchiveSHA256": "7a6e72720ff782e3101b823c543dee761af815d4c3e0cf7b99439c902f8f505c",
+  "installedExecutableSHA256": "54117e6227e87d7490c8d4827d477f7f3231287535c5e91079bdd0112c43af9e",
+  "installedBundleEntriesCompared": 174,
+  "runningExecutableVerified": true,
+  "updateTriggeredByReleaseWorkflow": false,
+  "manualOnboardingPreviewPreserved": true,
+  "releaseStagingRemoved": true
+}
