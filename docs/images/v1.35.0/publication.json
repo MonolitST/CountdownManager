@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "latest": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.35.0",
+  "tag": "v1.35.0",
+  "tagCommit": "2821cd589eefd4b136172d25d5c38349d8b97482",
+  "defaultBranch": "main",
+  "defaultBranchCommitAtVerification": "2821cd589eefd4b136172d25d5c38349d8b97482",
+  "archiveHTTP": 200,
+  "archiveSHA256": "4ace35f68c524bb9bfb3b4f0f3104b7a4fa21b7a7a2a6b3f569f7d5199841235",
+  "versionedAppcastHTTP": 200,
+  "stableAppcastHTTP": 200,
+  "appcastSHA256": "38c59fedc119f556bebd958fc5f23342fb8594c969fccad97e19f3cf1b36e832",
+  "defaultReadmeAndImagesMatch": true
+}
