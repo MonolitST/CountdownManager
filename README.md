@@ -13,6 +13,15 @@
 
 [Скачать последний выпуск](https://github.com/MonolitST/CountdownManager/releases/latest)
 
+## Как выглядит приложение
+
+Редактор записи в мини-панели и большом окне на демонстрационных данных.
+
+<img src="docs/images/v1.34.1/mini-record-editor-limits.png" alt="Мини-панель со счётчиками 500/500 для описания и 150/150 для подзадачи" width="320">
+<img src="docs/images/v1.34.1/desktop-record-editor-limits.png" alt="Редактор большого окна со счётчиками 500/500 для описания и 150/150 для подзадачи" width="350">
+
+[Как получены снимки](docs/images/v1.34.1/PROVENANCE.md)
+
 ## Установка и обновления
 
 Публичная сборка рассчитана на Mac с Apple Silicon и macOS 13 или новее.

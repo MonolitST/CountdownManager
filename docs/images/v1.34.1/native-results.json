@@ -1,0 +1,25 @@
+{
+  "records-ru": [
+    "✓ Native record creation, aligned mini headers, stable record grid, scoped search, checklist and dated event navigation",
+    "✓ Stable event grid during resize; events and records accept file, link and text via desktop cards/details and mini cards",
+    "✓ Record checklist drag commits and reopens in the other surface in both directions",
+    "✓ An eleventh link dropped on a record is rejected without a durable change",
+    "✓ Record neighbors open a slot before mouse-up in grid, feed and mini-panel; dropping outside restores the saved order",
+    "✓ mini record editor counts, rejects 501/151 without truncation, and saves all 500/150 characters",
+    "✓ desktop record editor counts, rejects 501/151 without truncation, and saves all 500/150 characters",
+    "PASS: 7/7"
+  ],
+  "whats-new-ru": [
+    "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+    "PASS: 1/1"
+  ],
+  "whats-new-en": [
+    "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+    "PASS: 1/1"
+  ],
+  "recordsPriorAttempts": [
+    "FAIL after 4 scenarios: timeout: mounted reorder controls inside their input window",
+    "FAIL after 2 scenarios: timeout: mini record checklist ready for drag"
+  ],
+  "executableSHA256": "3a604c33f21f68549a672c80293ad558d32ec03cc787b7716bda5df3c4837d56"
+}
