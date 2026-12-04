@@ -3,7 +3,7 @@ import SwiftUI
 import CountdownCore
 
 private final class DesktopWindow: NSWindow {
-    private weak var activeMoneyPlot: MoneyPacePlotInput.InputView?
+    private weak var activeMoneyPlot: MoneyHistoryPlotInput.InputView?
     private var ownsMoneyPlotGesture = false
 
     override func sendEvent(_ event: NSEvent) {
@@ -59,9 +59,9 @@ private final class DesktopWindow: NSWindow {
         activeMoneyPlot = nil
     }
 
-    private func moneyPlotLeavingDateEditor(at location: NSPoint) -> MoneyPacePlotInput.InputView? {
+    private func moneyPlotLeavingDateEditor(at location: NSPoint) -> MoneyHistoryPlotInput.InputView? {
         guard isKeyWindow, attachedSheet == nil, let editor = firstResponder as? NSDatePicker,
-              let plot = desktopHitTest(at: location) as? MoneyPacePlotInput.InputView else { return nil }
+              let plot = desktopHitTest(at: location) as? MoneyHistoryPlotInput.InputView else { return nil }
         // An active date segment can first hand focus back to its SwiftUI host.
         // After that handoff, keep this one pointer sequence with the hit-tested plot.
         makeFirstResponder(plot)

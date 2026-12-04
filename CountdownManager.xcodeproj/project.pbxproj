@@ -93,13 +93,13 @@
 		10000000000000000000008B /* OnboardingViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000008B /* OnboardingViews.swift */; };
 		10000000000000000000008C /* OnboardingLaunchPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000008C /* OnboardingLaunchPresenter.swift */; };
 		10000000000000000000008D /* MoneyLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000008D; };
-		100000000000000000000093 /* MoneySpendingPace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000093; };
+		100000000000000000000093 /* MoneyMonthlyHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000093; };
 		10000000000000000000008E /* MoneyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000008E; };
 		10000000000000000000008F /* MoneyViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20000000000000000000008F; };
 		100000000000000000000090 /* MoneyEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000090; };
 		100000000000000000000091 /* MoneyReport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000091; };
 		100000000000000000000092 /* MoneyExpenseChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000092; };
-		100000000000000000000094 /* MoneySpendingPaceChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000094; };
+		100000000000000000000094 /* MoneyMonthlyHistoryChart.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000094; };
 /* End PBXBuildFile section */
 
 
@@ -200,13 +200,13 @@
 		20000000000000000000008B /* OnboardingViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/OnboardingViews.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000008C /* OnboardingLaunchPresenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/OnboardingLaunchPresenter.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000008D /* MoneyLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownCore/MoneyLedger.swift; sourceTree = SOURCE_ROOT; };
-		200000000000000000000093 /* MoneySpendingPace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownCore/MoneySpendingPace.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000093 /* MoneyMonthlyHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownCore/MoneyMonthlyHistory.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000008E /* MoneyStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/MoneyStore.swift; sourceTree = SOURCE_ROOT; };
 		20000000000000000000008F /* MoneyViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/MoneyViews.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000090 /* MoneyEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/MoneyEditorView.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000091 /* MoneyReport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/MoneyReport.swift; sourceTree = SOURCE_ROOT; };
 		200000000000000000000092 /* MoneyExpenseChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/MoneyExpenseChart.swift; sourceTree = SOURCE_ROOT; };
-		200000000000000000000094 /* MoneySpendingPaceChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/MoneySpendingPaceChart.swift; sourceTree = SOURCE_ROOT; };
+		200000000000000000000094 /* MoneyMonthlyHistoryChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/CountdownManager/MoneyMonthlyHistoryChart.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */

@@ -720,9 +720,9 @@ The mini-panel and desktop observe the same MoneyStore and keep their own browsi
 The existing EventEditorSession retains exclusive editing and sheet ownership, and the
 AppDelegate performs surface handoff through the existing native window actions.
 
-The desktop derives the period view and both charts from saved operations. `MoneySpendingPace`
-holds sparse daily expense totals and calculates seven-day averages for the visible window.
-The desktop owns the selected mode, day and pace viewport. The AppKit plot receives pointer
+The desktop derives the period view and both charts from saved operations. `MoneyMonthlyHistory`
+uses the ledger's civil-month buckets for the selected history range. The desktop owns the
+chart mode, shared selected day, range and line visibility. The AppKit plot receives pointer
 and keyboard input. The desktop window routes a pointer sequence directly to the plot when
 the native date editor hands off focus during the initial click. MoneyReport snapshots one
 calendar month and generates the PDF for the explicit save destination.

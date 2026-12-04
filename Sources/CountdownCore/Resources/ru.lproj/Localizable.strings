@@ -457,10 +457,8 @@
 "week.planned" = "Будет создан";
 "week.remaining" = "До конца недели";
 
-"whatsNew.moneyFlowHeading" = "Поступления и расходы";
-"whatsNew.moneyFlowText" = "График в разделе «Деньги» показывает расходы и поступления отдельными рядами с общей осью дат. Выберите день, чтобы увидеть операции, или откройте месяц, чтобы перейти к графику по дням.";
-"whatsNew.moneyPaceHeading" = "Темп расходов";
-"whatsNew.moneyPaceText" = "Линия показывает средний расход в день за семь дней. Листайте историю перетаскиванием или ползунком. Выбранный день сохраняется при переключении графиков.";
+"whatsNew.moneyHistoryHeading" = "История по месяцам";
+"whatsNew.moneyHistoryText" = "В «Деньгах» график «История» показывает месячные расходы и поступления на одной шкале. Можно показать одну линию или обе, выбрать 3 или 6 месяцев либо весь период. Щелчок по месяцу показывает точные суммы.";
 "whatsNew.title" = "Что нового";
 
 "app.name" = "Countdown Manager";
@@ -596,17 +594,16 @@
 "money.period.twelveMonths" = "12 мес.";
 "money.chart.mode" = "График";
 "money.chart.expenses" = "Поступления и расходы";
-"money.pace.title" = "Темп расходов";
-"money.pace.subtitle" = "Среднее за выбранный день и шесть предыдущих, включая дни без трат";
-"money.pace.currencyPerDay" = "₽/день";
-"money.pace.jumpToday" = "К сегодняшнему дню";
-"money.pace.history" = "Прокрутка истории расходов";
-"money.pace.average" = "Средний расход в день за 7 дней";
-"money.pace.visiblePeriod" = "Видимый период";
-"money.pace.selectedDay" = "Выбранный день";
-"money.pace.calculationPeriod" = "Окно расчёта";
-"money.pace.historyLabel" = "История расходов";
-"money.pace.perDay" = "%1$@/день";
+"money.history.title" = "История";
+"money.history.chartTitle" = "Расходы и поступления";
+"money.history.subtitle" = "Сумма за месяц";
+"money.history.range" = "Период истории";
+"money.history.threeMonths" = "3 мес.";
+"money.history.sixMonths" = "6 мес.";
+"money.history.all" = "Всё";
+"money.history.expenses" = "Расходы";
+"money.history.income" = "Поступления";
+"money.history.emptySeries" = "Включите расходы или поступления";
 "money.chart.flowByDay" = "Поступления и расходы по дням";
 "money.chart.flowByMonth" = "Поступления и расходы по месяцам";
 "money.chart.expensesLane" = "Расходы, ₽";
@@ -618,7 +615,6 @@
 "money.selectDay" = "Выберите день, чтобы увидеть операции.";
 "money.selectMonth" = "Выберите месяц, чтобы увидеть операции по дням.";
 "money.backToMonths" = "К месяцам";
-"money.noExpenses" = "За эти даты расходов пока нет.";
 "money.day" = "День";
 "money.previousDay" = "Предыдущий день";
 "money.nextDay" = "Следующий день";

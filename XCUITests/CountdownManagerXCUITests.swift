@@ -359,75 +359,91 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertFalse(desktop.buttons["desktop.money.edit.\(createdID)"].exists)
     }
 
-    func testMoneyChartsKeepAnIncomeOnlyDateAcrossModesAndSupportKeyboardNavigation() throws {
+    func testMoneyMonthlyHistoryKeepsTheInspectedDayAndSupportsKeyboardNavigation() throws {
         let calendar = Calendar(identifier: .gregorian)
         let today = calendar.startOfDay(for: .now)
-        let oldDate = try XCTUnwrap(calendar.date(byAdding: .day, value: -62, to: today))
+        let currentMonth = try XCTUnwrap(calendar.dateInterval(of: .month, for: today)?.start)
+        let oldMonth = try XCTUnwrap(calendar.date(byAdding: .month, value: -7, to: currentMonth))
+        let oldDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 11, to: oldMonth))
+        let editedDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: oldDate))
+        let gapEnd = try XCTUnwrap(calendar.date(byAdding: .month, value: 2, to: oldMonth))
+        let emptyMonthLastDay = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: gapEnd))
         let oldDay = moneyDayFields(for: oldDate)
         let monthKey = "\(oldDay["year", default: 0])-\(oldDay["month", default: 0])"
         let dayKey = "\(monthKey)-\(oldDay["day", default: 0])"
-        let journal: [[String: Any]] = [
-            ["id": moneyMonkeyFixtureID(1).uuidString, "kind": "expense", "day": moneyDayFields(for: today), "amount": 14_000, "note": "711"],
-            ["id": moneyMonkeyFixtureID(2).uuidString, "kind": "income", "day": oldDay, "amount": 9_350, "note": "712"]
+        let journal = [
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(1), kind: "expense", day: moneyDayFields(for: today), amount: 14_000, note: "711"),
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(2), kind: "income", day: oldDay, amount: 9_350, note: "712"),
+            MoneyMonkeyOperation(id: moneyMonkeyFixtureID(3), kind: "income", day: moneyDayFields(for: oldMonth), amount: 7_100, note: "713")
         ]
-        let bytes = try JSONSerialization.data(withJSONObject: journal)
+        let bytes = try JSONEncoder().encode(journal)
         try bytes.write(to: moneyURL, options: .atomic)
         try configureMoneyDesktopPreview()
         let desktop = launchDesktopMoney()
         let date = desktop.staticTexts["desktop.money.day.date"]
         let dateFormat = Date.FormatStyle(locale: Locale(identifier: "ru_RU")).year().month(.wide).day()
         let oldDayLabel = oldDate.formatted(dateFormat)
-        let plot = desktop.descendants(matching: .any)["desktop.money.pace.plot"].firstMatch
-        let selection = desktop.descendants(matching: .any)["desktop.money.pace.selection"].firstMatch
-        let average = desktop.staticTexts["desktop.money.pace.average"]
-        let zero = moneyCurrency(0)
         let flow = desktop.radioButtons["Поступления и расходы"]
-        let pace = desktop.radioButtons["Темп расходов"]
+        let history = desktop.radioButtons["История"]
+        let plot = desktop.descendants(matching: .any)["desktop.money.history.plot"].firstMatch
+        let expenses = desktop.staticTexts["desktop.money.history.selected.expenses"]
+        let income = desktop.staticTexts["desktop.money.history.selected.income"]
 
         desktop.radioButtons["12 мес."].click()
         let month = desktop.buttons["desktop.money.chart.month.\(monthKey)"]
-        let oldAmounts = moneyChartAccessibilityValue(expenses: 0, income: 9_350)
-        XCTAssertTrue(waitForValue(month, equals: oldAmounts))
+        XCTAssertTrue(waitForValue(month, equals: moneyChartAccessibilityValue(expenses: 0, income: 16_450)))
         month.click()
         let oldPoint = desktop.buttons["desktop.money.chart.day.\(dayKey)"]
+        let oldAmounts = moneyChartAccessibilityValue(expenses: 0, income: 9_350)
         XCTAssertTrue(waitForValue(oldPoint, equals: oldAmounts))
         XCTAssertTrue(waitForValue(date, equals: oldDayLabel))
 
-        pace.click()
+        history.click()
         XCTAssertTrue(plot.waitForExistence(timeout: 3))
         XCTAssertTrue(waitForValue(date, equals: oldDayLabel))
-        XCTAssertTrue(waitForValue(average, equals: zero))
-        XCTAssertTrue(waitForMoneyPaceSelection(selection, equals: 0))
+        XCTAssertTrue(waitForValue(expenses, equals: moneyCurrency(0)))
+        XCTAssertTrue(waitForValue(income, equals: moneyCurrency(16_450)))
         flow.click()
         XCTAssertTrue(waitForValue(oldPoint, equals: oldAmounts))
         XCTAssertTrue(waitForValue(date, equals: oldDayLabel))
-        pace.click()
+        history.click()
         XCTAssertTrue(plot.waitForExistence(timeout: 3))
-        XCTAssertTrue(waitForValue(date, equals: oldDayLabel))
 
         let picker = desktop.datePickers["desktop.money.day.picker"]
         XCTAssertTrue(picker.waitForExistence(timeout: 3))
-        let editedDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: oldDate))
         picker.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).click()
         app.typeKey(.upArrow, modifierFlags: [])
         XCTAssertTrue(waitForValue(date, equals: editedDate.formatted(dateFormat)))
 
-        // The old date starts the visible 30-day window. The first click must leave the active date segment.
-        let clickedDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 8, to: oldDate))
-        let nextDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 9, to: oldDate))
-        plot.coordinate(withNormalizedOffset: CGVector(dx: 8.5 / 30, dy: 0.5)).click()
-        XCTAssertTrue(waitForValue(date, equals: clickedDate.formatted(dateFormat)))
+        // All eight calendar months have a target, even when no operation occurred in that month.
+        plot.coordinate(withNormalizedOffset: CGVector(dx: 0.5 / 8, dy: 0.5)).click()
+        XCTAssertTrue(waitForValue(date, equals: editedDate.formatted(dateFormat)))
         app.typeKey(.rightArrow, modifierFlags: [])
-        XCTAssertTrue(waitForValue(date, equals: nextDate.formatted(dateFormat)))
+        XCTAssertTrue(waitForValue(date, equals: emptyMonthLastDay.formatted(dateFormat)))
+        XCTAssertTrue(waitForValue(income, equals: moneyCurrency(0)))
         app.typeKey(.leftArrow, modifierFlags: [])
-        XCTAssertTrue(waitForValue(date, equals: clickedDate.formatted(dateFormat)))
+        XCTAssertTrue(waitForValue(date, equals: oldDayLabel))
+        XCTAssertTrue(waitForValue(income, equals: moneyCurrency(16_450)))
         picker.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).click()
         app.typeKey(.upArrow, modifierFlags: [])
-        XCTAssertTrue(waitForValue(date, equals: nextDate.formatted(dateFormat)))
-        desktop.buttons["desktop.money.pace.today"].click()
+        XCTAssertTrue(waitForValue(date, equals: editedDate.formatted(dateFormat)))
+
+        let expenseSeries = desktop.buttons["desktop.money.history.expenses"]
+        let incomeSeries = desktop.buttons["desktop.money.history.income"]
+        expenseSeries.click()
+        XCTAssertTrue(waitForAbsence(expenses))
+        XCTAssertTrue(waitForValue(income, equals: moneyCurrency(16_450)))
+        incomeSeries.click()
+        XCTAssertTrue(waitForAbsence(income))
+        expenseSeries.click()
+        XCTAssertTrue(waitForValue(expenses, equals: moneyCurrency(0)))
+        XCTAssertFalse(income.exists)
+        incomeSeries.click()
+        XCTAssertTrue(waitForValue(income, equals: moneyCurrency(16_450)))
+        desktop.buttons["3 мес."].click()
         XCTAssertTrue(waitForValue(date, equals: today.formatted(dateFormat)))
-        XCTAssertTrue(waitForMoneyPaceSelection(selection, equals: 2_000))
-        XCTAssertTrue(waitForValue(average, equals: moneyCurrency(2_000)))
+        XCTAssertTrue(waitForValue(expenses, equals: moneyCurrency(14_000)))
+        XCTAssertTrue(waitForValue(income, equals: moneyCurrency(0)))
         XCTAssertEqual(try Data(contentsOf: moneyURL), bytes)
     }
 
@@ -1027,18 +1043,6 @@ final class CountdownManagerXCUITests: XCTestCase {
 
     private func moneyChartAccessibilityValue(expenses: Int, income: Int) -> String {
         "Потрачено \(moneyCurrency(expenses)), поступило \(moneyCurrency(income))"
-    }
-
-    private func waitForMoneyPaceSelection(_ element: XCUIElement, equals cents: Int) -> Bool {
-        let amount = NSRegularExpression.escapedPattern(for: "\(moneyCurrency(cents))/день")
-        let pattern = "(?<!\\p{Nd})\(amount)"
-        let displaysAmount = NSPredicate { _, _ in
-            guard element.exists else { return false }
-            return [element.label, element.value as? String ?? ""].contains {
-                $0.range(of: pattern, options: .regularExpression) != nil
-            }
-        }
-        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: displaysAmount, object: nil)], timeout: 3) == .completed
     }
 
     private func moneyMonkeyChartPoint(_ point: XCUIElement, rows: [MoneyMonkeyOperation], journal: MoneyMonkeyJournal) {

@@ -767,14 +767,12 @@ verifies that the displayed date changes and the field releases focus. It refocu
 field and checks keyboard editing before leaving it through the period selector.
 The income and expenses chart checks both visible rows and their exact selected amounts in
 daily and monthly views, along with an income-only day and the annual drill-down.
-The pace scenario exercises the first 30-day window, a historical scroll and day selection,
-the inspector's seven-day average, Today and the return to the original expense chart.
-It also exercises a date with income before the first expense, one-day scrolling after
-deleting the oldest operation, the minimum desktop size and the zero line in an empty journal.
-It starts with the date field focused before clicking the line and checks that both arrow keys
-then move the selected day. Inspect the focused historical chart in Light and Dark for the
-selected point and the absence of a surrounding focus outline. A mounted chart with an
-injected next civil day keeps its selection on the visible left edge through rollover.
+The History scenario selects months from both lines, verifies exact monthly totals and the
+shared day inspector, and checks 3-month, 6-month and all-history ranges. It checks independent
+line visibility, restoration after hiding both lines and date preservation when switching
+charts. It starts with the date field focused, clicks the plot and uses both arrow keys to
+change months. Inspect the selected round markers and the plot without a blue focus outline
+in Light and Dark, including at the desktop minimum size.
 The external desktop divider test hovers at both edges of the shared grip, checks the
 system cursor outside it and drags across the three sections. The desktop native smoke
 also checks split geometry and click routing around sheets.

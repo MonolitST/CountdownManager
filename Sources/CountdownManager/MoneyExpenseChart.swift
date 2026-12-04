@@ -13,21 +13,24 @@ struct MoneyChartPoint: Identifiable {
 
 package struct MoneyChartScale {
     package let step: Double
+    private let intervals: Int
 
-    package init(maximum: Int64) {
+    package init(maximum: Int64, intervals: Int = 3) {
+        let intervals = max(1, intervals)
+        self.intervals = intervals
         guard maximum > 0 else {
             step = 100
             return
         }
-        let target = max(1, Double(maximum) / 3)
+        let target = max(1, Double(maximum) / Double(intervals))
         let order = pow(10, floor(log10(target)))
         let rounded = [1, 2, 2.5, 5, 10].lazy.map { (order * $0).rounded(.up) }.first { $0 >= target }
         step = rounded ?? target.rounded(.up)
     }
 
-    package var ticks: [Double] { [step * 3, step * 2, step, 0] }
+    package var ticks: [Double] { (0...intervals).reversed().map { step * Double($0) } }
 
-    package func fraction(for cents: Int64) -> Double { Double(cents) / (step * 3) }
+    package func fraction(for cents: Int64) -> Double { Double(cents) / (step * Double(intervals)) }
 }
 
 struct MoneyExpenseChart: View {

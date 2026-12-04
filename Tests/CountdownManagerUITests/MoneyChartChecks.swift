@@ -11,5 +11,8 @@ func testMoneyChartScale() {
     let scale = MoneyChartScale(maximum: 3_000_000)
     precondition(scale.fraction(for: 300_000) == 0.1)
     precondition(scale.fraction(for: 3_000_000) == 1)
-    print("PASS money charts: distinct whole-kopeck ticks and proportional marks")
+    let history = MoneyChartScale(maximum: 1_650_000, intervals: 4)
+    precondition(history.ticks == [2_000_000, 1_500_000, 1_000_000, 500_000, 0])
+    precondition(history.fraction(for: 1_000_000) == 0.5)
+    print("PASS money charts: distinct whole-kopeck ticks, proportional marks and shared monthly history scale")
 }

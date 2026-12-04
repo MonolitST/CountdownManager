@@ -373,17 +373,18 @@ The day field remains keyboard-editable when focused directly.
 Each row omits the bar when its amount is zero. A dot with a legend represents a small nonzero
 amount below that row's display scale. The selectable point still reports the exact amounts.
 
-The desktop chart selector also offers **Spending pace**. Each point shows the average
-daily expense for the selected calendar day and its six predecessors, including days with
-zero expenses. With today selected, the current 30 days open first. An earlier selected day
-stays selected when switching charts, including when it predates the first expense. The
-history includes dates with only income, and the line and selected average are zero when
-there are no expenses in the calculation window. Horizontal scrolling, dragging the plot
-and the history slider move through earlier dates. **Go to Today** returns to the current day.
-Selecting a point opens that day's operations and shows its daily sum and seven-day average
-in the existing inspector. The chart also names the visible period and shows the selected
-date, average per day and calculation interval beside the plot. The history slider is
-labelled separately. A chart interaction ends active date editing before changing the day.
+The desktop chart selector also offers **History**. Two lines on one ruble scale show monthly
+expenses and income. Each line can be shown or hidden independently. Every visible calendar
+month has a point, including zero months and the current month through today. The initial
+range is **All**. **3 mo.** and **6 mo.** include the current month and the preceding months
+within available history. The chart shows the selected month's exact totals for visible lines.
+
+Clicking a point or moving with the arrow keys updates the selected month. When the month
+changes, the day inspector opens today's date in the current month or the latest operation
+in a past month. An empty past month opens on its last day. Selecting the same month keeps
+the inspector date, as does switching charts. Choosing a short range that excludes the
+selection moves to today. Choosing an earlier date in the inspector expands History to All.
+Chart input ends active date editing before changing the selection.
 
 The divider between the chart and day details has the same 12-point drag target and
 horizontal resize cursor as the other desktop sections. In Money, desktop Help and First Steps
