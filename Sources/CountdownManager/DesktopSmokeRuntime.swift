@@ -1766,6 +1766,73 @@ final class DesktopSmokeRuntime {
         passed.append("An eleventh link dropped on a record is rejected without a durable change")
         try await verifyLiveRecordOrder(desktop: desktop, panel: panel)
         passed.append("Record neighbors open a slot before mouse-up in grid, feed and mini-panel; dropping outside restores the saved order")
+
+        try await press("panel.record.create")
+        try await verifyRecordTextLimits(in: panel, surface: "mini")
+        showDesktop()
+        try await wait("desktop records ready for the text limit check") { desktop.isKeyWindow }
+        try await press("desktop.record.create")
+        try await wait("desktop record text limit sheet") { desktop.attachedSheet?.isKeyWindow == true }
+        let sheet = try value(desktop.attachedSheet, "desktop record text limit sheet")
+        try await verifyRecordTextLimits(in: sheet, surface: "desktop")
+    }
+
+    private func verifyRecordTextLimits(in window: NSWindow, surface: String) async throws {
+        let title = "Проверка описания — \(surface)"
+        let fixture = "Сверить размеры деталей, записать артикулы и приложить фотографии. "
+        let note = String(String(repeating: fixture, count: 10).prefix(499)) + "."
+        let task = String(String(repeating: fixture, count: 3).prefix(149)) + "."
+        try await expect("editor.note.count", "0/500")
+        try capture("\(surface)-record-editor-empty", window: window)
+        try await replaceFocusedText(control: "editor.title", text: title, inputWindow: window)
+        try await press("editor.note")
+        try await wait("native \(surface) record description focus") { window.firstResponder is NoteTextView }
+        let description = try value(window.firstResponder as? NoteTextView, "native record description")
+        description.insertText(note + "!", replacementRange: description.selectedRange())
+        try await expect("editor.note", note + "!")
+        try await expect("editor.note.count", "501/500")
+        try await wait("501 description characters disable Save") { self.controls.entries["editor.save"]?.isEnabled == false }
+        try capture("\(surface)-record-editor-description-over-limit", window: window)
+        description.selectAll(nil)
+        description.insertText(note, replacementRange: description.selectedRange())
+        try await expect("editor.note.count", "500/500")
+        try await wait("500 description characters enable Save") { self.controls.entries["editor.save"]?.isEnabled == true }
+
+        try await replaceFocusedText(control: "editor.title", text: title, inputWindow: window)
+        let titleField = try value((window.firstResponder as? NSTextView)?.delegate, "native record title field")
+        try await press("editor.subtask.add")
+        let prefix = "editor.subtask."
+        func taskInputs() -> [String] {
+            controls.ids(withPrefix: prefix).filter { UUID(uuidString: String($0.dropFirst(prefix.count))) != nil }
+        }
+        try await wait("new native subtask field receives focus") {
+            let editor = window.firstResponder as? NSTextView
+            return editor?.isFieldEditor == true && editor?.delegate !== titleField && taskInputs().count == 1
+        }
+        let taskInput = try value(taskInputs().first, "new subtask input")
+        let taskEditor = try value(window.firstResponder as? NSTextView, "native subtask field editor")
+        let taskID = taskInput.dropFirst(prefix.count)
+        let taskCount = "editor.subtask.count.\(taskID)"
+        try await expect(taskCount, "0/150")
+        taskEditor.insertText(task + "!", replacementRange: taskEditor.selectedRange())
+        try await expect(taskInput, task + "!")
+        try await expect(taskCount, "151/150")
+        try await wait("151 subtask characters disable Save") { self.controls.entries["editor.save"]?.isEnabled == false }
+        try capture("\(surface)-record-editor-subtask-over-limit", window: window)
+        taskEditor.selectAll(nil)
+        taskEditor.insertText(task, replacementRange: taskEditor.selectedRange())
+        try await expect(taskInput, task)
+        try await expect(taskCount, "150/150")
+        try await wait("150 subtask characters enable Save") { self.controls.entries["editor.save"]?.isEnabled == true }
+        try capture("\(surface)-record-editor-limits", window: window)
+        try await press("editor.save")
+        try await wait("\(surface) record saved at both limits") {
+            !self.editorSession.hasActiveEditor && self.store.records.first?.title == title
+        }
+        let durable = try await CountdownRepository(fileURL: configuration.dataURL).loadRecords()
+        try require(durable.first?.title == title && durable.first?.note == note
+                    && durable.first?.subtasks.map(\.text) == [task], "The complete record must persist at both limits")
+        passed.append("\(surface) record editor counts, rejects 501/151 without truncation, and saves all 500/150 characters")
     }
 
     private func verifyLiveRecordOrder(desktop: NSWindow, panel: NSWindow) async throws {

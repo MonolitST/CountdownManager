@@ -269,7 +269,8 @@ checklist and material sections in the retained inspector. Desktop grid cards fi
 width and height within each row, using the shared event grid's row measurements and keeping
 record content top-aligned. The record editor uses the
 existing native title, note and material fields, shared Save/Cancel actions and delete
-confirmation. The empty state uses the existing Georgia heading and primary action family.
+confirmation. The description counter starts at `0/500` and turns red when the draft exceeds
+500 characters. The empty state uses the existing Georgia heading and primary action family.
 
 A lifted record follows the pointer and stays in its column in the two list views. The layout
 opens a gap at the destination and moves the affected neighbors into their preview positions.

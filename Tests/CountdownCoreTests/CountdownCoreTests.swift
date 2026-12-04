@@ -57,15 +57,15 @@ final class CountdownCoreTests {
         XCTAssertTrue(data.items[0].subtasks.isEmpty)
 
         XCTAssertThrowsError(try data.addSubtask(to: event.id, text: " \n\t ", today: today))
-        XCTAssertThrowsError(try data.addSubtask(to: event.id, text: String(repeating: "я", count: 51), today: today))
+        XCTAssertThrowsError(try data.addSubtask(to: event.id, text: String(repeating: "я", count: 151), today: today))
 
         let firstID = try data.addSubtask(
             to: event.id,
-            text: "  \(String(repeating: "я", count: 50))  ",
+            text: "  \(String(repeating: "я", count: 150))  ",
             today: today
         )
         XCTAssertEqual(data.items[0].subtasks.count, 1)
-        XCTAssertEqual(data.items[0].subtasks[0].text.count, 50)
+        XCTAssertEqual(data.items[0].subtasks[0].text.count, 150)
 
         let secondID = try data.addSubtask(to: event.id, text: "Second", today: today)
         _ = try data.addSubtask(to: event.id, text: "Third", today: today)
@@ -414,7 +414,7 @@ final class CountdownCoreTests {
 
         let prefix = #"{\"id\":\"28B1DD31-4671-4BD1-AB0D-3F6232967299\",\"title\":\"Stored\",\"date\":{\"year\":2027,\"month\":5,\"day\":1},\"emoji\":\"☀️\",\"subtasks\":"#
         let empty = #"[{\"id\":\"18B1DD31-4671-4BD1-AB0D-3F6232967299\",\"text\":\"   \",\"isCompleted\":false}]}"#
-        let tooLong = "[{\"id\":\"18B1DD31-4671-4BD1-AB0D-3F6232967299\",\"text\":\"\(String(repeating: "x", count: 51))\",\"isCompleted\":false}]}"
+        let tooLong = "[{\"id\":\"18B1DD31-4671-4BD1-AB0D-3F6232967299\",\"text\":\"\(String(repeating: "x", count: 151))\",\"isCompleted\":false}]}"
         let eleven = "[" + (1...11).map {
             #"{\"id\":\"00000000-0000-0000-0000-0000000000\#(String(format: "%02d", $0))\",\"text\":\"Task\",\"isCompleted\":false}"#
         }.joined(separator: ",") + "]}"
@@ -575,6 +575,6 @@ private func XCTAssertThrowsError<T>(_ expression: @autoclosure () throws -> T) 
         try testSubtaskTransferRejectionsPreserveWholeSnapshot()
         print("PASS core event copy: fresh identities, inherited note/file allowances, source/date guards and independent Save-attempt files")
         print("PASS core attachments: metadata compatibility, copy/restart, Save/Cancel/failure, revisions, expiry, safe cleanup and original preservation")
-        print("PASS unit: event validation, subtasks 0/1/10/11 and 50/51, trim, completion order, Today creation/editing, midnight rejection and expiry, stable event order, legacy/new JSON, repository revisions, calendar and emoji")
+        print("PASS unit: event validation, subtasks 0/1/10/11 and 150/151, trim, completion order, Today creation/editing, midnight rejection and expiry, stable event order, legacy/new JSON, repository revisions, calendar and emoji")
     }
 }

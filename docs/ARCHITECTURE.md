@@ -1128,6 +1128,8 @@ or max(150, current saved active event note count) for an existing identity. `Co
 looks up that current record; `editorCanSave` and the counter color use the same rule. No schema
 field, migration, legacy cap copy or second note owner is added. Unchanged saved notes are preserved
 exactly; changed/new notes keep existing outer trimming. No edits persist before Save.
+The same field uses `UndatedRecord`'s 500-character limit for record descriptions. The
+record editor, normalization and stored-value validation share that rule.
 
 Emoji selection is an independent outlined full-width `Значок` field, with a disclosure chevron
 and a separate clear button inside the same boundary. A 13-point gap separates it from the weather

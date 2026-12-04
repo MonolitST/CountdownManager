@@ -72,7 +72,7 @@ public struct Day: Codable, Equatable, Comparable, Sendable {
 
 public struct Subtask: Identifiable, Codable, Equatable {
     public static let maximumCount = 10
-    public static let maximumTextLength = 50
+    public static let maximumTextLength = 150
 
     public let id: UUID
     public var text: String
@@ -278,7 +278,7 @@ public enum CountdownError: LocalizedError {
         case .eventNotFound: return AppText.string("event.error.missingEvent")
         case .subtaskNotFound: return AppText.string("event.error.missingSubtask")
         case .subtaskText: return AppText.string("event.error.subtaskTextRequired")
-        case .subtaskLength: return AppText.string("event.error.subtaskTooLong")
+        case .subtaskLength: return AppText.string("event.error.subtaskTooLong", "\(Subtask.maximumTextLength)")
         case .subtaskCount: return AppText.string("event.error.subtaskLimit")
         case .subtaskOrderChanged: return AppText.string("event.error.subtaskOrderChanged")
         case .copyIdentity: return AppText.string("event.error.copyIdentity")

@@ -253,7 +253,7 @@ private func testRecordMutationSequence(in directory: URL, defaults: UserDefault
             guard let index else { continue }
             var updated = expected[index]
             updated.title = "Edited \(step) 🪐"
-            updated.note = String(repeating: "👩🏽‍🔧", count: 150)
+            updated.note = String(repeating: "👩🏽‍🔧", count: 500)
             let saved = await store.saveRecord(updated, requireExisting: true)
             precondition(saved, "Valid Unicode edit rejected: \(context)")
             expected[index] = updated

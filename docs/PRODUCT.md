@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.32.2 uses the read-only `What’s New` / `Что нового` screen to describe the green
-accent for income in Money. The release-help window
+Release 1.34.1 uses the read-only `What’s New` / `Что нового` screen to describe the
+500-character record description and 150-character subtask limits. The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
 command. A later release follows the normal update behaviour.
@@ -324,7 +324,11 @@ mini-panel shows the record count and a single create button in the list header.
 section exposes its list to accessibility and each section retains its browsing position.
 
 A record has a required name, an optional description, subtasks, links and attached files. The
-existing content limits and checklist behavior apply. Saved records use the shared
+description accepts up to 500 user-perceived characters in both editors. The counter starts at
+`0/500`. Longer input stays whole in the draft, the counter turns red, and Save becomes
+available after the description is shortened. Each subtask accepts up to 150 user-perceived
+characters, as in events.
+Saved records use the shared
 [drag and paste material intake](#adding-materials-by-drag-and-paste). Editing uses the existing shared editor
 reservation and explicit Save/Cancel behavior. Record details omit calendar, countdown, weather,
 favorite, and retention controls. The move-to-date subtask action belongs to dated events.
@@ -517,7 +521,7 @@ An event contains:
 - an optional note;
 - a calendar date;
 - an optional additional emoji;
-- zero to ten subtasks;
+- zero to ten subtasks, with up to 150 user-perceived characters each;
 - optional local file attachments;
 - an optional weather-display choice;
 - an optional retain-after-date choice, off by default and independent of the favorite.

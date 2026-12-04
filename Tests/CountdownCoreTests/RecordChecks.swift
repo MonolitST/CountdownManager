@@ -45,6 +45,7 @@ func testRecordRepositoryAndAttachmentIsolation() async throws {
     let recordBytes = try Data(contentsOf: recordURL)
     let retainedEventBytes = try Data(contentsOf: eventURL)
     precondition(retainedEventBytes == eventBytes, "The record writer must never rewrite event storage")
+    try await testRecordTextLimits(repository: repository, record: record)
 
     // Older builds only exercise the event entry points and attachment root.
     let eventOnlyRepository = CountdownRepository(fileURL: eventURL)
@@ -83,6 +84,28 @@ func testRecordRepositoryAndAttachmentIsolation() async throws {
     try await testAttachmentIDCollisionAcrossCollections(in: directory.appendingPathComponent("collision"))
     try await testAbandonedFirstRecordImport(in: directory.appendingPathComponent("first-import"))
     print("PASS record repository: own snapshot and attachment root, unaffected event writer, corrupt-data protection and owned cleanup")
+}
+
+private func testRecordTextLimits(repository: CountdownRepository, record: UndatedRecord) async throws {
+    var boundary = record
+    boundary.note = String(repeating: "👨‍👩‍👧‍👦", count: 500)
+    boundary.subtasks[0].text = String(repeating: "é", count: 150)
+    try await repository.saveRecords([boundary.normalized()])
+    let reloaded = try await repository.loadRecords()
+    precondition(reloaded == [boundary], "A 500-character description and a 150-character subtask must round-trip")
+    var overLimit = boundary
+    overLimit.note = (boundary.note ?? "") + "x"
+    do {
+        _ = try overLimit.normalized()
+        preconditionFailure("A 501-character record description must fail normalization")
+    } catch UndatedRecordError.note {}
+    do {
+        try await repository.saveRecords([overLimit])
+        preconditionFailure("A 501-character record description must fail repository validation")
+    } catch UndatedRecordError.note {}
+    let unchanged = try await repository.loadRecords()
+    precondition(unchanged == [boundary], "A rejected write must preserve the saved description and subtask")
+    try await repository.saveRecords([record])
 }
 
 private func testAttachmentIDCollisionAcrossCollections(in directory: URL) async throws {

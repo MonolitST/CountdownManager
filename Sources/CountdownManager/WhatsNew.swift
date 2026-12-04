@@ -23,7 +23,7 @@ package final class WhatsNewHistory {
 }
 
 struct WhatsNewView: View {
-    static let releaseID = "1.34.0"
+    static let releaseID = "1.34.1"
     @ObservedObject var appPreferences: ApplicationPreferences
     let dismiss: () -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -40,8 +40,8 @@ struct WhatsNewView: View {
                     Text(AppText.string("app.releaseVersion", AppText.string("app.name"), Self.releaseID))
                         .font(.system(size: 11))
                         .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
-                    feature(AppText.string("whatsNew.moneyHistoryHeading"), symbol: "chart.xyaxis.line",
-                            text: AppText.string("whatsNew.moneyHistoryText"))
+                    feature(AppText.string("whatsNew.editorTextLimitsHeading"), symbol: "text.alignleft",
+                            text: AppText.string("whatsNew.editorTextLimitsText"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)

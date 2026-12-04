@@ -335,14 +335,15 @@ package func editorCanSave(
     let cleanedEmoji = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
     return (date >= today || date == savedDate)
         && (cleanedEmoji.isEmpty || CountdownData.isEmoji(cleanedEmoji))
-        && editorContentCanSave(title: title, note: note, subtasks: subtasks, links: links, savedNote: savedNote)
+        && editorContentCanSave(title: title, noteIsAllowed: CountdownNote.isAllowed(note, savedNote: savedNote),
+                                subtasks: subtasks, links: links)
 }
 
 func editorContentCanSave(
-    title: String, note: String, subtasks: [Subtask], links: [EventLink], savedNote: String? = nil
+    title: String, noteIsAllowed: Bool, subtasks: [Subtask], links: [EventLink]
 ) -> Bool {
     !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        && CountdownNote.isAllowed(note, savedNote: savedNote)
+        && noteIsAllowed
         && subtasks.count <= Subtask.maximumCount
         && subtasks.allSatisfy {
             let cleaned = $0.text.trimmingCharacters(in: .whitespacesAndNewlines)

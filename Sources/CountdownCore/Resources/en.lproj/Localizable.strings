@@ -215,7 +215,7 @@
 "event.error.subtaskLimit" = "An event can have up to ten subtasks.";
 "event.error.subtaskOrderChanged" = "The subtasks have changed. Try reordering them again.";
 "event.error.subtaskTextRequired" = "Enter text for the subtask.";
-"event.error.subtaskTooLong" = "A subtask can have up to 50 characters.";
+"event.error.subtaskTooLong" = "A subtask can have up to %1$@ characters.";
 "event.error.titleRequired" = "Enter an event title.";
 "event.favorite" = "Make Favorite";
 "event.favoriteHeading" = "Favorite";
@@ -457,8 +457,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyHistoryHeading" = "Monthly History";
-"whatsNew.moneyHistoryText" = "The History chart in Money shows monthly expenses and income on a shared scale. Show either line or both, choose 3 or 6 months or all history, and select any month to see exact totals.";
+"whatsNew.editorTextLimitsHeading" = "More room to write";
+"whatsNew.editorTextLimitsText" = "Record descriptions can now have up to 500 characters. Each subtask in an event or record can have up to 150 characters. Both limits apply in the menu-bar panel and the main window.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
@@ -493,7 +493,7 @@
 "record.error.attachmentUnavailable" = "This attachment is no longer available for the record.";
 "record.error.identity" = "Couldn’t save the record because of an identifier conflict.";
 "record.error.linkUnavailable" = "This link is no longer available for the record.";
-"record.error.noteTooLong" = "Record descriptions can have up to 150 characters.";
+"record.error.noteTooLong" = "Record descriptions can have up to %1$@ characters.";
 "record.error.titleRequired" = "Enter a record title.";
 "record.error.unavailable" = "This record is no longer available.";
 "record.loading" = "Loading records…";

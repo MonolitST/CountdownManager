@@ -215,7 +215,7 @@
 "event.error.subtaskLimit" = "У события может быть не больше десяти подзадач.";
 "event.error.subtaskOrderChanged" = "Список подзадач изменился. Повторите перестановку.";
 "event.error.subtaskTextRequired" = "Введите текст подзадачи.";
-"event.error.subtaskTooLong" = "Подзадача должна быть не длиннее 50 символов.";
+"event.error.subtaskTooLong" = "Подзадача должна быть не длиннее %1$@ символов.";
 "event.error.titleRequired" = "Укажите название события.";
 "event.favorite" = "Сделать избранным";
 "event.favoriteHeading" = "Избранное";
@@ -457,8 +457,8 @@
 "week.planned" = "Будет создан";
 "week.remaining" = "До конца недели";
 
-"whatsNew.moneyHistoryHeading" = "История по месяцам";
-"whatsNew.moneyHistoryText" = "В «Деньгах» график «История» показывает месячные расходы и поступления на одной шкале. Можно показать одну линию или обе, выбрать 3 или 6 месяцев либо весь период. Щелчок по месяцу показывает точные суммы.";
+"whatsNew.editorTextLimitsHeading" = "Больше места для текста";
+"whatsNew.editorTextLimitsText" = "В описании записи теперь до 500 символов, а в каждой подзадаче события или записи — до 150. Новые лимиты действуют в мини-панели и большом окне.";
 "whatsNew.title" = "Что нового";
 
 "app.name" = "Countdown Manager";
@@ -493,7 +493,7 @@
 "record.error.attachmentUnavailable" = "Вложение больше недоступно для этой записи.";
 "record.error.identity" = "Не удалось сохранить запись из-за конфликта идентификаторов.";
 "record.error.linkUnavailable" = "Ссылка больше недоступна для этой записи.";
-"record.error.noteTooLong" = "Описание записи — до 150 символов.";
+"record.error.noteTooLong" = "Описание записи — до %1$@ символов.";
 "record.error.titleRequired" = "Укажите название записи.";
 "record.error.unavailable" = "Запись больше недоступна.";
 "record.loading" = "Загрузка записей…";

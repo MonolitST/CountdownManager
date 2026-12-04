@@ -1,6 +1,8 @@
 import Foundation
 
 public struct UndatedRecord: Identifiable, Codable, Equatable {
+    package static let maximumNoteLength = 500
+
     public let id: UUID
     public var title: String
     public var note: String?
@@ -24,8 +26,12 @@ public struct UndatedRecord: Identifiable, Codable, Equatable {
         self.links = links
     }
 
+    package static func isNoteAllowed(_ note: String) -> Bool {
+        note.count <= maximumNoteLength
+    }
+
     package func normalized() throws -> Self {
-        guard CountdownNote.isAllowed(note ?? "") else { throw UndatedRecordError.note }
+        guard Self.isNoteAllowed(note ?? "") else { throw UndatedRecordError.note }
         var result = self
         result.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -40,7 +46,7 @@ public struct UndatedRecord: Identifiable, Codable, Equatable {
 
     func validateStoredValue() throws {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw UndatedRecordError.title }
-        guard CountdownNote.isAllowed(note ?? "") else { throw UndatedRecordError.note }
+        guard Self.isNoteAllowed(note ?? "") else { throw UndatedRecordError.note }
         guard subtasks.count <= Subtask.maximumCount else { throw CountdownError.subtaskCount }
         guard Set(subtasks.map(\.id)).count == subtasks.count else { throw UndatedRecordError.identity }
         for subtask in subtasks { try subtask.validateStoredValue() }
@@ -55,7 +61,7 @@ package enum UndatedRecordError: LocalizedError {
     package var errorDescription: String? {
         switch self {
         case .title: AppText.string("record.error.titleRequired")
-        case .note: AppText.string("record.error.noteTooLong")
+        case .note: AppText.string("record.error.noteTooLong", "\(UndatedRecord.maximumNoteLength)")
         case .unavailable: AppText.string("record.error.unavailable")
         case .identity: AppText.string("record.error.identity")
         }

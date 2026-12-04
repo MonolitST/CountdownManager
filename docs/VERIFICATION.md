@@ -253,7 +253,10 @@ The fast route exercises record ordering, validation, storage and attachment iso
 focused route opens the production desktop window and mini-panel using a marked isolated profile.
 It activates the production section and editor controls, enters text through the AppKit field
 editor, checks that a record has no date field, and exercises section-scoped search and a shared
-checklist update. The mini-panel check switches between populated sections and compares the shared
+checklist update. In each window it also checks the empty description and subtask counters,
+rejects 501 and 151 characters with the draft text intact, and reloads a saved 500-character
+description and 150-character subtask from the isolated repository. The mini-panel check switches
+between populated sections and compares the shared
 date and selector frames, count alignment, and create button position and size. It exercises the
 undated creation action and captures the populated Events header.
 The native grid check compares the rendered bounds of neighboring record cards

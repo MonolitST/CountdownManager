@@ -29,7 +29,7 @@ extension CountdownCoreTests {
         edited.subtasks[1].text = " "
         invalidEdits.append(edited)
         edited = event
-        edited.subtasks[1].text = String(repeating: "é", count: 51)
+        edited.subtasks[1].text = String(repeating: "é", count: 151)
         invalidEdits.append(edited)
         edited = event
         edited.subtasks = try (1...11).map { try Subtask(text: "Task \($0)") }

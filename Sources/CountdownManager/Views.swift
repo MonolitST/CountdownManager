@@ -1764,7 +1764,8 @@ struct EditorView: View {
     private var canSave: Bool {
         guard !isUnavailable else { return false }
         if isRecord {
-            return editorContentCanSave(title: draft.title, note: draft.note, subtasks: draft.subtasks, links: draft.links)
+            return editorContentCanSave(title: draft.title, noteIsAllowed: noteIsAllowed,
+                                        subtasks: draft.subtasks, links: draft.links)
         }
         return editorCanSave(
             title: draft.title,
@@ -1781,6 +1782,10 @@ struct EditorView: View {
 
     private var savedNote: String? {
         (copySource ?? item).flatMap { original in store.active.first(where: { $0.id == original.id })?.note }
+    }
+
+    private var noteIsAllowed: Bool {
+        isRecord ? UndatedRecord.isNoteAllowed(draft.note) : CountdownNote.isAllowed(draft.note, savedNote: savedNote)
     }
 
     var body: some View {
@@ -1956,6 +1961,8 @@ struct EditorView: View {
     private var noteControls: some View {
         let label = isRecord ? AppText.string("record.editor.noteLabel") : AppText.string("note.optional")
         let placeholder = isRecord ? AppText.string("record.editor.notePrompt") : AppText.string("note.prompt")
+        let maximumLength = isRecord ? UndatedRecord.maximumNoteLength : CountdownNote.maximumLength
+        let characterCount = "\(draft.note.count)/\(maximumLength)"
         return VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.caption)
@@ -1966,18 +1973,17 @@ struct EditorView: View {
                 .accessibilityIdentifier("editor.note")
                 .uiSmokeControl(id: "editor.note", action: { focus(.note, id: "editor.note") }, value: { draft.note })
             HStack(alignment: .top) {
-                if (savedNote?.count ?? 0) > CountdownNote.maximumLength {
+                if (savedNote?.count ?? 0) > maximumLength {
                     Text(AppText.string("editor.legacyNote"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
-                Text("\(draft.note.count)/150")
+                Text(characterCount)
                     .font(.caption2)
-                    .foregroundStyle(draft.note.count <= CountdownNote.allowedLength(savedNote: savedNote)
-                        ? AuroraInstrument.secondaryInk(for: colorScheme) : .red)
+                    .foregroundStyle(noteIsAllowed ? AuroraInstrument.secondaryInk(for: colorScheme) : .red)
                     .accessibilityIdentifier("editor.note.count")
-                    .uiSmokeControl(id: "editor.note.count", value: { "\(draft.note.count)/150" })
+                    .uiSmokeControl(id: "editor.note.count", value: { characterCount })
             }
         }
     }
@@ -2851,11 +2857,15 @@ private struct EditorSubtaskRow: View {
                     value: { currentSubtask.text }
                 )
             if focusedField == .subtask(subtask.id) || currentSubtask.text.count > Subtask.maximumTextLength {
-                Text("\(currentSubtask.text.count)/\(Subtask.maximumTextLength)")
+                let characterCount = "\(currentSubtask.text.count)/\(Subtask.maximumTextLength)"
+                Text(characterCount)
                     .font(.system(size: 10))
+                    .monospacedDigit()
                     .foregroundStyle(currentSubtask.text.count <= Subtask.maximumTextLength
                         ? AuroraInstrument.secondaryInk(for: colorScheme) : .red)
-                    .frame(width: 34, alignment: .trailing)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(minWidth: 42, alignment: .trailing)
+                    .uiSmokeControl(id: "editor.subtask.count.\(subtask.id.uuidString)", value: { characterCount })
             }
             Button(role: .destructive) { deleteRow(subtask.id) } label: {
                 Image(systemName: "trash")
