@@ -2,16 +2,16 @@
 
 ## Current published release
 
-[Countdown Manager 1.33.0 / build 64](https://github.com/MonolitST/CountdownManager/releases/tag/v1.33.0)
+[Countdown Manager 1.34.0 / build 65](https://github.com/MonolitST/CountdownManager/releases/tag/v1.34.0)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-04 Moscow time. It adds the Income and Expenses and Spending Pace charts to Money.
-[Release status](releases/v1.33.0.md) and [release notes](releases/v1.33.0-notes.md).
+2026-12-04 Moscow time. Monthly History replaces Spending Pace in Money.
+[Release status](releases/v1.34.0.md) and [release notes](releases/v1.34.0-notes.md).
 
-The annotated tag targets reviewed main commit `4e30a28ccb8203b476e7791e8608795fbb598422`.
-[Public verification](images/v1.33.0/publication.json) and
-[package evidence](images/v1.33.0/PROVENANCE.md) record the signed assets and README.
-The verified previous release, 1.32.2 / build 63, was left running for the owner's manual update.
-[Handoff](images/v1.33.0/handoff.json).
+The annotated tag targets reviewed main commit `30bf1411ea6f9d9b6698e175de50648f96462f43`.
+[Public verification](images/v1.34.0/publication.json) and
+[package evidence](images/v1.34.0/PROVENANCE.md) record the signed assets and README.
+The verified previous release, 1.33.0 / build 64, was left running for the owner's manual update.
+[Handoff](images/v1.34.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
