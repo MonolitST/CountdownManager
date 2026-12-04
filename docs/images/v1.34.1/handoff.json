@@ -1,0 +1,14 @@
+{
+  "status": "passed",
+  "installedVersion": "1.34.0",
+  "installedBuild": "65",
+  "installedApp": "/Applications/Countdown Manager.app",
+  "installedExecutableSHA256": "6ecb6d0aba075e9c8f3cc48915275caf0cf6f4a0e1cfb77b7f469c01016aa12d",
+  "matchesPublicArchive": true,
+  "previousReleaseStillRunning": true,
+  "processID": 71081,
+  "publishedTarget": "1.34.1 (66)",
+  "productionEventRecordAndMoneyFilesUnchanged": true,
+  "manualUpdateStarted": false,
+  "temporaryReleaseArtifactsRemoved": true
+}
