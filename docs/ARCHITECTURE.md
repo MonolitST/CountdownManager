@@ -720,14 +720,19 @@ The mini-panel and desktop observe the same MoneyStore and keep their own browsi
 The existing EventEditorSession retains exclusive editing and sheet ownership, and the
 AppDelegate performs surface handoff through the existing native window actions.
 
-The desktop derives the period view and both charts from saved operations. `MoneyMonthlyHistory`
+The desktop derives the period views from saved operations. `MoneyTodayChart` lays out individual
+operations on a shared scale, with operation identity connecting chart selection and amount controls.
+The chart owns its transient highlight and does not mutate the journal. `MoneyMonthlyHistory`
 uses the ledger's civil-month buckets for the selected history range. The desktop owns the
 chart mode, shared selected day, range and line visibility. The AppKit plot receives pointer
 and keyboard input. The desktop window routes a pointer sequence directly to the plot when
 the native date editor hands off focus during the initial click. MoneyReport snapshots one
 calendar month and generates the PDF for the explicit save destination.
-Help and First Steps replace the contents of the Money day inspector inside its existing split.
-The chart stays mounted and interactive, and the window retains the chart period and selected day.
+History derives its inspector’s date groups from the selected civil month and saved operations.
+The day anchor remains available to the existing toolbar and day view. An explicit mini-panel
+handoff carries a saved date to the month inspector so it can open that group. Help and First
+Steps cover the inspector inside its existing split. The chart stays mounted and interactive,
+and the window retains the period and selection.
 
 ## Keep-awake state
 

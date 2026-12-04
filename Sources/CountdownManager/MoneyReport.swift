@@ -97,7 +97,8 @@ struct MoneyReportView: View {
                 }
                 .accessibilityIdentifier("money.report.month")
                 .disabled(isSaving)
-                Text(AppText.string("money.report.summary", report.rangeLabel(locale: locale), countLabel(report.operations.count)))
+                Text(AppText.string("money.report.summary", report.rangeLabel(locale: locale),
+                                    MoneyOperationPresentation.countLabel(report.operations.count, locale: locale)))
                     .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
                 if report.operations.isEmpty, !store.isLoading, !store.isUnavailable {
                     Text(AppText.string("money.report.empty"))
@@ -135,16 +136,6 @@ struct MoneyReportView: View {
         .frame(width: 430)
         .onChange(of: month) { _ in saveFailed = false }
         .onChange(of: today) { _ in month = selectedMonth }
-    }
-
-    private func countLabel(_ count: Int) -> String {
-        let noun: String
-        switch AppText.pluralCategory(count) {
-        case .one: noun = AppText.string("money.report.count.one")
-        case .few: noun = AppText.string("money.report.count.few")
-        case .many: noun = AppText.string("money.report.count.many")
-        }
-        return AppText.string("event.count.label", count.formatted(.number.locale(locale)), noun)
     }
 
     private func save(_ report: MoneyMonthlyReport) {

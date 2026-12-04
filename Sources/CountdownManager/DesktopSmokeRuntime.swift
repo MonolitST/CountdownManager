@@ -1187,7 +1187,7 @@ final class DesktopSmokeRuntime {
         try await captureWindowThemes("mini-money-deletion", window: panel)
         try await press("panel.money.deletion.cancel")
         try require(store.money.operations.contains(first), "cancel deleted the mini operation")
-        try await press("panel.money.delete.\(first.id.uuidString)")
+        try await clickMoneyTrash(first.id, in: panel)
         try await wait("mini confirmation is pending before handoff") {
             self.controls.entries["panel.money.deletion.confirm"]?.isEnabled == true
         }
@@ -1211,7 +1211,7 @@ final class DesktopSmokeRuntime {
             return !expenses.isEmpty && !income.isEmpty && expenses.maxY <= income.minY
         }
         try await expectMoneyChartAmounts(expenses: first.amount + groceries.amount, income: income.amount)
-        try await captureMoneyAppearance("desktop-money-today", window: desktop)
+        try await captureMoneyAppearance("desktop-money-seven-days", window: desktop)
         try await verifyMoneyDateFocus(in: desktop)
         try await press("desktop.money.period.twelveMonths")
         try await expectMoneyChartAmounts(expenses: first.amount + groceries.amount, income: income.amount)
@@ -1283,8 +1283,157 @@ final class DesktopSmokeRuntime {
         try require(store.active.isEmpty && store.records.isEmpty, "money changed events or records")
         passed.append("Visible mini trash, cancel, shared delete and neighboring sections")
 
+        try await verifyMoneyTodayChart(in: desktop, today: today)
         try await verifyMoneyChartIncomeOnly(in: desktop, today: today)
         try await verifyMoneyMonthlyHistory(in: desktop, today: today)
+    }
+
+    private func verifyMoneyTodayChart(in window: NSWindow, today: Day) async throws {
+        let chart = "desktop.money.today.chart"
+        let retained = store.money.operations.filter { $0.day == today }
+        for operation in retained {
+            try await changeMoneyFixture(store.money.remove(operation))
+        }
+        try await press("desktop.money.period.today")
+        try await expect(chart, "empty")
+        try await expect("\(chart).spent", MoneyAmount.format(0, locale: AppText.language.locale))
+        try await expect("\(chart).received", MoneyAmount.format(0, locale: AppText.language.locale))
+        try await wait("empty Today has no selectable operations") {
+            self.controls.ids(withPrefix: "\(chart).operation.").isEmpty
+                && self.controls.ids(withPrefix: "\(chart).segment.").isEmpty
+        }
+        try capture("desktop-money-today-empty", window: window)
+
+        let expense = try MoneyOperation(kind: .expense, day: today, amount: 3_600_050)
+        let income = try MoneyOperation(kind: .income, day: today, amount: 8_400_000, note: "По договору № 7")
+        let small = try MoneyOperation(kind: .expense, day: today, amount: 1)
+        try await changeMoneyFixture(store.money.insert(expense))
+        try await expectTodayChartOperations([expense])
+        try capture("desktop-money-today-expense-only", window: window)
+        try await changeMoneyFixture(store.money.remove(expense))
+        try await changeMoneyFixture(store.money.insert(income))
+        try await expectTodayChartOperations([income])
+        try capture("desktop-money-today-income-only", window: window)
+        try await changeMoneyFixture(store.money.insert(expense))
+        try await changeMoneyFixture(store.money.insert(small))
+        try await expectTodayChartOperations([expense, income, small], markerOnly: small.id)
+        try await wait("extreme scale retains a selectable small-amount marker") {
+            self.controls.frame("\(chart).small-markers") != nil
+        }
+        try await expect("\(chart).scale", MoneyAmount.format(15_000_000, locale: AppText.language.locale))
+        try await press("\(chart).operation.\(small.id.uuidString)")
+        try await expect("\(chart).selection", small.id.uuidString)
+        try await press("\(chart).operation.\(small.id.uuidString)")
+        try await verifyMoneyTodayChartInteraction(in: window, expense: expense, income: income)
+
+        for operation in [expense, income, small] {
+            try await changeMoneyFixture(store.money.remove(operation))
+        }
+        for operation in retained.reversed() {
+            try await changeMoneyFixture(store.money.insert(operation))
+        }
+        try await press("desktop.money.period.sevenDays")
+        try await expect("desktop.money.period.today", MoneyPeriod.sevenDays.rawValue)
+        try await wait("7-day chart restores its own lanes, not today's segments") {
+            self.controls.frame("desktop.money.chart.lane.expenses") != nil
+                && self.controls.frame("desktop.money.chart.lane.income") != nil
+                && self.controls.entries[chart] == nil
+        }
+        passed.append("Today shows exact signed operations in empty, expense-only, income-only and mixed cases; small markers remain selectable")
+    }
+
+    private func changeMoneyFixture(_ write: Task<Bool, Never>?) async throws {
+        let saved = await write?.value
+        try require(saved == true, "cannot write synthetic Money fixture")
+    }
+
+    private func expectTodayChartOperations(_ operations: [MoneyOperation], markerOnly: UUID? = nil) async throws {
+        let chart = "desktop.money.today.chart"
+        let locale = AppText.language.locale
+        try await expect(chart, "plotted")
+        let totals = MoneyTotals(operations)
+        try await expect("\(chart).spent", MoneyAmount.format(-totals.expenses, locale: locale))
+        let income = MoneyAmount.format(totals.income, locale: locale)
+        try await expect("\(chart).received", totals.income > 0 ? "+" + income : income)
+        try await wait("Today shows precisely the expected amount controls and chart segments") {
+            self.controls.ids(withPrefix: "\(chart).operation.").count == operations.count
+                && self.controls.ids(withPrefix: "\(chart).segment.").count == operations.count - (markerOnly == nil ? 0 : 1)
+        }
+        for operation in operations {
+            let amount = MoneyOperationPresentation.signedAmount(operation, locale: locale)
+            try await expect("\(chart).operation.\(operation.id.uuidString)", amount)
+            let segment = "\(chart).segment.\(operation.id.uuidString)"
+            if operation.id == markerOnly {
+                try require(controls.entries[segment] == nil, "A subpixel operation should use its exact amount control")
+            } else {
+                try await expect(segment, amount)
+            }
+        }
+    }
+
+    private func verifyMoneyTodayChartInteraction(in window: NSWindow, expense: MoneyOperation,
+                                                  income: MoneyOperation) async throws {
+        let chart = "desktop.money.today.chart"
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let before = try Data(contentsOf: journal)
+        let locale = AppText.language.locale
+        let expectedRatio = Double(expense.amount) / Double(income.amount)
+        try await wait("expenses and income are proportional on one rendered scale") {
+            guard let spent = self.controls.inputFrame("\(chart).segment.\(expense.id.uuidString)", in: window),
+                  let received = self.controls.inputFrame("\(chart).segment.\(income.id.uuidString)", in: window),
+                  received.width > 50, spent.maxY <= received.minY else { return false }
+            return abs(Double(spent.width / received.width) - expectedRatio) < 0.02
+        }
+        try await expect("\(chart).selection", "")
+        try await press("desktop.money.day.previous")
+        let previous = try value(MoneyLedger.adjacentDay(income.day, by: -1), "previous calendar date")
+        try await expect("desktop.money.day.date", MoneyOperationPresentation.date(previous, locale: locale))
+        try await clickMoneyControl("\(chart).operation.\(income.id.uuidString)", in: window)
+        try await expect("\(chart).selection", income.id.uuidString)
+        try await expect("\(chart).highlight", income.id.uuidString)
+        try await expect("desktop.money.day.date", MoneyOperationPresentation.date(income.day, locale: locale))
+        try await clickMoneyControl("\(chart).segment.\(expense.id.uuidString)", in: window)
+        try await expect("\(chart).selection", expense.id.uuidString)
+        try await clickMoneyControl("\(chart).operation.\(expense.id.uuidString)", in: window)
+        try await expect("\(chart).selection", "")
+        try await captureMoneyAppearance("desktop-money-today", window: window)
+        let focus = "\(chart).focus.\(income.id.uuidString)"
+        try await press(focus)
+        try await expect(focus, "focused")
+        try await expect("\(chart).highlight", income.id.uuidString)
+        try postOnboardingKey(" ", code: 0x31, to: window)
+        try await expect("\(chart).selection", income.id.uuidString)
+        try capture("desktop-money-today-keyboard-focus", window: window)
+        try postOnboardingKey("\u{1b}", code: 0x35, to: window)
+        try await expect("\(chart).selection", "")
+
+        let root = try value(window.contentView, "Today chart content")
+        let originalSize = root.bounds.size
+        defer { window.setContentSize(originalSize) }
+        let minimum = DesktopWindowController.minimumContentSize
+        window.setContentSize(minimum)
+        try await wait("Today and its inspector are present at desktop minimum size") {
+            root.bounds.size == minimum && self.controls.frame(chart) != nil
+                && self.controls.frame("desktop.money.day.date") != nil
+        }
+        try await clickMoneyControl("\(chart).operation.\(income.id.uuidString)", in: window)
+        try await expect("\(chart).selection", income.id.uuidString)
+        try capture("desktop-money-today-minimum", window: window)
+        let after = try Data(contentsOf: journal)
+        try require(after == before, "Today chart selection rewrote the stored journal")
+        passed.append("Today links pointer and keyboard selection, reflows at minimum width and leaves journal bytes unchanged")
+    }
+
+    private func clickMoneyControl(_ id: String, in window: NSWindow) async throws {
+        try await wait("Money target \(id) is visible and enabled") {
+            guard window.isKeyWindow, self.controls.entries[id]?.isEnabled == true,
+                  let frame = self.controls.inputFrame(id, in: window) else { return false }
+            return CGRect(origin: .zero, size: window.frame.size).contains(frame)
+        }
+        let frame = try value(controls.inputFrame(id, in: window), "Money input frame for \(id)")
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        try postReorderMouse(.leftMouseDown, at: point, in: window)
+        try postReorderMouse(.leftMouseUp, at: point, in: window)
     }
 
     private func expectMoneyChartAmounts(expenses: Int64, income: Int64) async throws {
@@ -1317,12 +1466,14 @@ final class DesktopSmokeRuntime {
         let beforeShortRange = try value(month.adding(-3), "month before three-month history")
         let threeMonthStart = try value(month.adding(-2), "three-month history start")
         let oldestOperationDay = try value(MoneyLedger.adjacentDay(oldest.firstDay, by: 11), "latest date in first history month")
+        let middleOperationDay = try value(MoneyLedger.adjacentDay(middle.firstDay, by: 12), "second date in middle month")
         let oldestIncome = try MoneyOperation(kind: .income, day: oldestOperationDay, amount: 480_000, note: "Архивный перевод")
+        let earliestIncome = try MoneyOperation(kind: .income, day: oldest.firstDay, amount: 32_000, note: "Возврат")
+        let middleExpense = try MoneyOperation(kind: .expense, day: middle.firstDay, amount: 950_000, note: "Заказ № 34")
+        let middleIncome = try MoneyOperation(kind: .income, day: middle.firstDay, amount: 680_000, note: "По договору № 3")
+        let middleTransfer = try MoneyOperation(kind: .income, day: middleOperationDay, amount: 100_000)
         let fixture = [
-            oldestIncome,
-            try MoneyOperation(kind: .income, day: oldest.firstDay, amount: 32_000, note: "Возврат"),
-            try MoneyOperation(kind: .expense, day: middle.firstDay, amount: 950_000, note: "Ремонт"),
-            try MoneyOperation(kind: .income, day: middle.firstDay, amount: 780_000, note: "Заказ"),
+            oldestIncome, earliestIncome, middleExpense, middleIncome, middleTransfer,
             try MoneyOperation(kind: .expense, day: threeMonthStart.firstDay, amount: 210_000, note: "Книги")
         ]
         for operation in fixture {
@@ -1338,7 +1489,6 @@ final class DesktopSmokeRuntime {
         let monthKey = { (month: MoneyMonth) in "\(month.year)-\(month.month)" }
         let history = "desktop.money.history"
         let chart = "desktop.money.chart"
-        let date = "desktop.money.day.date"
         let root = try value(window.contentView, "desktop Money root")
 
         try await expect("\(chart).expenses", "expenses")
@@ -1350,28 +1500,37 @@ final class DesktopSmokeRuntime {
         try await expect("\(history).selected-month", monthKey(month))
         try await expect("\(history).expenses", "on")
         try await expect("\(history).income", "on")
-
-        let picker = try value(copyDatePicker(in: root), "native Money date picker")
-        try require(window.makeFirstResponder(picker), "cannot focus the Money date field before selecting a history month")
-        try await wait("date field is focused before clicking the history plot") {
-            self.moneyDateFieldHasFocus(picker, in: window)
+        try await expectHistoryInspector(month)
+        try await expect(historyDayControl(today), "collapsed")
+        try await wait("month inspector has no day field or day navigation buttons") {
+            self.copyDatePicker(in: root) == nil && self.controls.entries["desktop.money.day.previous"] == nil
         }
+        try capture("desktop-money-history-current", window: window)
         try await clickMoneyHistoryMonth(at: 0.5 / 8, in: window)
         try await expect("\(history).selected-month", monthKey(oldest))
-        try await expect(date, MoneyOperationPresentation.date(oldestOperationDay, locale: locale))
-        try await wait("the first history month opens its latest operation and moves focus to the plot") {
-            !self.moneyDateFieldHasFocus(picker, in: window)
-                && window.firstResponder is MoneyHistoryPlotInput.InputView
-                && self.controls.frame("desktop.money.edit.\(oldestIncome.id.uuidString)") != nil
+        try await expectHistoryInspector(oldest)
+        try await expect(historyDayControl(oldestOperationDay), "collapsed")
+        try await expect(historyDayControl(oldest.firstDay), "collapsed")
+        try await wait("month selection focuses the plot without expanding a day") {
+            window.firstResponder is MoneyHistoryPlotInput.InputView
+                && self.controls.entries["desktop.money.edit.\(oldestIncome.id.uuidString)"] == nil
+                && self.controls.entries["desktop.money.edit.\(earliestIncome.id.uuidString)"] == nil
         }
         try postOnboardingKey("\u{F703}", code: 124, to: window)
         try await expect("\(history).selected-month", monthKey(gap))
-        try await expect(date, MoneyOperationPresentation.date(gap.lastDay, locale: locale))
+        try await expectHistoryInspector(gap)
+        try await wait("empty month has a status without invented date groups") {
+            self.controls.frame("\(history).inspector.empty") != nil
+                && self.controls.ids(withPrefix: "\(history).day.").isEmpty
+        }
+        try capture("desktop-money-history-empty", window: window)
         try await expect("\(history).selected.expenses", MoneyAmount.format(0, locale: locale))
         try await expect("\(history).selected.income", MoneyAmount.format(0, locale: locale))
         try postOnboardingKey("\u{F702}", code: 123, to: window)
         try await expect("\(history).selected-month", monthKey(oldest))
-        try await expect(date, MoneyOperationPresentation.date(oldestOperationDay, locale: locale))
+        try await expectHistoryInspector(oldest)
+        try await expect(historyDayControl(oldestOperationDay), "collapsed")
+        try await expect(historyDayControl(oldest.firstDay), "collapsed")
         let focusedPlot = window.firstResponder as? MoneyHistoryPlotInput.InputView
         try require(focusedPlot?.focusRingType == NSFocusRingType.none, "the focused history plot has a surrounding focus ring")
         let recentIncome = MoneyAmount.format(512_000, locale: locale)
@@ -1379,8 +1538,17 @@ final class DesktopSmokeRuntime {
         try await expect("\(history).selected.income", recentIncome)
         try await clickMoneyHistoryMonth(at: 3.5 / 8, in: window)
         try await expect("\(history).selected-month", monthKey(middle))
+        try await expectHistoryInspector(middle)
+        try await expect(historyDayControl(middleOperationDay), "collapsed")
+        try await expect(historyDayControl(middle.firstDay), "collapsed")
+        try await wait("History shows the latest recorded day above the earlier day") {
+            guard let latest = self.controls.frame(self.historyDayControl(middleOperationDay)),
+                  let earlier = self.controls.frame(self.historyDayControl(middle.firstDay)) else { return false }
+            return latest.midY < earlier.midY
+        }
         try await expect("\(history).selected.expenses", MoneyAmount.format(950_000, locale: locale))
         try await expect("\(history).selected.income", MoneyAmount.format(780_000, locale: locale))
+        try await verifyMoneyHistoryDisclosure(in: window, month: middle, early: middleExpense, later: middleTransfer)
         try await captureMoneyAppearance("desktop-money-history", window: window)
         try await clickMoneyHistoryMonth(at: 0.5 / 8, in: window)
         try await expect("\(history).selected-month", monthKey(oldest))
@@ -1407,39 +1575,44 @@ final class DesktopSmokeRuntime {
         try await press("\(history).income")
         try await expect("\(history).selected.income", recentIncome)
 
-        try await press("desktop.money.day.previous")
-        let sameMonthDay = try value(MoneyLedger.adjacentDay(oldestOperationDay, by: -1), "inspection day before the operation")
-        try await expectMoneyPickerDay(sameMonthDay, in: window, after: "Previous Day")
+        try await press(historyDayControl(oldest.firstDay))
+        try await expect(historyDayControl(oldest.firstDay), "expanded")
         try await clickMoneyHistoryMonth(at: 0.5 / 8, in: window)
         try await wait("clicking the selected month focuses the plot again") {
             window.firstResponder is MoneyHistoryPlotInput.InputView
         }
-        try await expectMoneyPickerDay(sameMonthDay, in: window, after: "clicking the same month")
+        try await expect(historyDayControl(oldest.firstDay), "expanded")
         try await press("\(chart).expenses")
         try await expect("\(chart).expenses", "expenses")
         try await expect("desktop.money.period.today", MoneyPeriod.sevenDays.rawValue)
-        try await expectMoneyPickerDay(sameMonthDay, in: window, after: "switching to the bar chart")
+        try await expectMoneyPickerDay(oldestOperationDay, in: window, after: "switching to the bar chart")
         try await press("\(chart).history")
         try await expect("\(history).selected-month", monthKey(oldest))
-        try await expectMoneyPickerDay(sameMonthDay, in: window, after: "switching to History")
+        try await expectHistoryInspector(oldest)
 
         try await press("\(history).range.sixMonths")
         try await expect("\(history).chart", "sixMonths")
         try await expect("\(history).first-month", monthKey(sixMonthStart))
         try await expect("\(history).selected-month", monthKey(month))
-        try await expect(date, MoneyOperationPresentation.date(today, locale: locale))
+        try await expectHistoryInspector(month)
+        try await expect(historyDayControl(today), "collapsed")
         try await press("\(history).range.threeMonths")
         try await expect("\(history).chart", "threeMonths")
         try await expect("\(history).first-month", monthKey(threeMonthStart))
         try await expect("\(history).selected-month", monthKey(month))
         try await clickMoneyHistoryMonth(at: 0.5 / 3, in: window)
         try await expect("\(history).selected-month", monthKey(threeMonthStart))
-        try await expect(date, MoneyOperationPresentation.date(threeMonthStart.firstDay, locale: locale))
+        try await expectHistoryInspector(threeMonthStart)
+        try await expect(historyDayControl(threeMonthStart.firstDay), "collapsed")
+        try await press("\(chart).expenses")
+        try await expectMoneyPickerDay(threeMonthStart.firstDay, in: window, after: "returning to the day chart")
         try await press("desktop.money.day.previous")
+        try await expectMoneyPickerDay(beforeShortRange.lastDay, in: window, after: "choosing a day outside the history range")
+        try await press("\(chart).history")
         try await expect("\(history).chart", "all")
         try await expect("\(history).first-month", monthKey(oldest))
         try await expect("\(history).selected-month", monthKey(beforeShortRange))
-        try await expect(date, MoneyOperationPresentation.date(beforeShortRange.lastDay, locale: locale))
+        try await expectHistoryInspector(beforeShortRange)
         try await press("\(history).range.sixMonths")
         try await expect("\(history).selected-month", monthKey(beforeShortRange))
         try await press("\(history).range.all")
@@ -1457,11 +1630,94 @@ final class DesktopSmokeRuntime {
         }
         try await clickMoneyHistoryMonth(at: 7.5 / 8, in: window)
         try await expect("\(history).selected-month", monthKey(month))
-        try await expect(date, MoneyOperationPresentation.date(today, locale: locale))
+        try await expectHistoryInspector(month)
+        try await expect(historyDayControl(today), "collapsed")
         try await captureWindowThemes("desktop-money-history-minimum", window: window)
         let after = try Data(contentsOf: journal)
         try require(after == before, "monthly history navigation rewrote the stored journal")
         passed.append("Monthly history reads exact totals, handles empty months and independent series, follows native pointers and arrows, and reflows at minimum desktop size")
+        try await verifyMoneyHistoryLastOperationDeletion(in: window, operation: middleTransfer, retained: middleExpense)
+    }
+
+    private func expectHistoryInspector(_ month: MoneyMonth) async throws {
+        try await expect("desktop.money.history.inspector", "\(month.year)-\(month.month)")
+        let monthName = MoneyOperationPresentation.monthName(month, locale: AppText.language.locale)
+        try await expect("desktop.money.history.inspector.title", AppText.string("money.history.operationsInMonth", monthName))
+    }
+
+    private func historyDayControl(_ day: Day) -> String {
+        "desktop.money.history.day.\(MoneyChartPoint.key(day))"
+    }
+
+    private func verifyMoneyHistoryDisclosure(in window: NSWindow, month: MoneyMonth, early: MoneyOperation,
+                                              later: MoneyOperation) async throws {
+        let earlyGroup = historyDayControl(early.day)
+        let laterGroup = historyDayControl(later.day)
+        let earlyRow = "desktop.money.edit.\(early.id.uuidString)"
+        let laterRow = "desktop.money.edit.\(later.id.uuidString)"
+        try await clickMoneyControl(earlyGroup, in: window)
+        try await expect(earlyGroup, "expanded")
+        try await wait("expanded day renders its operation actions without expanding the second date") {
+            self.controls.frame(earlyRow) != nil && self.controls.entries[laterRow] == nil
+        }
+        let focus = "desktop.money.history.focus-day.\(MoneyChartPoint.key(later.day))"
+        try await press(focus)
+        try await expect(focus, "focused")
+        try postOnboardingKey(" ", code: 0x31, to: window)
+        try await expect(laterGroup, "expanded")
+        try await expect(earlyGroup, "expanded")
+        try await wait("two expanded groups expose their own operation actions") {
+            self.controls.frame(earlyRow) != nil && self.controls.frame(laterRow) != nil
+        }
+        try capture("desktop-money-history-keyboard-focus", window: window)
+        try await press(laterRow)
+        try await expect("money.editor.date", MoneyChartPoint.key(later.day))
+        try await press("money.editor.cancel")
+        try await wait("cancel from History closes the native editor") {
+            window.attachedSheet == nil && !self.editorSession.hasActiveEditor
+        }
+        try await expectHistoryInspector(month)
+        try await expect(laterGroup, "expanded")
+        try await press("desktop.money.delete.\(early.id.uuidString)")
+        try await wait("delete from expanded History group exposes native confirmation") {
+            self.controls.entries["desktop.money.deletion.confirm"]?.isEnabled == true
+        }
+        try await press("desktop.money.deletion.cancel")
+        try await expect(earlyGroup, "expanded")
+        try await press("desktop.onboarding.help")
+        try await wait("Help covers the inspector and leaves the monthly graph available") {
+            self.controls.frame("desktop.onboarding.help.search") != nil
+                && self.controls.frame("desktop.money.history.plot") != nil
+                && self.controls.entries[earlyGroup]?.isEnabled != true
+        }
+        try await press("desktop.onboarding.help.dismiss")
+        try await expectHistoryInspector(month)
+        try await expect(earlyGroup, "expanded")
+        try await expect(laterGroup, "expanded")
+        try await press(laterGroup)
+        try await expect(laterGroup, "collapsed")
+        try await wait("collapsing the second group leaves the first one and hides its own operations") {
+            self.controls.entries[laterRow] == nil && self.controls.frame(earlyRow) != nil
+        }
+    }
+
+    private func verifyMoneyHistoryLastOperationDeletion(in window: NSWindow, operation: MoneyOperation,
+                                                         retained: MoneyOperation) async throws {
+        try await clickMoneyHistoryMonth(at: 3.5 / 8, in: window)
+        let month = MoneyMonth(operation.day)
+        try await expectHistoryInspector(month)
+        let group = historyDayControl(operation.day)
+        try await press(group)
+        try await press("desktop.money.delete.\(operation.id.uuidString)")
+        try await press("desktop.money.deletion.confirm")
+        try await wait("deleting the only operation removes just that History date group") {
+            self.store.money.canMutate && !self.store.money.operations.contains(operation)
+                && self.store.money.operations.contains(retained) && self.controls.entries[group] == nil
+                && self.controls.entries[self.historyDayControl(retained.day)] != nil
+        }
+        try await expect("desktop.money.history.selected.income", MoneyAmount.format(680_000, locale: AppText.language.locale))
+        try require(MoneyMonth(retained.day) == month, "the deletion fixture must preserve a date in the same month")
+        passed.append("Deleting the last operation of a date removes its group, updates History totals and preserves neighboring operations")
     }
 
     private func clickMoneyHistoryMonth(at fraction: CGFloat, in window: NSWindow) async throws {
@@ -1587,21 +1843,14 @@ final class DesktopSmokeRuntime {
 
     private func clickMoneyTrash(_ id: UUID, in panel: NSWindow) async throws {
         let control = "panel.money.delete.\(id.uuidString)"
-        do {
-            try await wait("visible mini trash target") {
-                panel.isKeyWindow && self.controls.entries[control]?.isEnabled == true
-            }
-        } catch {
-            let entry = controls.entries[control]
-            throw Failure("visible mini trash target: key=\(panel.isKeyWindow), visible=\(panel.isVisible), "
-                          + "control=\(String(describing: entry?.isEnabled)), journalReady=\(store.money.canMutate), "
-                          + "editorActive=\(editorSession.hasActiveEditor)")
+        try await wait("visible mini trash target in the native panel") {
+            guard panel.isKeyWindow, self.store.money.canMutate, !self.editorSession.hasActiveEditor,
+                  let frame = self.controls.inputFrame(control, in: panel) else { return false }
+            return CGRect(origin: .zero, size: panel.frame.size).contains(frame)
         }
-        let root = try value(panel.contentView, "mini money root")
-        let frame = try value(controls.frame(control), "mini money trash frame")
+        let frame = try value(controls.inputFrame(control, in: panel), "mini money trash frame")
         try require(frame.width >= 27 && frame.height >= 27, "mini money trash hit area shrank")
-        let center = root.convert(CGPoint(x: frame.midX, y: frame.midY), to: nil)
-        let point = CGPoint(x: center.x, y: panel.frame.height - center.y)
+        let point = CGPoint(x: frame.midX, y: frame.midY)
         try postReorderMouse(.leftMouseDown, at: point, in: panel)
         try postReorderMouse(.leftMouseUp, at: point, in: panel)
     }

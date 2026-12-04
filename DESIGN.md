@@ -287,7 +287,11 @@ list scrolls below the summary and places the existing pencil and trash controls
 The desktop combines period totals and the spending chart with a day inspector. It uses
 terracotta for the selected period or point and keeps the selected point readable by label.
 Its native chart selector switches between the two-row cash flow chart and monthly History.
-The cash flow chart aligns terracotta expense bars above sage-green
+In Today, a terracotta horizontal expense bar and sage-green income bar share a zero-based ruble
+scale. Directly labelled signed amounts identify the segments independently of color. Interaction
+highlights the segment and its amount together. Keyboard focus is shown with a tinted fill on the
+amount control. For the longer periods the cash flow chart aligns
+terracotta expense bars above sage-green
 income bars on a common date axis. Each row names its own ruble scale and reports its exact
 selected amount. A shared date target spans both rows for click, focus and selection.
 History draws terracotta expenses and sage-green income on one zero-based scale. Round
@@ -296,6 +300,10 @@ month uses a vertical guide and larger markers. A labelled toggle shows or hides
 line, and the scale stays stable while toggling. Exact visible-series amounts appear beside
 the selected month. Keep keyboard focus on the plot for arrow navigation and use the
 selected markers and date to show selection, with no blue outline around the plot.
+The History inspector shows a month heading and collapsed date groups, with only dates that
+have saved operations. Opening a date reveals the existing desktop operation rows and their actions.
+Keyboard focus on a date uses the same tinted fill family as other desktop disclosure controls.
+Keep a single scrolling area for the month’s operations inside the existing split.
 Both surfaces use sage-green ink for incoming amounts and nonzero received totals.
 Operation signs and type labels distinguish income and expenses independently of color.
 The chart and day inspector have a thin resizable divider with the same pointer target and

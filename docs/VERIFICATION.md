@@ -768,14 +768,18 @@ mini capture shows the neutral zero received total.
 The date-focus check starts with the AppKit date field focused, clicks a chart point and
 verifies that the displayed date changes and the field releases focus. It refocuses the
 field and checks keyboard editing before leaving it through the period selector.
-The income and expenses chart checks both visible rows and their exact selected amounts in
-daily and monthly views, along with an income-only day and the annual drill-down.
+The Today scenario checks the empty chart, expense-only and income-only lanes, and mixed
+operations with exact signed amounts and a common scale. It exercises linked operation
+highlights, verifies that chart browsing does not write the journal and inspects the chart
+at the desktop minimum size. The longer income and expenses periods check both rows and
+their exact selected amounts across daily and monthly views, including the annual drill-down.
 The History scenario selects months from both lines, verifies exact monthly totals and the
-shared day inspector, and checks 3-month, 6-month and all-history ranges. It checks independent
-line visibility, restoration after hiding both lines and date preservation when switching
-charts. It starts with the date field focused, clicks the plot and uses both arrow keys to
-change months. Inspect the selected round markers and the plot without a blue focus outline
-in Light and Dark, including at the desktop minimum size.
+month's date groups, and checks 3-month, 6-month and all-history ranges. It opens two groups
+independently, confirms the exact saved operations, checks empty and current months, and
+returns from Help. It checks independent line visibility, restoration after hiding both
+lines and the day anchor when switching charts. It uses plot clicks and both arrow keys to
+change months. Inspect selected markers, their guide and the operations pane in Light and
+Dark, including at the desktop minimum size.
 The external desktop divider test hovers at both edges of the shared grip, checks the
 system cursor outside it and drags across the three sections. The desktop native smoke
 also checks split geometry and click routing around sheets.

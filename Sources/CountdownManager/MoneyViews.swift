@@ -40,8 +40,22 @@ enum MoneyOperationPresentation {
         month.firstDay.date(calendar: MoneyLedger.civilCalendar).formatted(dateFormat(locale).month(.wide).year())
     }
 
+    static func monthName(_ month: MoneyMonth, locale: Locale) -> String {
+        month.firstDay.date(calendar: MoneyLedger.civilCalendar).formatted(dateFormat(locale).month(.wide))
+    }
+
     static func abbreviatedMonth(_ month: MoneyMonth, locale: Locale) -> String {
         month.firstDay.date(calendar: MoneyLedger.civilCalendar).formatted(dateFormat(locale).month(.abbreviated))
+    }
+
+    static func countLabel(_ count: Int, locale: Locale) -> String {
+        let noun: String
+        switch AppText.pluralCategory(count) {
+        case .one: noun = AppText.string("money.report.count.one")
+        case .few: noun = AppText.string("money.report.count.few")
+        case .many: noun = AppText.string("money.report.count.many")
+        }
+        return AppText.string("event.count.label", count.formatted(.number.locale(locale)), noun)
     }
 
     private static func dateFormat(_ locale: Locale) -> Date.FormatStyle {
@@ -77,7 +91,7 @@ struct MoneyPanelView: View {
                 Text(AppText.string("money.transactionsToday"))
                     .font(.system(size: 13, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
-                MoneyOperationList(store: store, operations: rows, surface: .mini,
+                MoneyOperationList(store: store, content: .day(rows), surface: .mini,
                                    canMutate: canMutate, edit: edit, focusAfterLastDelete: { addFocused = true },
                                    dismissals: dismissals)
             }
@@ -188,10 +202,21 @@ struct MoneyDesktopView<Guidance: View>: View {
         }
     }
 
+    private struct HistoryDisclosure {
+        var month: MoneyMonth?
+        var expandedDays: Set<Day> = []
+
+        mutating func move(to month: MoneyMonth) {
+            guard self.month != month else { return }
+            self = HistoryDisclosure(month: month)
+        }
+    }
+
     @ObservedObject var store: MoneyStore
     let today: Day
     let canMutate: Bool
     @Binding var selectedDay: Day?
+    var historicalDayRequest: MoneyHandoff.DesktopRequest?
     let edit: (MoneyOperation) -> Void
     var dismissals: AnyPublisher<Void, Never>?
     let showsGuidance: Bool
@@ -204,6 +229,8 @@ struct MoneyDesktopView<Guidance: View>: View {
     @State private var historyRange = MoneyHistoryRange.all
     @State private var historyShowsExpenses = true
     @State private var historyShowsIncome = true
+    @State private var historyDisclosure = HistoryDisclosure()
+    @State private var handledHistoricalDayRequest: UUID?
     @State private var datePickerIdentity = 0
     @State private var lastDatePickerEdit: Day?
     @FocusState private var datePickerFocused: Bool
@@ -237,6 +264,7 @@ struct MoneyDesktopView<Guidance: View>: View {
             if let change { synchronizeChartMonth(with: change) }
         }
         .onChange(of: currentDay) { day in
+            historyDisclosure.move(to: MoneyMonth(day))
             revealSelectedHistoryMonth(day)
             guard let lastEdit = lastDatePickerEdit, day != lastEdit else { return }
             // A native date segment can retain its last edit after an external date change.
@@ -262,7 +290,14 @@ struct MoneyDesktopView<Guidance: View>: View {
             .uiSmokeControl(id: "desktop.money.overview")
             ZStack {
                 if !journalNeedsAttention {
-                    inspector
+                    Group {
+                        if chartMode == .history {
+                            historyInspector(for: MoneyMonth(currentDay))
+                                .id(MoneyMonth(currentDay))
+                        } else {
+                            inspector
+                        }
+                    }
                         .opacity(showsGuidance ? 0 : 1)
                         .disabled(showsGuidance)
                         .allowsHitTesting(!showsGuidance)
@@ -326,9 +361,17 @@ struct MoneyDesktopView<Guidance: View>: View {
                 .font(.system(size: 12))
                 .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
         }
-        periodTotals(MoneyTotals(store.operations.filter { start <= $0.day && $0.day <= today }))
-        MoneyExpenseChart(points: chartPoints, currentDay: currentDay, isMonthly: chartIsMonthly,
-                          expandedMonth: chartMonth, select: selectPoint, back: returnToMonths)
+        let operations = store.operations.filter { start <= $0.day && $0.day <= today }
+        periodTotals(MoneyTotals(operations))
+        if period == .today {
+            MoneyTodayChart(operations: operations) {
+                endDateEditing()
+                selectDay(today)
+            }
+        } else {
+            MoneyExpenseChart(points: chartPoints, currentDay: currentDay, isMonthly: chartIsMonthly,
+                              expandedMonth: chartMonth, select: selectPoint, back: returnToMonths)
+        }
     }
 
     private var periodHeading: some View {
@@ -442,7 +485,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                 Text(AppText.string("money.transactions"))
                     .font(.system(size: 13, weight: .semibold))
                     .accessibilityAddTraits(.isHeader)
-                MoneyOperationList(store: store, operations: rows, surface: .desktop,
+                MoneyOperationList(store: store, content: .day(rows), surface: .desktop,
                                    canMutate: canMutate, edit: edit, dismissals: dismissals)
                     .id(MoneyChartPoint.key(day))
             }
@@ -450,6 +493,71 @@ struct MoneyDesktopView<Guidance: View>: View {
             .frame(maxHeight: .infinity, alignment: .topLeading)
         }
         .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast))
+    }
+
+    private func historyInspector(for month: MoneyMonth) -> some View {
+        let groups = MoneyHistoryDayGroup.groups(in: month, through: today, operations: store.operations)
+        let title = AppText.string("money.history.operationsInMonth", MoneyOperationPresentation.monthName(month, locale: locale))
+        let request = pendingHistoryRequest(for: month)
+        let expanded = Binding(
+            get: {
+                var days = historyDisclosure.month == month ? historyDisclosure.expandedDays : []
+                if let day = pendingHistoryRequest(for: month)?.day { days.insert(day) }
+                return days
+            },
+            set: { days in
+                guard month == MoneyMonth(currentDay) else { return }
+                historyDisclosure.move(to: month)
+                historyDisclosure.expandedDays = days
+                if let request = pendingHistoryRequest(for: month) { handledHistoricalDayRequest = request.id }
+            }
+        )
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.custom("Georgia", size: 23))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("desktop.money.history.inspector.title")
+                    .uiSmokeControl(id: "desktop.money.history.inspector.title", value: { title })
+                Text(historyInspectorRange(month))
+                    .font(.caption)
+                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            }
+            Divider()
+            MoneyOperationList(store: store, content: .month(groups, expanded: expanded), surface: .desktop,
+                               canMutate: canMutate, edit: edit, dismissals: dismissals, scrollRequest: request) { id in
+                guard let pending = pendingHistoryRequest(for: month), pending.id == id,
+                      let day = pending.day else { return }
+                historyDisclosure.move(to: month)
+                historyDisclosure.expandedDays.insert(day)
+                handledHistoricalDayRequest = id
+            }
+        }
+        .padding(17)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+                                             highContrast: accessibilitySettings.prefersHighContrast))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("desktop.money.history.inspector")
+        .uiSmokeControl(id: "desktop.money.history.inspector", value: { "\(month.year)-\(month.month)" })
+    }
+
+    private func pendingHistoryRequest(for month: MoneyMonth) -> MoneyHandoff.DesktopRequest? {
+        guard chartMode == .history, month == MoneyMonth(currentDay),
+              let request = historicalDayRequest, request.id != handledHistoricalDayRequest,
+              let day = request.day, day <= today, MoneyMonth(day) == month else { return nil }
+        return request
+    }
+
+    private func historyInspectorRange(_ month: MoneyMonth) -> String {
+        guard month.contains(today), today < month.lastDay else {
+            return MoneyOperationPresentation.month(month, locale: locale)
+        }
+        let end = MoneyOperationPresentation.date(today, locale: locale)
+        if month.firstDay == today { return end }
+        let start = MoneyOperationPresentation.date(month.firstDay, locale: locale, includeYear: false)
+        return AppText.string("money.range", start, end)
     }
 
     private var datePicker: some View {
@@ -521,6 +629,7 @@ struct MoneyDesktopView<Guidance: View>: View {
     private func changeChartMode(_ mode: ChartMode) {
         guard chartMode != mode else { return }
         endDateEditing()
+        handledHistoricalDayRequest = historicalDayRequest?.id
         chartMode = mode
         revealSelectedHistoryMonth(currentDay)
         synchronizeChartMonth(with: currentDay)
@@ -613,14 +722,56 @@ private struct MoneyMetric: View {
     }
 }
 
-private struct MoneyOperationList: View {
-    @ObservedObject var store: MoneyStore
+private struct MoneyHistoryDayGroup: Identifiable {
+    let day: Day
     let operations: [MoneyOperation]
+
+    var id: Day { day }
+
+    static func groups(in month: MoneyMonth, through today: Day, operations: [MoneyOperation]) -> [Self] {
+        let rows = operations.filter { month.contains($0.day) && $0.day <= today }
+        let grouped = Dictionary(grouping: rows, by: \.day)
+        return grouped.map { Self(day: $0.key, operations: $0.value) }.sorted { $0.day > $1.day }
+    }
+}
+
+private struct MoneyOperationList: View {
+    private enum HistoryRow: Identifiable {
+        enum ID: Hashable {
+            case day(Day), operation(UUID)
+        }
+
+        case day(MoneyHistoryDayGroup), operation(MoneyOperation)
+
+        var id: ID {
+            switch self {
+            case let .day(group): .day(group.day)
+            case let .operation(operation): .operation(operation.id)
+            }
+        }
+    }
+
+    enum Content {
+        case day([MoneyOperation])
+        case month([MoneyHistoryDayGroup], expanded: Binding<Set<Day>>)
+
+        var operations: [MoneyOperation] {
+            switch self {
+            case let .day(operations): operations
+            case let .month(groups, _): groups.flatMap(\.operations)
+            }
+        }
+    }
+
+    @ObservedObject var store: MoneyStore
+    let content: Content
     let surface: AuroraSymbolAction.Surface
     let canMutate: Bool
     let edit: (MoneyOperation) -> Void
     var focusAfterLastDelete: (() -> Void)?
     var dismissals: AnyPublisher<Void, Never>?
+    var scrollRequest: MoneyHandoff.DesktopRequest?
+    var didHandleScrollRequest: ((UUID) -> Void)?
 
     private struct PendingDeletion {
         let operation: MoneyOperation
@@ -636,6 +787,7 @@ private struct MoneyOperationList: View {
     @State private var showsFocusEffect = false
     @FocusState private var confirmationFocus: DeletionConfirmationFocus?
     @FocusState private var focusedTrigger: UUID?
+    @FocusState private var focusedDay: Day?
     @FocusState private var emptyFocused: Bool
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
@@ -644,28 +796,30 @@ private struct MoneyOperationList: View {
     private var controlPrefix: String { surface == .mini ? "panel.money" : "desktop.money" }
 
     var body: some View {
+        let operations = content.operations
         ScrollViewReader { reader in
             ScrollView {
                 if operations.isEmpty {
-                    Text(surface == .mini ? AppText.string("money.emptyToday") : AppText.string("money.emptyDay"))
-                        .font(.caption)
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 4)
-                        .focusable()
-                        .focused($emptyFocused)
-                        .accessibilityIdentifier("\(controlPrefix).empty")
-                        .uiSmokeControl(id: "\(controlPrefix).empty")
+                    emptyState
                 } else {
                     LazyVStack(spacing: 0) {
-                        ForEach(operations) { operation in
-                            row(operation, reader: reader).id(operation.id)
-                        }
+                        displayedOperations(reader: reader)
                     }
                 }
             }
             .onChange(of: operations) { updated in
                 if let snapshot = pendingDeletion?.operation, !updated.contains(snapshot) { cancelDeletion() }
+                if case let .month(_, expanded) = content {
+                    let remainingDays = expanded.wrappedValue.intersection(updated.map(\.day))
+                    if remainingDays != expanded.wrappedValue { expanded.wrappedValue = remainingDays }
+                }
+            }
+            .task(id: scrollRequest?.id) {
+                guard let request = scrollRequest, let day = request.day else { return }
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                reader.scrollTo(HistoryRow.ID.day(day), anchor: .top)
+                didHandleScrollRequest?(request.id)
             }
         }
         .onExitCommand(perform: phase == .closed ? nil : cancelDeletion)
@@ -673,6 +827,96 @@ private struct MoneyOperationList: View {
         .onChange(of: canMutate) { available in
             if !available { pendingDeletion = nil }
         }
+    }
+
+    private var emptyState: some View {
+        let message: String
+        let id: String
+        switch content {
+        case .day:
+            message = surface == .mini ? AppText.string("money.emptyToday") : AppText.string("money.emptyDay")
+            id = "\(controlPrefix).empty"
+        case .month:
+            message = AppText.string("money.history.emptyMonth")
+            id = "desktop.money.history.inspector.empty"
+        }
+        return Text(message)
+            .font(.caption)
+            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+            .focusable()
+            .focused($emptyFocused)
+            .accessibilityIdentifier(id)
+            .uiSmokeControl(id: id)
+    }
+
+    @ViewBuilder private func displayedOperations(reader: ScrollViewProxy) -> some View {
+        switch content {
+        case .day(let operations):
+            ForEach(operations) { operation in
+                row(operation, reader: reader).id(operation.id)
+            }
+        case let .month(groups, expanded):
+            let rows: [HistoryRow] = groups.flatMap { group in
+                [.day(group)] + (expanded.wrappedValue.contains(group.day) ? group.operations.map(HistoryRow.operation) : [])
+            }
+            ForEach(rows) { item in
+                switch item {
+                case let .day(group):
+                    VStack(spacing: 0) {
+                        dayGroupHeader(group, expanded: expanded)
+                        if !expanded.wrappedValue.contains(group.day) { Divider() }
+                    }
+                    .id(item.id)
+                case let .operation(operation):
+                    row(operation, reader: reader).id(operation.id)
+                }
+            }
+        }
+    }
+
+    private func dayGroupHeader(_ group: MoneyHistoryDayGroup, expanded: Binding<Set<Day>>) -> some View {
+        let id = "desktop.money.history.day.\(MoneyChartPoint.key(group.day))"
+        let date = MoneyOperationPresentation.date(group.day, locale: locale, includeYear: false)
+        let count = MoneyOperationPresentation.countLabel(group.operations.count, locale: locale)
+        let isExpanded = expanded.wrappedValue.contains(group.day)
+        let toggle: () -> Void = {
+            if expanded.wrappedValue.contains(group.day) {
+                if pendingDeletion?.operation.day == group.day { pendingDeletion = nil }
+                expanded.wrappedValue.remove(group.day)
+            } else {
+                expanded.wrappedValue.insert(group.day)
+            }
+        }
+        return Button(action: toggle) {
+            HStack(spacing: 6) {
+                Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .frame(width: 11)
+                    .accessibilityHidden(true)
+                Text(date)
+                    .font(.system(size: 13, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Text(count)
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            }
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .contentShape(.interaction, Rectangle())
+        }
+        .buttonStyle(.plain)
+        .keyboardFocusableAction(focused: focusedDay == group.day, activate: toggle)
+        .focused($focusedDay, equals: group.day)
+        .accessibilityLabel("\(date), \(count)")
+        .accessibilityValue(AppText.string(isExpanded ? "icon.expanded" : "icon.collapsed"))
+        .accessibilityIdentifier(id)
+        .uiSmokeControl(id: id, action: toggle, value: { isExpanded ? "expanded" : "collapsed" })
+        .uiSmokeControl(id: "desktop.money.history.focus-day.\(MoneyChartPoint.key(group.day))",
+                        action: { focusedDay = group.day },
+                        value: { focusedDay == group.day ? "focused" : "" })
     }
 
     private func row(_ operation: MoneyOperation, reader: ScrollViewProxy) -> some View {
@@ -760,14 +1004,19 @@ private struct MoneyOperationList: View {
     }
 
     private func remove(_ id: UUID) {
+        let operations = content.operations
         guard let snapshot = pendingDeletion?.operation, phase == .ready(id), canMutate, store.canMutate,
               let index = operations.firstIndex(of: snapshot), let write = store.remove(snapshot) else { return }
-        let next = operations.indices.contains(index + 1) ? operations[index + 1].id : operations[..<index].last?.id
+        let next = operations.indices.contains(index + 1) ? operations[index + 1] : operations[..<index].last
         Task { @MainActor in
             guard await write.value else { return }
             pendingDeletion = nil
             if let next {
-                focusedTrigger = next
+                if case let .month(_, expanded) = content, !expanded.wrappedValue.contains(next.day) {
+                    focusedDay = next.day
+                } else {
+                    focusedTrigger = next.id
+                }
             } else if let focusAfterLastDelete {
                 focusAfterLastDelete()
             } else {

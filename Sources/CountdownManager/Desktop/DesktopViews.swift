@@ -59,7 +59,7 @@ struct DesktopRootView: View {
     @State private var moneyDay: Day?
     @State private var editingMoney: MoneyOperation?
     @State private var moneyEditorDay: Day?
-    @State private var lastMoneyHandoff: UUID?
+    @State private var lastMoneyHandoff: MoneyHandoff.DesktopRequest?
     @State private var eventQuery = ""
     @State private var recordQuery = ""
     @State private var selectedEventID: UUID?
@@ -444,7 +444,7 @@ struct DesktopRootView: View {
 
     private var moneyContent: some View {
         MoneyDesktopView(store: store.money, today: store.today, canMutate: canUseMoneyActions,
-            selectedDay: $moneyDay, edit: { beginMoneyEditor($0) },
+            selectedDay: $moneyDay, historicalDayRequest: lastMoneyHandoff, edit: { beginMoneyEditor($0) },
             dismissals: moneyHandoff?.leavingDesktop.eraseToAnyPublisher(),
             showsGuidance: browsingMoney && coversInspector, canResize: browsingMoney && canResizeDesktopSplit) {
             inspectorGuidance(in: .money)
@@ -685,8 +685,8 @@ struct DesktopRootView: View {
     }
 
     private func applyMoneyHandoff(_ request: MoneyHandoff.DesktopRequest?) {
-        guard canBrowseSelection, let request, lastMoneyHandoff != request.id else { return }
-        lastMoneyHandoff = request.id
+        guard canBrowseSelection, let request, lastMoneyHandoff?.id != request.id else { return }
+        lastMoneyHandoff = request
         selectSection(.money)
         if let day = request.day { moneyDay = day }
     }

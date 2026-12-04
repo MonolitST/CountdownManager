@@ -457,8 +457,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.editorTextLimitsHeading" = "More room to write";
-"whatsNew.editorTextLimitsText" = "Record descriptions can now have up to 500 characters. Each subtask in an event or record can have up to 150 characters. Both limits apply in the menu-bar panel and the main window.";
+"whatsNew.moneyTodayHeading" = "Today in Money";
+"whatsNew.moneyTodayText" = "Expenses and income share one ruble scale. Select a segment or a transaction amount to highlight the matching pair.";
+"whatsNew.moneyHistoryDatesHeading" = "Transactions for the whole month";
+"whatsNew.moneyHistoryDatesText" = "Choose a month in History to see its transactions grouped by date in the right pane. Expand a date to view its transactions.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
@@ -531,7 +533,7 @@
 "onboarding.help.money.message" = "Open Money and click + in the mini panel or Add Transaction in the main window. Choose Expense or Income, enter the amount and date, and save. To make a change, click the pencil next to the transaction. To delete it, click the trash icon and confirm.";
 "onboarding.help.money.title" = "Add or Correct a Transaction";
 "onboarding.help.moneyChart.keywords" = "money spending spent chart graph week month year history";
-"onboarding.help.moneyChart.message" = "Money in the mini panel shows what you spent today. In the main window, open Money and select a day on the chart. For 12 months, select a month first. Close Help to see the selected day’s transactions.";
+"onboarding.help.moneyChart.message" = "In Money, Today shows individual amounts on a shared scale. Select a day on the chart for other periods. For 12 months, select a month first. In History, select a month, close Help, then expand a date to see its transactions.";
 "onboarding.help.moneyChart.title" = "See Spending for a Day";
 "onboarding.help.moneyReport.keywords" = "money spending statement export totals file PDF";
 "onboarding.help.moneyReport.message" = "Open Money in the main window, click PDF Report, and select a month. Click Save PDF… and choose where to save the file with that month’s totals and transactions.";
@@ -594,6 +596,9 @@
 "money.period.twelveMonths" = "12 months";
 "money.chart.mode" = "Chart";
 "money.chart.expenses" = "Income and expenses";
+"money.chart.todayTitle" = "Income and expenses today";
+"money.chart.todayScale" = "Shared ruble scale";
+"money.chart.todaySmallMarkers" = "Thin marks indicate amounts too small to show at this scale.";
 "money.history.title" = "History";
 "money.history.chartTitle" = "Expenses and income";
 "money.history.subtitle" = "Total per month";
@@ -604,6 +609,8 @@
 "money.history.expenses" = "Expenses";
 "money.history.income" = "Income";
 "money.history.emptySeries" = "Show expenses or income";
+"money.history.operationsInMonth" = "Transactions in %1$@";
+"money.history.emptyMonth" = "No transactions for this month yet.";
 "money.chart.flowByDay" = "Daily income and expenses";
 "money.chart.flowByMonth" = "Monthly income and expenses";
 "money.chart.expensesLane" = "Expenses, ₽";

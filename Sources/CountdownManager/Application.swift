@@ -441,13 +441,15 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     private func configureOnboarding(defaults: UserDefaults) {
-        guard uiSmokeConfiguration == nil || UISmokeConfiguration.onboardingScenario != nil else { return }
+        let moneySmoke = UISmokeConfiguration.desktopWasRequested
+            && ProcessInfo.processInfo.arguments.contains("--ui-smoke-money")
+        guard uiSmokeConfiguration == nil || UISmokeConfiguration.onboardingScenario != nil || moneySmoke else { return }
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let eventFile = uiSmokeConfiguration?.dataURL ?? support.appendingPathComponent("CountdownManager/countdowns.json")
         let dataLocations = [eventFile, CountdownRepository.recordsFileURL(beside: eventFile)]
         onboarding = OnboardingSession(
             defaults: defaults,
-            isEstablished: OnboardingSession.hasEstablishedProfile(defaults: defaults, dataLocations: dataLocations),
+            isEstablished: moneySmoke || OnboardingSession.hasEstablishedProfile(defaults: defaults, dataLocations: dataLocations),
             releaseID: WhatsNewView.releaseID
         )
     }

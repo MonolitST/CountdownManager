@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.34.1 uses the read-only `What’s New` / `Что нового` screen to describe the
-500-character record description and 150-character subtask limits. The release-help window
+Release 1.35.0 uses the read-only `What’s New` / `Что нового` screen to describe Today’s
+shared ruble scale and the date groups for the selected month in History. The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
 command. A later release follows the normal update behaviour.
@@ -368,8 +368,16 @@ An accepted journal write finishes before Quit completes. A failed write leaves 
 so its error remains available.
 
 The desktop reports expenses, income and their difference for Today, the last 7 or 30 calendar
-days, or the last 12 calendar months including the current partial month. **Income and expenses**
-displays expense bars above income bars, sharing one date axis. Each row has its own ruble scale.
+days, or the last 12 calendar months including the current partial month. In **Today**, two
+horizontal bars show what was spent and what came in on one zero-based ruble scale. Each saved
+operation has a directly visible signed amount. A saved label is shown when present.
+Hovering or clicking a segment or amount highlights its counterpart. The amount controls offer
+the same selection with the keyboard. Thin marks represent operations too small for a separate
+segment at the current scale. Selection opens today's operations in the right pane. Browsing the
+chart does not write to the journal.
+
+For 7 days, 30 days and 12 months, **Income and expenses** displays expense bars above income bars,
+sharing one date axis. Each row has its own ruble scale.
 Selecting a date highlights the same column in both rows and shows both amounts. Daily bars open
 the day's operations. Monthly bars open the month's daily chart and provide a return to the year.
 Using the chart, period selector, or day arrows ends any active editing of the day field.
@@ -383,17 +391,19 @@ month has a point, including zero months and the current month through today. Th
 range is **All**. **3 mo.** and **6 mo.** include the current month and the preceding months
 within available history. The chart shows the selected month's exact totals for visible lines.
 
-Clicking a point or moving with the arrow keys updates the selected month. When the month
-changes, the day inspector opens today's date in the current month or the latest operation
-in a past month. An empty past month opens on its last day. Selecting the same month keeps
-the inspector date, as does switching charts. Choosing a short range that excludes the
-selection moves to today. Choosing an earlier date in the inspector expands History to All.
-Chart input ends active date editing before changing the selection.
+Clicking a point or moving with the arrow keys updates the selected month. The right pane lists
+all saved operations for that month, grouped by date with the latest date first. Date groups
+start collapsed when the month changes. Open a date to see individual operations and their existing
+edit and delete actions. An empty month shows an empty state. Choosing the same month, changing
+visible lines or changing a range that still includes the selected month preserves its open groups.
+A short range that excludes the selection moves to the current month. An explicit handoff to
+a saved day in the mini-panel opens that day’s group in History, including when it is outside the
+short range. The daily view keeps its date controls. Chart input ends active date editing.
 
 The divider between the chart and day details has the same 12-point drag target and
 horizontal resize cursor as the other desktop sections. In Money, desktop Help and First Steps
 occupy the right pane. The chart controls stay available on the left. Closing
-guidance restores the operations for the currently selected day in the same pane.
+guidance restores the selected day’s operations or the month’s date groups in the same pane.
 
 **PDF Report** selects a calendar month and exports its expenses, income, difference and
 operations ordered by date to a user-selected local file. The current month runs through
