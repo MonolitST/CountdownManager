@@ -1,0 +1,97 @@
+{
+  "version": "1.34.0",
+  "build": "65",
+  "executableSHA256": "6ecb6d0aba075e9c8f3cc48915275caf0cf6f4a0e1cfb77b7f469c01016aa12d",
+  "buildSourceCommit": "b9b22adb83fd0e8556ca0aab49c9aeed2d0bb211",
+  "profiles": [
+    {
+      "scenario": "money",
+      "language": "ru",
+      "result": "DesktopSmoke\n✓ Unreadable-journal retry preserves the native draft\n✓ Native mini-panel focus, numeric editing and precise save\n✓ Chart ends native date editing and the date field accepts keyboard input again\n✓ Native handoff, annual drill-down and report sheet\n✓ Visible mini trash, cancel, shared delete and neighboring sections\n✓ Independent spending and income scales retain both amounts across daily and annual navigation\n✓ Monthly history reads exact totals, handles empty months and independent series, follows native pointers and arrows, and reflows at minimum desktop size\nPASS: 7/7",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-today-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB expenses and income in isolated Application Support",
+            "scenario": "money"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 470347.31947825005,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "038be93203ea9783041e8504c0f73fe6e11cddc04fe372893275475511e28211"
+        },
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-history-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB monthly totals, current month and sparse prior months",
+            "scenario": "money-monthly-history"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 470355.4192304167,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "ad64c0a30a8e888ccd60052127c514022de999b6d371486cd53def6c0956f442"
+        }
+      ]
+    },
+    {
+      "scenario": "whats-new",
+      "language": "ru",
+      "result": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "whats-new-ru-dark.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 470358.75368358335,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "83ebdad951c1f34a512a52a5f1d3e9cb002c73d68d91d68c8f823521a9847565"
+        }
+      ]
+    },
+    {
+      "scenario": "whats-new",
+      "language": "en",
+      "result": "DesktopSmoke\n✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures\nPASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-en-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 470362.5827925417,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "bd945cc4d2b39102ffc1bb7e803c8d7bd40339aad481c53eeb3d8e49b8cb0c79"
+        }
+      ]
+    }
+  ]
+}
