@@ -13,6 +13,15 @@
 
 [Скачать последний выпуск](https://github.com/MonolitST/CountdownManager/releases/latest)
 
+## Как выглядит приложение
+
+График «Сегодня» и операции выбранного месяца в «Истории» на демонстрационных данных.
+
+<img src="docs/images/v1.35.0/desktop-money-today-dark.png" alt="График «Сегодня» на общей шкале с суммами отдельных операций" width="900">
+<img src="docs/images/v1.35.0/desktop-money-history-dark.png" alt="Месячный график «Истории» с операциями по датам справа" width="900">
+
+[Как получены снимки](docs/images/v1.35.0/PROVENANCE.md)
+
 ## Установка и обновления
 
 Публичная сборка рассчитана на Mac с Apple Silicon и macOS 13 или новее.

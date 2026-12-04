@@ -1,0 +1,24 @@
+{
+  "money": [
+    "✓ Unreadable-journal retry preserves the native draft",
+    "✓ Native mini-panel focus, numeric editing and precise save",
+    "✓ Chart ends native date editing and the date field accepts keyboard input again",
+    "✓ Native handoff, annual drill-down and report sheet",
+    "✓ Visible mini trash, cancel, shared delete and neighboring sections",
+    "✓ Today links pointer and keyboard selection, reflows at minimum width and leaves journal bytes unchanged",
+    "✓ Today shows exact signed operations in empty, expense-only, income-only and mixed cases; small markers remain selectable",
+    "✓ Independent spending and income scales retain both amounts across daily and annual navigation",
+    "✓ Monthly history reads exact totals, handles empty months and independent series, follows native pointers and arrows, and reflows at minimum desktop size",
+    "✓ Deleting the last operation of a date removes its group, updates History totals and preserves neighboring operations",
+    "PASS: 10/10"
+  ],
+  "whatsNewRU": [
+    "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+    "PASS: 1/1"
+  ],
+  "whatsNewEN": [
+    "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+    "PASS: 1/1"
+  ],
+  "executableSHA256": "d83349a2dcaaf3eda3ec4cf9d4e0969a8be3cbf7ef8ba3aa5f9e9e49b87300bb"
+}
