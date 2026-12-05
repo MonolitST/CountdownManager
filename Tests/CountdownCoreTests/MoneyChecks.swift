@@ -11,8 +11,25 @@ func testMoneyAmountsAndCalendarBuckets() throws {
     for invalid in ["12 34,56", "10 000 000", "0", "0.000", "-5", "123x", "15,"] {
         precondition(MoneyAmount.parse(invalid) == nil, "Accepted invalid amount \(invalid)")
     }
+    precondition(MoneyAmount.permitsBalanceDraft("-") && MoneyAmount.permitsBalanceDraft("−2,"))
+    precondition(!MoneyAmount.permitsBalanceDraft("12-") && !MoneyAmount.permitsBalanceDraft("--1"))
+    precondition(MoneyAmount.parseBalance("0") == 0 && MoneyAmount.parseBalance("-0,01") == -1)
+    precondition(MoneyAmount.parseBalance("−1\u{202F}234,56") == -123_456)
+    let pastedBalance = " −1\u{202F}234,56 "
+    precondition(MoneyAmount.permitsBalanceDraft(pastedBalance) && MoneyAmount.parseBalance(pastedBalance) == -123_456)
+    precondition(MoneyAmount.parseBalance("92233720368547758.07") == .max)
+    precondition(MoneyAmount.parseBalance("-92233720368547758.08") == .min)
+    precondition(MoneyAmount.parseBalance("92233720368547758.08") == nil)
+    precondition(MoneyAmount.parseBalance("-92233720368547758.09") == nil)
+    for invalid in ["-", "−", "12 34,56", "0.000", "123x", "15,", "+1"] {
+        precondition(MoneyAmount.parseBalance(invalid) == nil, "Accepted invalid balance \(invalid)")
+    }
     let locale = Locale(identifier: "ru_RU")
     precondition(MoneyAmount.format(123_456, locale: locale).filter { !$0.isWhitespace } == "1234,56₽")
+    precondition(MoneyAmount.formatBalance(123_450, locale: locale).filter { !$0.isWhitespace } == "1234,50₽")
+    precondition(MoneyAmount.formatBalance(123_400, locale: locale).filter { !$0.isWhitespace } == "1234₽")
+    let wideBalance = MoneyAmount.formatBalance(Decimal(Int64.max) + 1, locale: locale)
+    precondition(wideBalance.filter { !$0.isWhitespace } == "92233720368547758,08₽")
 
     let today = moneyDay(2026, 1, 3)
     let yearStart = MoneyPeriod.twelveMonths.firstDay(through: today)
@@ -171,6 +188,60 @@ func testMoneyRepositoryDurabilityAndIsolation() async throws {
         try await testConcurrentMoneyWriters(at: target, first: expense, second: income)
     }
     print("PASS money persistence: independent snapshots, retry, stale/concurrent writers and corrupt-value protection")
+    try await testMoneyBalanceSnapshotIsolation(at: directory.appendingPathComponent("balance"))
+}
+
+private func testMoneyBalanceSnapshotIsolation(at directory: URL) async throws {
+    let operationsURL = directory.appendingPathComponent("money.json")
+    let balanceURL = directory.appendingPathComponent("money-balance.json")
+    let today = moneyDay(2026, 1, 3)
+    let operationWriter = MoneyRepository(fileURL: operationsURL)
+    let balanceWriter = MoneyRepository(fileURL: operationsURL)
+    _ = try await operationWriter.load()
+    _ = try await balanceWriter.load()
+
+    try await balanceWriter.saveBalance(0, on: today)
+    precondition(!FileManager.default.fileExists(atPath: operationsURL.path),
+                 "A checkpoint write must not create a missing legacy operations file")
+    let operation = try MoneyOperation(kind: .income, day: today, amount: 321)
+    do {
+        try await operationWriter.save([operation])
+        preconditionFailure("An operations write must observe competing checkpoint changes")
+    } catch MoneyLedgerError.snapshotChanged {}
+    let reloaded = try await operationWriter.loadJournal()
+    precondition(reloaded.operations.isEmpty && reloaded.currentBalance == 0)
+
+    let anchorBytes = try Data(contentsOf: balanceURL)
+    let newBalance = try await operationWriter.save([operation])
+    let retainedAnchor = try Data(contentsOf: balanceURL)
+    precondition(newBalance == 321 && anchorBytes == retainedAnchor,
+                 "Operation writes must compute the balance without rewriting the checkpoint file")
+    do {
+        try await balanceWriter.saveBalance(777, on: today)
+        preconditionFailure("A checkpoint write must observe competing operations changes")
+    } catch MoneyLedgerError.snapshotChanged {}
+    let committed = try await balanceWriter.loadJournal()
+    let legacyBytes = try Data(contentsOf: operationsURL)
+    let legacyRows = try JSONDecoder().decode([MoneyOperation].self, from: legacyBytes)
+    precondition(committed.currentBalance == 321 && committed.operations == [operation] && legacyRows == committed.operations)
+    try await balanceWriter.saveBalance(777, on: today)
+    let retainedLegacy = try Data(contentsOf: operationsURL)
+    precondition(retainedLegacy == legacyBytes, "Reconciliation must preserve the existing operations file byte for byte")
+
+    let corrupt = Data("invalid checkpoint".utf8)
+    try corrupt.write(to: balanceURL, options: .atomic)
+    do {
+        _ = try await balanceWriter.loadJournal()
+        preconditionFailure("A corrupt checkpoint must not appear as an unconfigured balance")
+    } catch is DecodingError {}
+    do {
+        try await balanceWriter.saveBalance(100, on: today)
+        preconditionFailure("A failed checkpoint load must prevent overwriting the unreadable checkpoint")
+    } catch MoneyLedgerError.unavailable {}
+    let retainedCorruption = try Data(contentsOf: balanceURL)
+    let retainedRows = try Data(contentsOf: operationsURL)
+    precondition(retainedCorruption == corrupt && retainedRows == legacyBytes)
+    print("PASS money balance persistence: legacy array compatibility, single-file commits, stale writers and corrupt checkpoint")
 }
 
 private func testConcurrentMoneyWriters(at url: URL, first: MoneyOperation, second: MoneyOperation) async throws {

@@ -8,17 +8,24 @@ package final class MoneyStore: ObservableObject {
         case unloaded, loading, ready, unavailable
     }
 
+    private enum Write {
+        case operations([MoneyOperation])
+        case balance(Int64, day: Day)
+    }
+
     private let repository: MoneyRepository
     private let now: () -> Date
 
     @Published private var loadState = LoadState.unloaded
-    @Published package private(set) var operations: [MoneyOperation] = []
+    @Published private var journal = MoneyJournal()
     @Published package private(set) var isSaving = false
     @Published package private(set) var error: String?
 
     package var isLoading: Bool { loadState == .unloaded || loadState == .loading }
     package var isUnavailable: Bool { loadState == .unavailable }
     package var canMutate: Bool { loadState == .ready && !isSaving }
+    package var operations: [MoneyOperation] { journal.operations }
+    package var currentBalance: Decimal? { journal.currentBalance }
 
     package init(fileURL: URL, now: @escaping () -> Date = Date.init) {
         self.repository = MoneyRepository(fileURL: fileURL)
@@ -29,7 +36,7 @@ package final class MoneyStore: ObservableObject {
         guard loadState != .loading, !isSaving else { return }
         loadState = .loading
         do {
-            operations = try await repository.load()
+            journal = try await repository.loadJournal()
             error = nil
             loadState = .ready
         } catch {
@@ -45,7 +52,7 @@ package final class MoneyStore: ObservableObject {
     package func insert(_ operation: MoneyOperation) -> Task<Bool, Never>? {
         guard canMutate, validateDate(operation) else { return nil }
         guard !operations.contains(where: { $0.id == operation.id }) else { return rejectChangedOperation() }
-        return startWrite([operation] + operations)
+        return startWrite(.operations([operation] + operations))
     }
 
     package func update(_ operation: MoneyOperation, replacing expected: MoneyOperation) -> Task<Bool, Never>? {
@@ -55,7 +62,7 @@ package final class MoneyStore: ObservableObject {
         }
         var candidate = operations
         candidate[index] = operation
-        return startWrite(candidate)
+        return startWrite(.operations(candidate))
     }
 
     package func remove(_ expected: MoneyOperation) -> Task<Bool, Never>? {
@@ -63,7 +70,12 @@ package final class MoneyStore: ObservableObject {
         guard let index = operations.firstIndex(of: expected) else { return rejectChangedOperation() }
         var candidate = operations
         candidate.remove(at: index)
-        return startWrite(candidate)
+        return startWrite(.operations(candidate))
+    }
+
+    package func setBalance(_ amount: Int64) -> Task<Bool, Never>? {
+        guard canMutate else { return nil }
+        return startWrite(.balance(amount, day: Day(now())))
     }
 
     private func validateDate(_ operation: MoneyOperation) -> Bool {
@@ -79,18 +91,24 @@ package final class MoneyStore: ObservableObject {
         return nil
     }
 
-    private func startWrite(_ candidate: [MoneyOperation]) -> Task<Bool, Never> {
+    private func startWrite(_ change: Write) -> Task<Bool, Never> {
         // The window's Quit handler can run as soon as the accepting action returns.
-        // Reserve the write before scheduling its task and publish rows after commit.
+        // Reserve the write before scheduling its task and publish the journal after commit.
         isSaving = true
-        return Task { await persist(candidate) }
+        return Task { await persist(change) }
     }
 
-    private func persist(_ candidate: [MoneyOperation]) async -> Bool {
+    private func persist(_ change: Write) async -> Bool {
         defer { isSaving = false }
         do {
-            try await repository.save(candidate)
-            operations = candidate
+            switch change {
+            case .operations(let operations):
+                let currentBalance = try await repository.save(operations)
+                journal = MoneyJournal(operations: operations, currentBalance: currentBalance)
+            case .balance(let amount, let day):
+                try await repository.saveBalance(amount, on: day)
+                journal = MoneyJournal(operations: operations, currentBalance: Decimal(amount))
+            }
             error = nil
             return true
         } catch MoneyLedgerError.snapshotChanged {

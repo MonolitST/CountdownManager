@@ -12,6 +12,7 @@ struct DesktopRootView: View {
         case editor
         case recordEditor
         case moneyEditor
+        case moneyBalance
         case moneyReport
         case week
         case textAttachment
@@ -147,7 +148,8 @@ struct DesktopRootView: View {
     private var showingAttachmentReader: Bool { attachmentPreview.selection != nil }
     private var showingEditor: Bool {
         presentedSheet == .editor || presentedSheet == .recordEditor || presentedSheet == .textAttachment
-            || presentedSheet == .week || presentedSheet == .moneyEditor || presentedSheet == .moneyReport
+            || presentedSheet == .week || presentedSheet == .moneyEditor || presentedSheet == .moneyBalance
+            || presentedSheet == .moneyReport
     }
     private var showingSettings: Bool { presentedSheet == .settings }
     private var showsFirstSteps: Bool {
@@ -334,6 +336,9 @@ struct DesktopRootView: View {
             MoneyEditorView(store: store.money, operation: editingMoney, defaultDay: moneyEditorDay ?? store.today,
                 today: store.today, saved: moneySaved, close: dismissSheet)
                 .frame(width: 430, height: 560)
+        case .moneyBalance:
+            MoneyBalanceEditorView(store: store.money, close: dismissSheet)
+                .frame(width: 400, height: 240)
         case .moneyReport:
             MoneyReportView(store: store.money, selectedDay: moneyDay ?? store.today, today: store.today, close: dismissSheet)
         case .week:
@@ -445,6 +450,7 @@ struct DesktopRootView: View {
     private var moneyContent: some View {
         MoneyDesktopView(store: store.money, today: store.today, canMutate: canUseMoneyActions,
             selectedDay: $moneyDay, historicalDayRequest: lastMoneyHandoff, edit: { beginMoneyEditor($0) },
+            editBalance: presentMoneyBalance, editingBalance: presentedSheet == .moneyBalance,
             dismissals: moneyHandoff?.leavingDesktop.eraseToAnyPublisher(),
             showsGuidance: browsingMoney && coversInspector, canResize: browsingMoney && canResizeDesktopSplit) {
             inspectorGuidance(in: .money)
@@ -734,6 +740,11 @@ struct DesktopRootView: View {
     private func presentMoneyReport() {
         guard canUseMoneyActions, store.money.canMutate, editorSession.beginDesktopEditor() else { return }
         presentedSheet = .moneyReport
+    }
+
+    private func presentMoneyBalance() {
+        guard canUseMoneyActions, store.money.canMutate, editorSession.beginDesktopEditor() else { return }
+        presentedSheet = .moneyBalance
     }
 
     private func resetFilters() { query.wrappedValue = "" }

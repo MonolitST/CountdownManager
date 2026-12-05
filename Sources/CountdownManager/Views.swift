@@ -113,9 +113,14 @@ struct ManagerView: View {
         let record: UndatedRecord?
     }
 
-    private struct MoneyEditorRequest {
-        let operation: MoneyOperation?
-        let day: Day
+    private enum MoneyEditorRequest {
+        case operation(MoneyOperation?, day: Day)
+        case balance
+
+        var isBalance: Bool {
+            if case .balance = self { return true }
+            return false
+        }
     }
 
     private var attachmentListOwner: SavedMaterialOwner? {
@@ -234,8 +239,13 @@ struct ManagerView: View {
                     }, done: finishEditor)
                 }
                 if showingEditor, let moneyEditor {
-                    MoneyEditorView(store: store.money, operation: moneyEditor.operation, defaultDay: moneyEditor.day,
-                                    today: store.today, saved: moneySaved, close: finishEditor)
+                    switch moneyEditor {
+                    case let .operation(operation, day):
+                        MoneyEditorView(store: store.money, operation: operation, defaultDay: day,
+                                        today: store.today, saved: moneySaved, close: finishEditor)
+                    case .balance:
+                        MoneyBalanceEditorView(store: store.money, close: finishEditor)
+                    }
                 }
                 if showingEditor, textAttachmentRequest == nil, weekCreation == nil, recordEditor == nil, moneyEditor == nil {
                     EditorView(
@@ -335,6 +345,7 @@ struct ManagerView: View {
                     .accessibilityHidden(section != .records || showsFirstSteps)
                 MoneyPanelView(store: store.money, today: store.today, canMutate: canApplyMoneyHandoff && section == .money,
                     add: { openMoneyEditor(nil) }, edit: openMoneyEditor,
+                    editBalance: openMoneyBalanceEditor, editingBalance: moneyEditor?.isBalance == true,
                     historicalOperationID: historicalOperationID, openHistoricalDay: { openMoneyDesktop(on: $0) },
                     dismissals: moneyHandoff?.leavingPanel.eraseToAnyPublisher())
                     .opacity(section == .money && !showsFirstSteps ? 1 : 0)
@@ -1175,7 +1186,13 @@ struct ManagerView: View {
 
     private func beginMoneyEditor(_ operation: MoneyOperation?) {
         guard canSelectSection, store.money.canMutate, editorSession.beginPanelEditor() else { return }
-        moneyEditor = MoneyEditorRequest(operation: operation, day: operation?.day ?? store.today)
+        moneyEditor = .operation(operation, day: operation?.day ?? store.today)
+    }
+
+    private func openMoneyBalanceEditor() {
+        guard section == .money, !listScreenCovered, !showsFirstSteps, canSelectSection,
+              store.money.canMutate, editorSession.beginPanelEditor() else { return }
+        moneyEditor = .balance
     }
 
     private func moneySaved(_ operation: MoneyOperation) {

@@ -457,10 +457,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyTodayHeading" = "Today in Money";
-"whatsNew.moneyTodayText" = "Expenses and income share one ruble scale. Select a segment or a transaction amount to highlight the matching pair.";
-"whatsNew.moneyHistoryDatesHeading" = "Transactions for the whole month";
-"whatsNew.moneyHistoryDatesText" = "Choose a month in History to see its transactions grouped by date in the right pane. Expand a date to view its transactions.";
+"whatsNew.moneyBalanceHeading" = "Current balance in Money";
+"whatsNew.moneyBalanceText" = "Enter how much money you have. New expenses and income update the balance in both windows. Use the pencil to adjust it.";
+"whatsNew.moneyTodayHeading" = "Today on busy days";
+"whatsNew.moneyTodayText" = "With 13 or more transactions, the chart shows the total amount and count for spending and income. All transactions remain available on the right.";
+"whatsNew.moneyHistoryDatesHeading" = "Daily totals for the month";
+"whatsNew.moneyHistoryDatesText" = "Choose a month in History to see how much you spent and received each day. To view or edit a transaction, switch to Income and expenses and choose its date.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
@@ -533,7 +535,7 @@
 "onboarding.help.money.message" = "Open Money and click + in the mini panel or Add Transaction in the main window. Choose Expense or Income, enter the amount and date, and save. To make a change, click the pencil next to the transaction. To delete it, click the trash icon and confirm.";
 "onboarding.help.money.title" = "Add or Correct a Transaction";
 "onboarding.help.moneyChart.keywords" = "money spending spent chart graph week month year history";
-"onboarding.help.moneyChart.message" = "In Money, Today shows individual amounts on a shared scale. Select a day on the chart for other periods. For 12 months, select a month first. In History, select a month, close Help, then expand a date to see its transactions.";
+"onboarding.help.moneyChart.message" = "In Money, History shows daily totals for the selected month. To view or edit a transaction, switch to Income and expenses and choose its date. Today shows individual amounts for up to 12 transactions. With 13 or more, it shows totals and counts. The full list stays in the day pane. For the 12-month chart, select a month first.";
 "onboarding.help.moneyChart.title" = "See Spending for a Day";
 "onboarding.help.moneyReport.keywords" = "money spending statement export totals file PDF";
 "onboarding.help.moneyReport.message" = "Open Money in the main window, click PDF Report, and select a month. Click Save PDF… and choose where to save the file with that month’s totals and transactions.";
@@ -574,7 +576,17 @@
 "money.spent" = "Spent";
 "money.received" = "Received";
 "money.balance" = "Difference for the period";
+"money.balance.current" = "Current balance";
+"money.balance.set" = "Set balance…";
+"money.balance.adjust" = "Adjust balance…";
+"money.balance.setTitle" = "Set Balance";
+"money.balance.adjustTitle" = "Adjust Balance";
+"money.balance.setMessage" = "Enter what you have in total. New expenses and income will update this balance.";
+"money.balance.adjustMessage" = "Enter what you actually have now. New transactions will update this amount.";
+"money.balance.amount" = "Amount you have now";
+"money.balance.invalid" = "Enter a valid amount with up to two decimal places.";
 "money.spentToday" = "Spent today";
+"money.receivedToday" = "Received today";
 "money.add" = "Add Transaction";
 "money.edit" = "Edit Transaction";
 "money.editNamed" = "Edit %1$@, %2$@";
@@ -609,7 +621,7 @@
 "money.history.expenses" = "Expenses";
 "money.history.income" = "Income";
 "money.history.emptySeries" = "Show expenses or income";
-"money.history.operationsInMonth" = "Transactions in %1$@";
+"money.history.byDay" = "%1$@ by day";
 "money.history.emptyMonth" = "No transactions for this month yet.";
 "money.chart.flowByDay" = "Daily income and expenses";
 "money.chart.flowByMonth" = "Monthly income and expenses";

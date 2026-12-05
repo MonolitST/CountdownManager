@@ -67,23 +67,53 @@ package enum MoneyAmount {
     }
 
     package static func parse(_ text: String) -> Int64? {
+        guard let amount = parseMinorUnits(text), (1...maximum).contains(amount) else { return nil }
+        return amount
+    }
+
+    package static func permitsBalanceDraft(_ text: String) -> Bool {
+        permitsDraft(String(stripSign(text.trimmingCharacters(in: .whitespaces)).digits))
+    }
+
+    package static func parseBalance(_ text: String) -> Int64? {
+        parseMinorUnits(text, signed: true)
+    }
+
+    private static func parseMinorUnits(_ text: String, signed: Bool = false) -> Int64? {
         var value = text.trimmingCharacters(in: .whitespaces)
+        let sign = signed ? stripSign(value) : (negative: false, digits: value[...])
+        value = String(sign.digits)
         if value.hasPrefix(".") || value.hasPrefix(",") { value = "0" + value }
         guard matches(value, pattern: #"\A(?:[0-9]+|[0-9]{1,3}(?:[ \u00a0\u202f][0-9]{3})+)(?:[.,][0-9]{1,2})?\z"#) else {
             return nil
         }
         let digits = value.filter { !$0.isWhitespace }
         let parts = digits.split(omittingEmptySubsequences: false) { $0 == "." || $0 == "," }
-        guard let whole = parts.first, let rubles = Int64(whole), rubles <= maximum / 100 else { return nil }
+        guard let whole = parts.first else { return nil }
         let fraction = parts.count == 1 ? "" : String(parts[1])
-        guard let kopecks = Int64(fraction.padding(toLength: 2, withPad: "0", startingAt: 0)) else { return nil }
-        let total = rubles * 100 + kopecks
-        return (1...maximum).contains(total) ? total : nil
+        let minorUnits = whole + fraction.padding(toLength: 2, withPad: "0", startingAt: 0)
+        return Int64((sign.negative ? "-" : "") + minorUnits)
+    }
+
+    private static func stripSign(_ text: String) -> (negative: Bool, digits: Substring) {
+        let negative = text.first == "-" || text.first == "−"
+        return (negative, negative ? text.dropFirst() : text[...])
     }
 
     package static func format(_ minorUnits: Int64, locale: Locale) -> String {
         let fractionalDigits = minorUnits.isMultiple(of: 100) ? 0 : 2
-        return (Decimal(minorUnits) / 100).formatted(
+        return formatCurrency(Decimal(minorUnits) / 100, fractionalDigits: fractionalDigits, locale: locale)
+    }
+
+    package static func formatBalance(_ minorUnits: Decimal, locale: Locale) -> String {
+        var rubles = minorUnits / 100
+        var whole = Decimal()
+        NSDecimalRound(&whole, &rubles, 0, .down)
+        return formatCurrency(rubles, fractionalDigits: rubles == whole ? 0 : 2, locale: locale)
+    }
+
+    private static func formatCurrency(_ rubles: Decimal, fractionalDigits: Int, locale: Locale) -> String {
+        rubles.formatted(
             .currency(code: "RUB").precision(.fractionLength(fractionalDigits)).locale(locale)
         )
     }
@@ -187,13 +217,12 @@ package enum MoneyLedger {
     ) -> [(day: Day, totals: MoneyTotals)] {
         guard first <= last else { return [] }
         let count = last.days(from: first, calendar: ledgerCalendar) + 1
-        var totals = Array(repeating: MoneyTotals([]), count: count)
+        var totals: [Day: MoneyTotals] = [:]
         for operation in operations where first <= operation.day && operation.day <= last {
-            let index = operation.day.days(from: first, calendar: ledgerCalendar)
-            totals[index].add(operation)
+            totals[operation.day, default: MoneyTotals([])].add(operation)
         }
-        return totals.enumerated().compactMap { offset, value in
-            adjacentDay(first, by: offset).map { ($0, value) }
+        return (0..<count).compactMap { offset in
+            adjacentDay(first, by: offset).map { ($0, totals[$0] ?? MoneyTotals([])) }
         }
     }
 
@@ -204,8 +233,9 @@ package enum MoneyLedger {
     ) -> [(month: MoneyMonth, totals: MoneyTotals)] {
         let last = MoneyMonth(today)
         guard first <= last else { return [] }
+        let start = first.firstDay
         var totals: [MoneyMonth: MoneyTotals] = [:]
-        for operation in operations where first.firstDay <= operation.day && operation.day <= today {
+        for operation in operations where start <= operation.day && operation.day <= today {
             totals[MoneyMonth(operation.day), default: MoneyTotals([])].add(operation)
         }
         var result: [(MoneyMonth, MoneyTotals)] = []
@@ -227,57 +257,143 @@ package enum MoneyLedger {
     }
 }
 
+package struct MoneyJournal: Sendable {
+    package let operations: [MoneyOperation]
+    package let currentBalance: Decimal?
+
+    package init(operations: [MoneyOperation] = [], currentBalance: Decimal? = nil) {
+        self.operations = operations
+        self.currentBalance = currentBalance
+    }
+}
+
+private struct MoneyBalanceCheckpoint: Codable {
+    let amount: Int64
+    let day: Day
+    let reconciledOperationIDs: [UUID]
+
+    func balance(for operations: [MoneyOperation]) -> Decimal {
+        let reconciled = Set(reconciledOperationIDs)
+        // Aggregate minor units exactly, including totals outside the range of a single stored amount.
+        var total = Decimal(amount)
+        for operation in operations where operation.day >= day && !reconciled.contains(operation.id) {
+            let amount = Decimal(operation.amount)
+            switch operation.kind {
+            case .expense: total -= amount
+            case .income: total += amount
+            }
+        }
+        return total
+    }
+}
+
 package actor MoneyRepository {
+    private struct Snapshot: Equatable {
+        var operations: Data?
+        var balance: Data?
+    }
+
+    private struct LoadedJournal {
+        var files: Snapshot
+        var operationIDs: [UUID]
+        var checkpoint: MoneyBalanceCheckpoint?
+    }
+
     private let fileURL: URL
-    private var loaded = false
-    private var durableBytes: Data?
+    private let balanceURL: URL
+    private var durable: LoadedJournal?
 
     package init(fileURL: URL) {
         self.fileURL = fileURL
+        let name = fileURL.deletingPathExtension().lastPathComponent
+        balanceURL = fileURL.deletingLastPathComponent().appendingPathComponent("\(name)-balance.json")
     }
 
     package func load() throws -> [MoneyOperation] {
-        loaded = false
-        let bytes = try currentBytes()
-        let operations = try bytes.map { try JSONDecoder().decode([MoneyOperation].self, from: $0) } ?? []
-        try validateIdentities(operations)
-        durableBytes = bytes
-        loaded = true
-        return operations
+        try loadJournal().operations
     }
 
-    package func save(_ operations: [MoneyOperation]) throws {
-        guard loaded else { throw MoneyLedgerError.unavailable }
-        try validateIdentities(operations)
+    package func loadJournal() throws -> MoneyJournal {
+        durable = nil
+        let files = try readLockedSnapshot()
+        let operations = try files.operations.map { try JSONDecoder().decode([MoneyOperation].self, from: $0) } ?? []
+        let ids = try validatedIDs(operations)
+        let checkpoint = try files.balance.map { try JSONDecoder().decode(MoneyBalanceCheckpoint.self, from: $0) }
+        let currentBalance = checkpoint?.balance(for: operations)
+        durable = LoadedJournal(files: files, operationIDs: ids, checkpoint: checkpoint)
+        return MoneyJournal(operations: operations, currentBalance: currentBalance)
+    }
+
+    @discardableResult
+    package func save(_ operations: [MoneyOperation]) throws -> Decimal? {
+        guard var saved = durable else { throw MoneyLedgerError.unavailable }
+        let ids = try validatedIDs(operations)
+        let currentBalance = saved.checkpoint?.balance(for: operations)
+        let data = try makeEncoder().encode(operations)
+        try replaceFile(at: fileURL, with: data, replacing: saved.files)
+        saved.files.operations = data
+        saved.operationIDs = ids
+        durable = saved
+        return currentBalance
+    }
+
+    package func saveBalance(_ amount: Int64, on day: Day) throws {
+        guard var saved = durable else { throw MoneyLedgerError.unavailable }
+        guard (1...9999).contains(day.year) else { throw MoneyLedgerError.date }
+        // Every saved entry predates reconciliation, even if its recorded date is corrected later.
+        let checkpoint = MoneyBalanceCheckpoint(amount: amount, day: day, reconciledOperationIDs: saved.operationIDs)
+        let data = try makeEncoder().encode(checkpoint)
+        try replaceFile(at: balanceURL, with: data, replacing: saved.files)
+        saved.files.balance = data
+        saved.checkpoint = checkpoint
+        durable = saved
+    }
+
+    private func makeEncoder() -> JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let data = try encoder.encode(operations)
-        let directory = fileURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let directoryDescriptor = try lock(directory)
-        defer { close(directoryDescriptor) }
-
-        let current: Data?
-        do {
-            current = try currentBytes()
-        } catch {
-            loaded = false
-            throw MoneyLedgerError.unavailable
-        }
-        guard current == durableBytes else {
-            loaded = false
-            throw MoneyLedgerError.snapshotChanged
-        }
-        try data.write(to: fileURL, options: .atomic)
-        durableBytes = data
+        return encoder
     }
 
-    private func lock(_ directory: URL) throws -> Int32 {
+    private func readLockedSnapshot() throws -> Snapshot {
+        let directory = fileURL.deletingLastPathComponent()
+        let descriptor: Int32
+        do {
+            descriptor = try lock(directory, mode: LOCK_SH)
+        } catch let error as POSIXError where error.code == .ENOENT {
+            return Snapshot()
+        }
+        defer { close(descriptor) }
+        return try currentSnapshot()
+    }
+
+    private func replaceFile(at destination: URL, with data: Data, replacing expected: Snapshot) throws {
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directoryDescriptor = try lock(directory, mode: LOCK_EX)
+        defer { close(directoryDescriptor) }
+
+        let current: Snapshot
+        do {
+            current = try currentSnapshot()
+        } catch {
+            durable = nil
+            throw MoneyLedgerError.unavailable
+        }
+        guard current == expected else {
+            durable = nil
+            throw MoneyLedgerError.snapshotChanged
+        }
+        // Each logical write replaces only one file, with the other file locked at its reviewed revision.
+        try data.write(to: destination, options: .atomic)
+    }
+
+    private func lock(_ directory: URL, mode: Int32) throws -> Int32 {
         // An atomic replacement changes the file inode. Cooperating writers lock the
         // containing directory instead, without creating a separate lock file.
         let descriptor = open(directory.path, O_RDONLY | O_DIRECTORY | O_CLOEXEC)
         guard descriptor >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
-        while flock(descriptor, LOCK_EX) != 0 {
+        while flock(descriptor, mode) != 0 {
             let failure = errno
             if failure == EINTR { continue }
             close(descriptor)
@@ -286,11 +402,17 @@ package actor MoneyRepository {
         return descriptor
     }
 
-    private func validateIdentities(_ operations: [MoneyOperation]) throws {
-        guard Set(operations.map(\.id)).count == operations.count else { throw MoneyLedgerError.duplicateOperation }
+    private func validatedIDs(_ operations: [MoneyOperation]) throws -> [UUID] {
+        let ids = operations.map(\.id)
+        guard Set(ids).count == ids.count else { throw MoneyLedgerError.duplicateOperation }
+        return ids
     }
 
-    private func currentBytes() throws -> Data? {
+    private func currentSnapshot() throws -> Snapshot {
+        try Snapshot(operations: currentBytes(at: fileURL), balance: currentBytes(at: balanceURL))
+    }
+
+    private func currentBytes(at fileURL: URL) throws -> Data? {
         let attributes: [FileAttributeKey: Any]
         do {
             attributes = try FileManager.default.attributesOfItem(atPath: fileURL.path)

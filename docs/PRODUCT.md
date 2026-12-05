@@ -13,8 +13,9 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.35.0 uses the read-only `What’s New` / `Что нового` screen to describe Today’s
-shared ruble scale and the date groups for the selected month in History. The release-help window
+Release 1.36.0 uses the read-only `What’s New` / `Что нового` screen to describe the shared
+current balance in Money, daily totals for the selected month in History, and the chart summary
+for days with 13 or more transactions in Today. The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
 command. A later release follows the normal update behaviour.
@@ -354,10 +355,26 @@ date no later than today and an optional label of up to 80 characters. A comma o
 accepted as the decimal separator. Letters and invalid pasted amounts do not replace the
 current field value. Explicit Save applies the operation and Cancel preserves the journal.
 
-The mini-panel keeps its timer and standard footer. The Money overview shows today's spending,
-income and operations. Adding starts with today's date and the amount field focused. A saved
-historical operation can be opened on its recorded day in the desktop. The standard
-window button opens or brings forward Money; the desktop footer returns to the mini-panel.
+**Current balance** is the same on both surfaces and independent of the selected day, month,
+period and chart mode. With no balance set, Money offers **Set balance**. Enter one actual amount
+for the money you track. Zero is a set balance. The pencil labeled **Adjust balance** opens the same
+editor to record a new actual amount. Save applies the amount across both surfaces. Cancel, a failed write and
+browsing charts leave the last saved balance intact. Setting or adjusting the balance does not
+create an expense or income, and has no effect on charts, period totals or PDF reports.
+After closing the balance editor, keyboard focus returns to the balance action on its surface.
+
+The entered amount already covers operations saved at that point. A newly recorded expense or
+income affects it when dated on or after the day the balance was set. Correcting or deleting
+an operation that affects the balance recalculates it from the saved journal. Moving such an
+operation to a date before that day removes its effect. Operations already saved when the
+actual balance was entered remain covered by the entered amount, including after an edit.
+All saved operations are available in the journal and period totals.
+
+The mini-panel keeps its timer and standard footer. The Money overview shows the current balance
+above today's spending, income and operations. Adding starts with today's date and the amount
+field focused. A saved historical operation can be opened in the desktop's **Income and expenses**
+day inspector on its recorded day. The standard window button opens or brings forward Money.
+The desktop footer returns to the mini-panel.
 The desktop opens new operations on the selected day.
 
 Both lists show a pencil and trash button. Inline confirmation names the saved operation with
@@ -369,12 +386,16 @@ so its error remains available.
 
 The desktop reports expenses, income and their difference for Today, the last 7 or 30 calendar
 days, or the last 12 calendar months including the current partial month. In **Today**, two
-horizontal bars show what was spent and what came in on one zero-based ruble scale. Each saved
-operation has a directly visible signed amount. A saved label is shown when present.
+horizontal bars show what was spent and what came in on one zero-based ruble scale. With up to
+12 operations that day, each saved operation has a directly visible signed amount and its label
+when present.
 Hovering or clicking a segment or amount highlights its counterpart. The amount controls offer
 the same selection with the keyboard. Thin marks represent operations too small for a separate
 segment at the current scale. Selection opens today's operations in the right pane. Browsing the
-chart does not write to the journal.
+chart does not write to the journal. From 13 operations, the bars show the exact totals and the
+operation count for each type. The day inspector keeps the complete editable list and shows its count
+for days with 13 or more operations. A nonzero total that is smaller than one display pixel is
+represented by a thin mark.
 
 For 7 days, 30 days and 12 months, **Income and expenses** displays expense bars above income bars,
 sharing one date axis. Each row has its own ruble scale.
@@ -391,19 +412,17 @@ month has a point, including zero months and the current month through today. Th
 range is **All**. **3 mo.** and **6 mo.** include the current month and the preceding months
 within available history. The chart shows the selected month's exact totals for visible lines.
 
-Clicking a point or moving with the arrow keys updates the selected month. The right pane lists
-all saved operations for that month, grouped by date with the latest date first. Date groups
-start collapsed when the month changes. Open a date to see individual operations and their existing
-edit and delete actions. An empty month shows an empty state. Choosing the same month, changing
-visible lines or changing a range that still includes the selected month preserves its open groups.
-A short range that excludes the selection moves to the current month. An explicit handoff to
-a saved day in the mini-panel opens that day’s group in History, including when it is outside the
-short range. The daily view keeps its date controls. Chart input ends active date editing.
+Clicking a point or moving with the arrow keys updates the selected month. The right pane shows
+one read-only row for each date with saved operations, latest first. Each row shows the date,
+total spending and total income, including zero for an absent side. Line visibility controls apply
+to the chart. An empty month shows an empty state. A short range that excludes the selection moves
+to the current month. To review or edit individual operations, select **Income and expenses** and
+choose their date in the day inspector. Chart input ends active date editing.
 
 The divider between the chart and day details has the same 12-point drag target and
 horizontal resize cursor as the other desktop sections. In Money, desktop Help and First Steps
 occupy the right pane. The chart controls stay available on the left. Closing
-guidance restores the selected day’s operations or the month’s date groups in the same pane.
+guidance restores the selected day’s operations or the month’s daily sums in the same pane.
 
 **PDF Report** selects a calendar month and exports its expenses, income, difference and
 operations ordered by date to a user-selected local file. The current month runs through
@@ -1290,10 +1309,12 @@ Undated records are stored in the sibling `records.json` with their app-managed 
 `RecordAttachments`. A record write leaves the event file untouched. The event store and its
 existing attachment directory remain readable by versions that predate records.
 
-Money operations are stored in the sibling `money.json`. Writes replace that journal
-atomically and publish their result only after persistence succeeds. A missing file starts
-an empty journal. An unreadable or conflicting journal remains unavailable for mutation until
-it can be read again. Money data is excluded from diagnostics.
+Money operations are stored in the sibling `money.json`. The optional `money-balance.json` stores
+the last actual balance and its reference point for the calculation. Back up both files together
+when a balance is configured. Each write replaces one file atomically and publishes its result
+only after persistence succeeds. A missing journal starts empty and a missing balance starts unset.
+Unreadable or conflicting saved data must remain protected until it can be read again. Money data
+is excluded from diagnostics.
 
 Attachment metadata is stored with its event; file bytes are stored separately under the sibling
 `Attachments` directory. Legacy JSON without `attachments` decodes as an empty collection, and

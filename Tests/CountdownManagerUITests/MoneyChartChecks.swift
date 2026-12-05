@@ -73,10 +73,19 @@ private func testMoneyTodayBreakdown() throws {
     precondition(empty.totals == MoneyTotals([]))
     precondition(MoneyOperation.Kind.allCases.allSatisfy { empty.segments(for: $0).isEmpty })
 
+    let twelve = try (0..<12).map { _ in try MoneyOperation(kind: .expense, day: day, amount: 1) }
+    let itemized = MoneyTodayBreakdown(operations: twelve)
+    precondition(!itemized.showsSummary && itemized.segments(for: .expense).map(\.id) == twelve.map(\.id))
+    let summary = MoneyTodayBreakdown(operations: twelve + [arrival])
+    precondition(summary.showsSummary && summary.count(for: .expense) == 12 && summary.count(for: .income) == 1)
+    precondition(MoneyOperation.Kind.allCases.allSatisfy { summary.segments(for: $0).isEmpty })
+    precondition(summary.summaryBarWidth(for: .expense, trackWidth: 360, pixelWidth: 0.5) == 0.5)
+    precondition(summary.summaryBarWidth(for: .income, trackWidth: 360, pixelWidth: 0.5)
+                 == CGFloat(summary.scale.fraction(for: arrival.amount)) * 360)
     let many = try (0..<120).map { _ in try MoneyOperation(kind: .expense, day: day, amount: 1) }
     let manyBreakdown = MoneyTodayBreakdown(operations: many)
-    let segments = manyBreakdown.segments(for: .expense)
-    precondition(segments.map(\.id) == many.map(\.id) && segments.count == 120)
-    precondition(segments.last?.end == manyBreakdown.scale.fraction(for: 120))
-    print("PASS Money Today: exact signed-lane inputs, source labels and identities, shared geometry, small markers, empty and many operations")
+    precondition(manyBreakdown.showsSummary && manyBreakdown.totals.expenses == 120)
+    precondition(manyBreakdown.count(for: .expense) == 120 && manyBreakdown.segments(for: .expense).isEmpty)
+    precondition(manyBreakdown.count(for: .income) == 0 && manyBreakdown.summaryBarWidth(for: .income, trackWidth: 360, pixelWidth: 0.5) == 0)
+    print("PASS Money Today: exact signed totals, shared scale, small markers and a bounded itemized view")
 }

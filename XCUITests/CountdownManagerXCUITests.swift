@@ -406,7 +406,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: moneyURL), bytes)
     }
 
-    func testMoneyMonthlyHistoryDisclosesDaysAndSupportsKeyboardNavigation() throws {
+    func testMoneyMonthlyHistoryShowsDailyTotalsAndSupportsKeyboardNavigation() throws {
         let calendar = Calendar(identifier: .gregorian)
         let today = calendar.startOfDay(for: .now)
         let currentMonth = try XCTUnwrap(calendar.dateInterval(of: .month, for: today)?.start)
@@ -433,8 +433,10 @@ final class CountdownManagerXCUITests: XCTestCase {
         let inspector = desktop.descendants(matching: .any)["desktop.money.history.inspector"].firstMatch
         let oldestEdit = desktop.buttons["desktop.money.edit.\(journal[2].id)"]
         let laterEdit = desktop.buttons["desktop.money.edit.\(journal[1].id)"]
-        let earlyGroup = desktop.descendants(matching: .any)["desktop.money.history.day.\(monthKey)-1"].firstMatch
-        let laterGroup = desktop.descendants(matching: .any)["desktop.money.history.day.\(dayKey)"].firstMatch
+        let earlyRow = "desktop.money.history.day.\(monthKey)-1"
+        let laterRow = "desktop.money.history.day.\(dayKey)"
+        let earlySummary = desktop.descendants(matching: .any)[earlyRow].firstMatch
+        let laterSummary = desktop.descendants(matching: .any)[laterRow].firstMatch
         let expenses = desktop.staticTexts["desktop.money.history.selected.expenses"]
         let income = desktop.staticTexts["desktop.money.history.selected.income"]
 
@@ -451,25 +453,24 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(plot.waitForExistence(timeout: 3))
         XCTAssertTrue(inspector.exists)
         XCTAssertTrue(waitForAbsence(date))
-        XCTAssertTrue(laterGroup.waitForExistence(timeout: 3))
-        XCTAssertTrue(earlyGroup.exists)
+        XCTAssertTrue(laterSummary.waitForExistence(timeout: 3))
+        XCTAssertTrue(earlySummary.exists)
         XCTAssertFalse(oldestEdit.exists)
         XCTAssertFalse(laterEdit.exists)
         XCTAssertFalse(desktop.datePickers["desktop.money.day.picker"].exists)
         XCTAssertTrue(waitForValue(expenses, equals: moneyCurrency(0)))
         XCTAssertTrue(waitForValue(income, equals: moneyCurrency(16_450)))
-        laterGroup.click()
-        XCTAssertTrue(laterEdit.waitForExistence(timeout: 3))
+        assertMoneyHistoryDay(in: desktop, row: laterRow, spending: 0, income: 9_350)
+        assertMoneyHistoryDay(in: desktop, row: earlyRow, spending: 0, income: 7_100)
+        XCTAssertLessThan(laterSummary.frame.midY, earlySummary.frame.midY)
+        laterSummary.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        XCTAssertFalse(laterEdit.exists, "A summary row must not expand when clicked")
         XCTAssertFalse(oldestEdit.exists)
-        earlyGroup.click()
-        XCTAssertTrue(oldestEdit.waitForExistence(timeout: 3))
-        XCTAssertTrue(laterEdit.exists)
-        earlyGroup.click()
-        XCTAssertTrue(waitForAbsence(oldestEdit))
-        XCTAssertTrue(laterEdit.exists)
         flow.click()
         XCTAssertTrue(waitForValue(oldPoint, equals: oldAmounts))
         XCTAssertTrue(waitForValue(date, equals: oldDayLabel))
+        XCTAssertTrue(laterEdit.exists, "Cash flow still exposes editing for the selected day")
+        XCTAssertFalse(oldestEdit.exists)
         history.click()
         XCTAssertTrue(plot.waitForExistence(timeout: 3))
 
@@ -478,17 +479,16 @@ final class CountdownManagerXCUITests: XCTestCase {
         app.typeKey(.rightArrow, modifierFlags: [])
         let empty = desktop.staticTexts["desktop.money.history.inspector.empty"]
         XCTAssertTrue(empty.waitForExistence(timeout: 3))
-        XCTAssertFalse(laterGroup.exists)
+        XCTAssertFalse(laterSummary.exists)
         XCTAssertTrue(waitForValue(income, equals: moneyCurrency(0)))
         app.typeKey(.leftArrow, modifierFlags: [])
-        XCTAssertTrue(laterGroup.waitForExistence(timeout: 3))
+        XCTAssertTrue(laterSummary.waitForExistence(timeout: 3))
         XCTAssertFalse(laterEdit.exists)
         XCTAssertFalse(oldestEdit.exists)
         XCTAssertTrue(waitForValue(income, equals: moneyCurrency(16_450)))
-        laterGroup.click()
-        XCTAssertTrue(laterEdit.waitForExistence(timeout: 3))
         plot.coordinate(withNormalizedOffset: CGVector(dx: 0.5 / 8, dy: 0.5)).click()
-        XCTAssertTrue(laterEdit.exists, "Clicking the same month reset its expanded day")
+        assertMoneyHistoryDay(in: desktop, row: laterRow, spending: 0, income: 9_350)
+        XCTAssertFalse(laterEdit.exists)
 
         let expenseSeries = desktop.buttons["desktop.money.history.expenses"]
         let incomeSeries = desktop.buttons["desktop.money.history.income"]
@@ -507,12 +507,20 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(waitForValue(income, equals: moneyCurrency(0)))
         let todayDay = moneyDayFields(for: today)
         let todayKey = "\(todayDay["year", default: 0])-\(todayDay["month", default: 0])-\(todayDay["day", default: 0])"
-        XCTAssertTrue(desktop.descendants(matching: .any)["desktop.money.history.day.\(todayKey)"].exists)
+        assertMoneyHistoryDay(in: desktop, row: "desktop.money.history.day.\(todayKey)", spending: 14_000, income: 0)
         XCTAssertFalse(desktop.buttons["desktop.money.edit.\(journal[0].id)"].exists)
         XCTAssertEqual(try Data(contentsOf: moneyURL), bytes)
     }
 
-    func testMoneyHistoricalMiniHandoffReopensTheRequestedHistoryDayOnce() throws {
+    private func assertMoneyHistoryDay(in desktop: XCUIElement, row: String, spending: Int, income: Int) {
+        XCTAssertFalse(desktop.buttons[row].exists, "A History summary cannot be a button")
+        let spent = desktop.staticTexts[row + ".spent"]
+        let received = desktop.staticTexts[row + ".received"]
+        XCTAssertTrue(waitForValue(spent, equals: moneyCurrency(spending)))
+        XCTAssertTrue(waitForValue(received, equals: moneyCurrency(income)))
+    }
+
+    func testMoneyHistoricalMiniHandoffOpensCashFlowDayWithoutReplayingRequest() throws {
         let calendar = Calendar(identifier: .gregorian)
         let today = calendar.startOfDay(for: .now)
         let currentMonth = try XCTUnwrap(calendar.dateInterval(of: .month, for: today)?.start)
@@ -539,8 +547,11 @@ final class CountdownManagerXCUITests: XCTestCase {
         let desktop = launchDesktopMoney()
         let panel = app.windows["main.panel"]
         let history = desktop.radioButtons["История"]
-        let group = desktop.buttons["desktop.money.history.day.\(dayKey)"]
-        let newestGroup = desktop.buttons["desktop.money.history.day.\(newestKey)"]
+        let date = desktop.staticTexts["desktop.money.day.date"]
+        let dateFormat = Date.FormatStyle(locale: Locale(identifier: "ru_RU")).year().month(.wide).day()
+        let expectedDate = historicalDate.formatted(dateFormat)
+        let oldSummary = desktop.descendants(matching: .any)["desktop.money.history.day.\(dayKey)"].firstMatch
+        let newestSummary = desktop.descendants(matching: .any)["desktop.money.history.day.\(newestKey)"].firstMatch
         let existingEdit = desktop.buttons["desktop.money.edit.\(existing.id.uuidString)"]
         history.click()
         XCTAssertTrue(desktop.descendants(matching: .any)["desktop.money.history.inspector"].firstMatch.waitForExistence(timeout: 3))
@@ -551,24 +562,20 @@ final class CountdownManagerXCUITests: XCTestCase {
             panel, day: historicalDay, daysBackBeforeMonth: daysBackBeforeMonth, note: "743"
         )
         let firstEdit = desktop.buttons["desktop.money.edit.\(firstID)"]
-        XCTAssertTrue(group.waitForExistence(timeout: 4))
-        XCTAssertTrue(waitForValue(group, equals: "Раскрыто"), "The dated handoff must expand its group")
+        XCTAssertTrue(waitForValue(date, equals: expectedDate), "The dated handoff must select the saved date in cash flow")
         XCTAssertTrue(firstEdit.waitForExistence(timeout: 4))
-        XCTAssertTrue(firstEdit.isHittable, "Historical handoff must scroll to the offscreen operation")
+        XCTAssertTrue(firstEdit.isHittable, "The operation must be directly editable after historical handoff")
         XCTAssertTrue(existingEdit.exists)
-        group.click()
-        XCTAssertTrue(waitForAbsence(firstEdit))
 
         let afterFirstSave = try Data(contentsOf: moneyURL)
-        desktop.radioButtons["Поступления и расходы"].click()
         history.click()
-        XCTAssertTrue(newestGroup.waitForExistence(timeout: 3))
-        XCTAssertTrue(newestGroup.isHittable)
-        XCTAssertFalse(group.isHittable, "Recreating History must not replay the prior scroll")
+        XCTAssertTrue(newestSummary.waitForExistence(timeout: 3))
+        XCTAssertTrue(newestSummary.isHittable)
+        XCTAssertFalse(oldSummary.isHittable, "History starts with the latest days and does not replay a dated request")
         XCTAssertFalse(firstEdit.exists, "Recreating the History panel replayed an already handled day request")
         moneyMonkeyReturnToPanel(desktop: desktop, panel: panel)
         _ = openDesktopMoney(from: panel)
-        XCTAssertTrue(newestGroup.waitForExistence(timeout: 3))
+        XCTAssertTrue(newestSummary.waitForExistence(timeout: 3))
         XCTAssertFalse(firstEdit.exists, "An ordinary panel handoff replayed the earlier historical date")
         XCTAssertEqual(try Data(contentsOf: moneyURL), afterFirstSave)
 
@@ -577,11 +584,95 @@ final class CountdownManagerXCUITests: XCTestCase {
             panel, day: historicalDay, daysBackBeforeMonth: daysBackBeforeMonth, note: "744"
         )
         let secondEdit = desktop.buttons["desktop.money.edit.\(secondID)"]
+        XCTAssertTrue(waitForValue(date, equals: expectedDate))
         XCTAssertTrue(secondEdit.waitForExistence(timeout: 4), "A new request for the same civil date must reopen it")
         XCTAssertTrue(secondEdit.isHittable)
         XCTAssertTrue(firstEdit.exists)
         XCTAssertTrue(existingEdit.exists)
         XCTAssertEqual(try persistedMoney().count, original.count + 2)
+    }
+
+    func testMoneyDesktopUnsetBalanceOpensNativeEditorAndCancels() throws {
+        try configureMoneyDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let setBalance = desktop.buttons["desktop.money.balance.edit"]
+        let currentBalance = desktop.staticTexts["desktop.money.balance.current"]
+        let amount = app.textFields["money.balance.editor.amount"]
+        XCTAssertTrue(setBalance.waitForExistence(timeout: 3))
+        XCTAssertFalse(currentBalance.exists)
+        XCTAssertGreaterThanOrEqual(setBalance.frame.height, 44)
+        setBalance.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).click()
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        app.typeText("500")
+        XCTAssertTrue(waitForValue(amount, equals: "500"))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(amount))
+        XCTAssertFalse(currentBalance.exists)
+        XCTAssertTrue(setBalance.isEnabled)
+        XCTAssertTrue(desktop.radioButtons["История"].isEnabled)
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(amount.waitForExistence(timeout: 3), "Cancel restores keyboard focus to Set balance")
+        app.buttons["money.balance.editor.cancel"].click()
+        XCTAssertTrue(waitForAbsence(amount))
+    }
+
+    func testMoneyBalanceSetupAdjustmentAndRelaunchAcrossSurfaces() throws {
+        let panel = launchMiniMoney()
+        let miniEdit = panel.buttons["panel.money.balance.edit"]
+        let miniBalance = panel.staticTexts["panel.money.balance.current"]
+        let field = app.textFields["money.balance.editor.amount"]
+        let save = app.buttons["money.balance.editor.save"]
+        let cancel = app.buttons["money.balance.editor.cancel"]
+        XCTAssertTrue(miniEdit.waitForExistence(timeout: 3))
+        XCTAssertFalse(miniBalance.exists)
+        XCTAssertGreaterThanOrEqual(miniEdit.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(miniEdit.frame.height, 44)
+        miniEdit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.08)).click()
+        XCTAssertTrue(field.waitForExistence(timeout: 3), "The balance action needs a hit area beyond its title")
+        XCTAssertFalse(save.isEnabled)
+        app.typeText("500")
+        XCTAssertTrue(waitForValue(field, equals: "500"), "First input belongs to the focused native field")
+        save.click()
+        XCTAssertTrue(waitForValue(miniBalance, equals: moneyCurrency(50_000)))
+
+        panel.buttons["panel.money.add"].click()
+        let operationAmount = app.textFields["money.editor.amount"]
+        XCTAssertTrue(operationAmount.waitForExistence(timeout: 3))
+        app.typeText("51,25")
+        app.buttons["money.editor.save"].click()
+        XCTAssertTrue(waitForValue(miniBalance, equals: moneyCurrency(44_875)))
+        let journal = try Data(contentsOf: moneyURL)
+
+        let desktop = openDesktopMoney(from: panel)
+        let desktopBalance = desktop.staticTexts["desktop.money.balance.current"]
+        let desktopEdit = desktop.buttons["desktop.money.balance.edit"]
+        XCTAssertTrue(waitForValue(desktopBalance, equals: moneyCurrency(44_875)))
+        desktop.radioButtons["История"].click()
+        let history = desktop.descendants(matching: .any)["desktop.money.history.inspector"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 3))
+        XCTAssertTrue(waitForValue(desktopBalance, equals: moneyCurrency(44_875)))
+        XCTAssertGreaterThanOrEqual(desktopEdit.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(desktopEdit.frame.height, 44)
+        desktopEdit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).click()
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        replace(field, with: "3")
+        cancel.click()
+        XCTAssertTrue(waitForAbsence(field))
+        XCTAssertTrue(history.exists)
+        XCTAssertTrue(waitForValue(desktopBalance, equals: moneyCurrency(44_875)))
+        desktopEdit.click()
+        XCTAssertTrue(field.waitForExistence(timeout: 3))
+        replace(field, with: "0")
+        save.click()
+        XCTAssertTrue(waitForValue(desktopBalance, equals: moneyCurrency(0)))
+        moneyMonkeyReturnToPanel(desktop: desktop, panel: panel)
+        XCTAssertTrue(waitForValue(miniBalance, equals: moneyCurrency(0)))
+        XCTAssertEqual(try Data(contentsOf: moneyURL), journal)
+
+        app.terminate()
+        let relaunched = launchMiniMoney()
+        XCTAssertTrue(waitForValue(relaunched.staticTexts["panel.money.balance.current"], equals: moneyCurrency(0)))
+        XCTAssertEqual(try Data(contentsOf: moneyURL), journal)
     }
 
     private func saveHistoricalMoneyFromMini(

@@ -262,6 +262,9 @@ private struct UISmokeControlModifier: ViewModifier {
             || id.hasPrefix("panel.money.delete.") { return true }
         if id.hasPrefix("desktop.money.today.chart.operation.") || id.hasPrefix("desktop.money.today.chart.segment.")
             || id.hasPrefix("desktop.money.history.day.") { return true }
+        if ["desktop.money.balance.edit", "panel.money.balance.edit", "money.balance.editor.amount"].contains(id) {
+            return true
+        }
         if id.hasSuffix(".onboarding.help.topics") || id.hasSuffix(".onboarding.help.viewport")
             || id.hasSuffix(".onboarding.help.dismiss")
             || id.contains(".onboarding.help.topic.")

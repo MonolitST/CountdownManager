@@ -712,27 +712,40 @@ crash-cleanup guarantees. Persisted records keep the existing event schema.
 ## Money journal
 
 `CountdownCore/MoneyLedger.swift` owns operation validation, integer minor units, civil-date
-periods and aggregation. `MoneyStore` coordinates one application-owned journal through
-its isolated repository with atomic replacement and snapshot checking. When a UI action
-accepts a write, MoneyStore reserves it synchronously before scheduling persistence. Store supplies the
-journal path beside the existing event data, including under an isolated test home.
-The mini-panel and desktop observe the same MoneyStore and keep their own browsing state.
-The existing EventEditorSession retains exclusive editing and sheet ownership, and the
-AppDelegate performs surface handoff through the existing native window actions.
+periods and aggregation. `MoneyStore` coordinates the journal and current balance through
+the isolated `MoneyRepository`. The journal remains an array of operations in `money.json`.
+An optional sibling `money-balance.json` stores the last actual amount, civil date and identities
+of the operations already covered at that point. The displayed amount is derived in exact decimal
+minor units from that reference and the eligible saved operations, even when the sum exceeds the
+range of a single stored amount. It is independent of the desktop's chart selection.
+The repository checks both files under the same directory lock before replacing either one
+atomically. Operation writes replace only the journal. Setting or adjusting the balance replaces
+only its reference file. The loaded repository snapshot keeps validated operation identities
+with their durable bytes. Setting the balance reuses those identities, and a failed write
+cannot change the snapshot. MoneyStore reserves each accepted write synchronously and publishes the
+saved result after persistence. Store supplies the journal path beside existing event data,
+including under an isolated test home. Both Money surfaces observe the same MoneyStore.
+The existing EventEditorSession retains exclusive ownership across balance and operation
+editors. AppDelegate performs surface handoff through the existing native window actions.
 
-The desktop derives the period views from saved operations. `MoneyTodayChart` lays out individual
-operations on a shared scale, with operation identity connecting chart selection and amount controls.
-The chart owns its transient highlight and does not mutate the journal. `MoneyMonthlyHistory`
+The desktop derives the period views from saved operations. `MoneyTodayBreakdown` provides Today's
+shared scale, exact totals and counts. It builds individual segments only for days with up to 12
+operations. On those days, `MoneyTodayChart` connects chart selection and amount controls by
+operation identity. The chart owns its transient highlight and does not mutate the journal.
+`MoneyMonthlyHistory`
 uses the ledger's civil-month buckets for the selected history range. The desktop owns the
 chart mode, shared selected day, range and line visibility. The AppKit plot receives pointer
 and keyboard input. The desktop window routes a pointer sequence directly to the plot when
 the native date editor hands off focus during the initial click. MoneyReport snapshots one
 calendar month and generates the PDF for the explicit save destination.
-History derives its inspector’s date groups from the selected civil month and saved operations.
-The day anchor remains available to the existing toolbar and day view. An explicit mini-panel
-handoff carries a saved date to the month inspector so it can open that group. Help and First
-Steps cover the inspector inside its existing split. The chart stays mounted and interactive,
-and the window retains the period and selection.
+History derives read-only daily spending and income totals from the selected civil month and
+saved operations. The ledger accumulates by civil day before filling the chart's date range.
+The selected day remains available to the toolbar and the day inspector.
+A mini-panel handoff with a saved date opens the Income and expenses inspector on that day.
+Help and First Steps cover the inspector inside its existing split. The chart stays mounted and
+interactive, and the window retains the period and selection.
+Each Money surface owns its pending balance focus return so a journal reload can temporarily
+replace the balance heading without losing the request.
 
 ## Keep-awake state
 

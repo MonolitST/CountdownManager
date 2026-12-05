@@ -55,7 +55,7 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Event-copy captures | `./verify.sh event-copy-capture <marked-output-directory>` | The focused copy scenario plus native Light/Dark/Increase Contrast images, manifest and retained tested app |
 | Undated records | `./verify.sh records` | Focused native record creation, scoped search, checklist, editing, and dated-event navigation using an isolated profile |
 | Record captures | `./verify.sh records-capture <marked-output-directory>` | The same focused scenario with native window and mini-panel captures, executable manifest and retained app |
-| Money journal | `./verify.sh money` | Isolated native mini-panel amount input, add and row deletion, desktop handoff, annual drill-down and report sheet |
+| Money journal | `./verify.sh money` | Isolated native balance setup and adjustment, read-only daily history, operation editor, handoff, annual drill-down and report sheet |
 | Money captures | `./verify.sh money-capture <marked-output-directory>` | The same scenario with current native Light/Dark and contrast captures, and executable provenance |
 | Inline deletion | `./verify.sh deletion` | Isolated desktop and shared-editor confirmations, named targets, settled layout, Escape, draft preservation and durable explicit record deletion |
 | Inline deletion captures | `./verify.sh deletion-capture <marked-output-directory>` | The same focused scenario with native Light/Dark captures and executable provenance |
@@ -755,12 +755,22 @@ and [Testing Agent Skills Systematically with Evals](https://developers.openai.c
 ### Money journal
 
 CoreChecks covers exact cents, civil-date buckets, conflicting writers and safe replacement.
-UIChecks exercises stale edits and deletions, missing or unreadable data, chart scales, and
-month selection and pagination in the PDF renderer. `./verify.sh money-capture` uses a fresh
-native profile and captures both surfaces. It checks the first panel state, a real click on
-mini-panel trash, recovery without loss of a draft, both handoff directions, report chooser
-cancel and neighboring section selection. It checks the 960 × 640 content floor before
-capturing the minimum desktop.
+The balance checks cover unset and zero, legacy journal bytes, cross-file conflicts, corrupt
+checkpoints and signed limits. UIChecks exercises stale edits and deletions, recalculation across
+the checkpoint date, adjustment, reopen and retry after a failed balance write. It also covers
+chart scales and month selection and pagination in the PDF renderer.
+
+`./verify.sh money-capture` uses a fresh native profile and captures both surfaces. It checks the
+unset mini-panel, edge clicks on the balance action in both windows, native amount focus,
+invalid input, Escape, Save, shared accrual and an adjustment to zero. Space must reopen the
+balance editor after cancellation in the desktop and in the mini-panel before and after setup.
+The configured-balance scenarios also introduce a valid conflicting checkpoint, retry the
+journal load, and check that Cancel preserves both the prior balance and keyboard access.
+The adjustment pencil has a 44 × 44 pt hit target on both surfaces. At an extreme balance
+the scenario checks the single-line amount and clicks the moved pencil at its edge. It also checks a click on
+mini-panel trash, operation draft recovery, both handoff directions, report chooser cancel and
+neighboring section selection. It checks the 960 × 640 content floor before capturing the minimum
+desktop.
 For the income accent, inspect `mini-money` and `desktop-money-today` in Light and Dark,
 each with standard and increased contrast. The received totals and incoming row amount use
 green ink, and the outgoing rows retain neutral amounts and their signs. The expense-only
@@ -771,22 +781,31 @@ field and checks keyboard editing before leaving it through the period selector.
 The Today scenario checks the empty chart, expense-only and income-only lanes, and mixed
 operations with exact signed amounts and a common scale. It exercises linked operation
 highlights, verifies that chart browsing does not write the journal and inspects the chart
-at the desktop minimum size. The longer income and expenses periods check both rows and
+at the desktop minimum size. The dense Today scenario crosses the 12-operation boundary in both
+directions, clears the prior chart selection, and exercises a 100-operation day with two exact
+totals, counts and a compact card. The day inspector retains the editable list through its last
+operation. Capture the compact chart at standard and minimum window sizes.
+The longer income and expenses periods check both rows and
 their exact selected amounts across daily and monthly views, including the annual drill-down.
-The History scenario selects months from both lines, verifies exact monthly totals and the
-month's date groups, and checks 3-month, 6-month and all-history ranges. It opens two groups
-independently, confirms the exact saved operations, checks empty and current months, and
-returns from Help. It checks independent line visibility, restoration after hiding both
-lines and the day anchor when switching charts. It uses plot clicks and both arrow keys to
-change months. Inspect selected markers, their guide and the operations pane in Light and
-Dark, including at the desktop minimum size.
+The History scenario selects months from both lines, verifies exact monthly and daily totals,
+and checks 3-month, 6-month and all-history ranges. It checks empty and current months, returns
+from Help, and verifies the day anchor when switching charts. It uses plot clicks and both arrow
+keys to change months. Inspect selected markers, their guide and the daily summary in Light and
+Dark. The minimum desktop scenario uses large amounts to verify row insets and separation
+between date, spending and income cells. Use the full-window captures to check the fixed balance
+header, chart, inspector, timer where present, and footer together. Inspect standard and increased
+contrast independently. See Apple's [Layout](https://developer.apple.com/design/human-interface-guidelines/layout),
+[Buttons](https://developer.apple.com/design/human-interface-guidelines/buttons) and
+[Accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) guidance.
 The external desktop divider test hovers at both edges of the shared grip, checks the
 system cursor outside it and drags across the three sections. The desktop native smoke
 also checks split geometry and click routing around sheets.
 
 The Money XCUITests exercise ordinary keyboard and pointer input, persistent edits and the
 system Save panel. The chart scenario edits the native date segment before the first plot click
-and again after returning from the selected point.
+and again after returning from the selected point. The balance scenario checks setup, adjustment
+and relaunch across both surfaces. A dated mini-panel handoff opens the matching editable daily
+inspector, while History exposes static totals.
 The report scenario verifies the destination is inside its isolated home
 before choosing Save and checks the resulting PDF's text. The in-process scenario can
 observe the chooser and cancel it. It leaves the remote system Save action to XCUITest.

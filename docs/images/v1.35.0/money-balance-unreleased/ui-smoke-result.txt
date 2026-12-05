@@ -1,0 +1,19 @@
+DesktopSmoke
+✓ Unreadable-journal retry preserves the native draft
+✓ Mini balance has a real edge target, native field focus, validated input, Cancel and exact first save
+✓ Native mini-panel focus, numeric editing and precise save
+✓ Chart ends native date editing and the date field accepts keyboard input again
+✓ Native handoff, annual drill-down and report sheet
+✓ Visible mini trash, cancel, shared delete and neighboring sections
+✓ Today links pointer and keyboard selection, reflows at minimum width and leaves journal bytes unchanged
+✓ Today shows exact signed operations in empty, expense-only, income-only and mixed cases; small markers remain selectable
+✓ Today switches at 13 operations and keeps a 100-operation chart compact with exact totals and the editable day list
+✓ Independent spending and income scales retain both amounts across daily and annual navigation
+✓ Monthly history reads exact totals, handles empty months and independent series, follows native pointers and arrows, and reflows at minimum desktop size
+✓ Deleting the last operation in cash flow removes its History row, updates totals and preserves neighboring operations
+✓ Cancel restores balance action focus; native Space reopens its sheet
+✓ Cancel restores focus to the balance action in the mini-panel before and after setup
+✓ Balance conflict and Retry preserve the draft and return to the keyboard-operable pencil on both surfaces
+✓ Native desktop adjustment keeps History selection, supports Cancel and zero, and updates the mini without rewriting operations
+✓ The extreme balance fits one line below its independently clickable adjustment action
+PASS: 17/17

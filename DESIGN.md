@@ -282,15 +282,25 @@ starts the drag. The card's accessibility actions move it one position up or dow
 
 The Money section extends the existing segmented selector on both surfaces. The mini-panel
 keeps its 60-point timer strip, date header and fixed service footer. Its paper or graphite
-summary uses Georgia for today's spending and the ordinary compact creation button. The daily
-list scrolls below the summary and places the existing pencil and trash controls side by side.
+summary puts the current balance in Georgia above today's spending and income. The creation
+button stays in the summary and the daily list with pencil and trash controls scrolls below it.
+The desktop puts the same current balance across the window above chart and inspector. The
+first-entry action uses a labeled button. After setup, the standard pencil symbol sits beside
+the amount and shows the adjustment label on hover. At narrow widths with a long balance,
+the pencil sits beside the heading and the full amount uses a smaller single line below.
+Its 28-point focus outline sits inside a 44 × 44 pt click target. The mini-panel uses the
+existing editor surface and the desktop uses its native sheet. Amount input uses the native
+field chrome and keyboard focus.
 The desktop combines period totals and the spending chart with a day inspector. It uses
 terracotta for the selected period or point and keeps the selected point readable by label.
 Its native chart selector switches between the two-row cash flow chart and monthly History.
 In Today, a terracotta horizontal expense bar and sage-green income bar share a zero-based ruble
-scale. Directly labelled signed amounts identify the segments independently of color. Interaction
-highlights the segment and its amount together. Keyboard focus is shown with a tinted fill on the
-amount control. For the longer periods the cash flow chart aligns
+scale. For up to 12 operations, directly labelled signed amounts identify the segments independently
+of color. Interaction highlights the segment and its amount together, with a tinted keyboard focus
+fill on the amount control. For a day with 13 or more operations, use two solid bars with totals
+and subdued counts beside the lane headings. A nonzero aggregate smaller than a pixel uses a thin
+mark. The complete list and its count stay in the scrollable day inspector.
+For the longer periods the cash flow chart aligns
 terracotta expense bars above sage-green
 income bars on a common date axis. Each row names its own ruble scale and reports its exact
 selected amount. A shared date target spans both rows for click, focus and selection.
@@ -300,10 +310,10 @@ month uses a vertical guide and larger markers. A labelled toggle shows or hides
 line, and the scale stays stable while toggling. Exact visible-series amounts appear beside
 the selected month. Keep keyboard focus on the plot for arrow navigation and use the
 selected markers and date to show selection, with no blue outline around the plot.
-The History inspector shows a month heading and collapsed date groups, with only dates that
-have saved operations. Opening a date reveals the existing desktop operation rows and their actions.
-Keyboard focus on a date uses the same tinted fill family as other desktop disclosure controls.
-Keep a single scrolling area for the month’s operations inside the existing split.
+The History inspector shows a month heading and a scrollable daily summary. Date, spending and
+income are aligned in columns, with padding inside the rows and thin dividers between them.
+The rows are read-only. The day inspector in Income and expenses provides the existing individual
+operation rows and actions.
 Both surfaces use sage-green ink for incoming amounts and nonzero received totals.
 Operation signs and type labels distinguish income and expenses independently of color.
 The chart and day inspector have a thin resizable divider with the same pointer target and

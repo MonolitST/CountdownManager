@@ -257,13 +257,165 @@ struct MoneyEditorView: View {
     }
 }
 
+struct MoneyBalanceEditorView: View {
+    @ObservedObject var store: MoneyStore
+    let close: () -> Void
+    private let isAdjustment: Bool
+
+    @State private var amount: String
+    @State private var performingAction = false
+    @State private var rejectedPaste = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    init(store: MoneyStore, close: @escaping () -> Void) {
+        self.store = store
+        self.close = close
+        let currentBalance = store.currentBalance
+        isAdjustment = currentBalance != nil
+        _amount = State(initialValue: Self.initialAmount(currentBalance))
+    }
+
+    private static func initialAmount(_ currentBalance: Decimal?) -> String {
+        guard let currentBalance else { return "" }
+        let format = Decimal.FormatStyle(locale: AppText.language.locale)
+            .grouping(.never).precision(.fractionLength(0...2))
+        let text = (currentBalance / 100).formatted(format)
+        // The live total can exceed the supported checkpoint amount after adding transactions.
+        return MoneyAmount.parseBalance(text) == nil ? "" : text
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(isAdjustment ? AppText.string("money.balance.adjustTitle") : AppText.string("money.balance.setTitle"))
+                .font(.custom("Georgia", size: 21))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .frame(height: 49)
+                .accessibilityAddTraits(.isHeader)
+            Divider()
+            ScrollView {
+                fields
+                    .padding(16)
+            }
+            Divider()
+            HStack(spacing: 9) {
+                Spacer(minLength: 0)
+                Button(AppText.string("common.cancel"), action: cancel)
+                    .auroraSecondaryAction()
+                    .accessibilityIdentifier("money.balance.editor.cancel")
+                    .uiSmokeControl(id: "money.balance.editor.cancel", action: cancel)
+                    .disabled(performingAction)
+                Button(AppText.string("editor.save"), action: save)
+                    .auroraPrimaryAction()
+                    .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("money.balance.editor.save")
+                    .uiSmokeControl(id: "money.balance.editor.save", action: save)
+                    .disabled(!canSave)
+            }
+            .controlSize(.regular)
+            .padding(.horizontal, 16)
+            .frame(height: 58)
+        }
+        .background(AuroraPanelCanvas())
+        .onExitCommand(perform: cancel)
+        .onChange(of: amount) { _ in rejectedPaste = false }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("money.balance.editor")
+        .uiSmokeControl(id: "money.balance.editor")
+    }
+
+    private var fields: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(isAdjustment ? AppText.string("money.balance.adjustMessage") : AppText.string("money.balance.setMessage"))
+                .font(.system(size: 13))
+                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(AppText.string("money.balance.amount"))
+                    .font(.system(size: 12, weight: .medium))
+                    .accessibilityHidden(true)
+                HStack(spacing: 7) {
+                    MoneyAmountField(text: $amount, mode: .balance, submit: save, cancel: cancel,
+                                     rejectPaste: { rejectedPaste = true })
+                        .frame(height: 28)
+                        .uiSmokeControl(id: "money.balance.editor.amount", value: { amount })
+                    Text("₽")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .accessibilityHidden(true)
+                }
+                .disabled(performingAction || !store.canMutate)
+            }
+            if let error = errorMessage {
+                Text(error)
+                    .font(.caption)
+                    .foregroundStyle(Color(nsColor: .systemRed))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("money.balance.editor.error")
+                    .uiSmokeControl(id: "money.balance.editor.error", value: { error })
+            }
+            if store.isUnavailable {
+                let retry: () -> Void = { Task { await store.load() } }
+                Button(AppText.string("money.retry"), action: retry)
+                    .auroraSecondaryAction()
+                    .accessibilityIdentifier("money.balance.editor.retry")
+                    .uiSmokeControl(id: "money.balance.editor.retry", action: retry)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var errorMessage: String? {
+        if let error = store.error { return error }
+        if rejectedPaste { return AppText.string("money.balance.invalid") }
+        guard !amount.isEmpty, amount != "-", amount != "−", !amount.hasSuffix(","), !amount.hasSuffix("."),
+              MoneyAmount.parseBalance(amount) == nil else { return nil }
+        return AppText.string("money.balance.invalid")
+    }
+
+    private var canSave: Bool {
+        store.canMutate && !performingAction && MoneyAmount.parseBalance(amount) != nil
+    }
+
+    private func cancel() {
+        if !performingAction { close() }
+    }
+
+    private func save() {
+        guard canSave, let cents = MoneyAmount.parseBalance(amount), let write = store.setBalance(cents) else { return }
+        performingAction = true
+        Task { @MainActor in
+            let didSave = await write.value
+            performingAction = false
+            if didSave { close() }
+        }
+    }
+}
+
 private struct MoneyAmountField: NSViewRepresentable {
+    enum Mode {
+        case operation, balance
+
+        var identifier: String { self == .balance ? "money.balance.editor.amount" : "money.editor.amount" }
+        var label: String { self == .balance ? AppText.string("money.balance.amount") : AppText.string("money.amount") }
+
+        func permits(_ text: String) -> Bool {
+            self == .balance ? MoneyAmount.permitsBalanceDraft(text) : MoneyAmount.permitsDraft(text)
+        }
+
+        func parses(_ text: String) -> Bool {
+            self == .balance ? MoneyAmount.parseBalance(text) != nil : MoneyAmount.parse(text) != nil
+        }
+    }
+
     @Binding var text: String
+    var mode: Mode = .operation
     let submit: () -> Void
+    var cancel: (() -> Void)?
     let rejectPaste: () -> Void
     @Environment(\.isEnabled) private var isEnabled
 
-    func makeCoordinator() -> Coordinator { Coordinator(text: $text, submit: submit) }
+    func makeCoordinator() -> Coordinator { Coordinator(text: $text, submit: submit, cancel: cancel) }
 
     func makeNSView(context: Context) -> MoneyAmountTextField {
         let field = MoneyAmountTextField(frame: .zero)
@@ -276,17 +428,21 @@ private struct MoneyAmountField: NSViewRepresentable {
         field.isEditable = true
         field.isSelectable = true
         field.delegate = context.coordinator
-        field.setAccessibilityIdentifier("money.editor.amount")
+        field.setAccessibilityIdentifier(mode.identifier)
         return field
     }
 
     func updateNSView(_ field: MoneyAmountTextField, context: Context) {
         context.coordinator.text = $text
         context.coordinator.submit = submit
+        context.coordinator.cancel = cancel
         field.placeholderString = AppText.string("money.amountPlaceholder")
-        field.setAccessibilityLabel(AppText.string("money.amount"))
+        field.setAccessibilityLabel(mode.label)
         field.isEnabled = isEnabled
-        (field.cell as? MoneyAmountCell)?.rejectPaste = rejectPaste
+        if let cell = field.cell as? MoneyAmountCell {
+            cell.mode = mode
+            cell.rejectPaste = rejectPaste
+        }
         // While the field editor owns a selection, a SwiftUI refresh must leave it untouched.
         if field.currentEditor() == nil, field.stringValue != text { field.stringValue = text }
     }
@@ -294,10 +450,12 @@ private struct MoneyAmountField: NSViewRepresentable {
     final class Coordinator: NSObject, NSTextFieldDelegate {
         var text: Binding<String>
         var submit: () -> Void
+        var cancel: (() -> Void)?
 
-        init(text: Binding<String>, submit: @escaping () -> Void) {
+        init(text: Binding<String>, submit: @escaping () -> Void, cancel: (() -> Void)?) {
             self.text = text
             self.submit = submit
+            self.cancel = cancel
         }
 
         func controlTextDidChange(_ notification: Notification) {
@@ -307,9 +465,15 @@ private struct MoneyAmountField: NSViewRepresentable {
         }
 
         func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
-            submit()
-            return true
+            if selector == #selector(NSResponder.insertNewline(_:)) {
+                submit()
+                return true
+            }
+            if selector == #selector(NSResponder.cancelOperation(_:)), let cancel {
+                cancel()
+                return true
+            }
+            return false
         }
     }
 }
@@ -329,6 +493,9 @@ private final class MoneyAmountTextField: NSTextField {
 }
 
 private final class MoneyAmountCell: NSTextFieldCell {
+    var mode: MoneyAmountField.Mode = .operation {
+        didSet { amountEditor.mode = mode }
+    }
     var rejectPaste: () -> Void = {} {
         didSet { amountEditor.rejectPaste = rejectPaste }
     }
@@ -348,12 +515,13 @@ private final class MoneyAmountCell: NSTextFieldCell {
 }
 
 private final class MoneyAmountTextView: NSTextView {
+    var mode: MoneyAmountField.Mode = .operation
     var rejectPaste: () -> Void = {}
 
     override func shouldChangeText(in affectedCharRange: NSRange, replacementString: String?) -> Bool {
         if let replacementString {
             guard let draft = proposedText(replacing: affectedCharRange, with: replacementString),
-                  MoneyAmount.permitsDraft(draft) else { return false }
+                  mode.permits(draft) else { return false }
         }
         return super.shouldChangeText(in: affectedCharRange, replacementString: replacementString)
     }
@@ -361,7 +529,7 @@ private final class MoneyAmountTextView: NSTextView {
     override func readSelection(from pboard: NSPasteboard, type: NSPasteboard.PasteboardType) -> Bool {
         let range = selectedRange()
         guard let text = pboard.string(forType: .string),
-              let draft = proposedText(replacing: range, with: text), MoneyAmount.parse(draft) != nil else {
+              let draft = proposedText(replacing: range, with: text), mode.parses(draft) else {
             rejectPaste()
             return false
         }

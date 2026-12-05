@@ -2,6 +2,8 @@ import CountdownCore
 import SwiftUI
 
 package struct MoneyTodayBreakdown {
+    package static let itemizedOperationLimit = 12
+
     package struct Segment: Identifiable {
         package let operation: MoneyOperation
         package let start: Double
@@ -28,13 +30,25 @@ package struct MoneyTodayBreakdown {
 
     package let totals: MoneyTotals
     package let scale: MoneyChartScale
+    private let count: Int
+    private let expenseCount: Int
     private let segmentsByKind: [MoneyOperation.Kind: [Segment]]
+
+    package var showsSummary: Bool { count > Self.itemizedOperationLimit }
 
     package init(operations: [MoneyOperation]) {
         let totals = MoneyTotals(operations)
         let scale = MoneyChartScale(maximum: max(totals.expenses, totals.income))
         self.totals = totals
         self.scale = scale
+        count = operations.count
+        expenseCount = operations.reduce(into: 0) { count, operation in
+            if operation.kind == .expense { count += 1 }
+        }
+        guard operations.count <= Self.itemizedOperationLimit else {
+            segmentsByKind = [:]
+            return
+        }
         segmentsByKind = Dictionary(grouping: operations, by: \.kind).mapValues { lane in
             var cumulative: Int64 = 0
             return lane.map { operation in
@@ -47,6 +61,17 @@ package struct MoneyTodayBreakdown {
 
     package func segments(for kind: MoneyOperation.Kind) -> [Segment] {
         segmentsByKind[kind] ?? []
+    }
+
+    package func count(for kind: MoneyOperation.Kind) -> Int {
+        kind == .expense ? expenseCount : count - expenseCount
+    }
+
+    package func summaryBarWidth(for kind: MoneyOperation.Kind, trackWidth: CGFloat, pixelWidth: CGFloat) -> CGFloat {
+        let total = kind == .expense ? totals.expenses : totals.income
+        guard total > 0, trackWidth > 0 else { return 0 }
+        let proportionalWidth = CGFloat(scale.fraction(for: total)) * trackWidth
+        return min(trackWidth, max(pixelWidth, proportionalWidth))
     }
 
     package static func smallMarkers(
@@ -122,7 +147,7 @@ struct MoneyTodayChart: View {
                 lane(.expense, total: breakdown.totals.expenses, breakdown: breakdown)
                 lane(.income, total: breakdown.totals.income, breakdown: breakdown)
                 axis(breakdown.scale)
-                if MoneyOperation.Kind.allCases.contains(where: { kind in
+                if !breakdown.showsSummary && MoneyOperation.Kind.allCases.contains(where: { kind in
                     breakdown.segments(for: kind).contains { $0.needsSmallMarker(trackWidth: trackWidth, pixelWidth: pixelWidth) }
                 }) {
                     Text(AppText.string("money.chart.todaySmallMarkers"))
@@ -151,7 +176,7 @@ struct MoneyTodayChart: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(smokeID)
-        .uiSmokeControl(id: smokeID, value: { operations.isEmpty ? "empty" : "plotted" })
+        .uiSmokeControl(id: smokeID, value: { operations.isEmpty ? "empty" : breakdown.showsSummary ? "summary" : "plotted" })
         .uiSmokeControl(id: smokeID + ".selection", value: { selectedOperation?.uuidString ?? "" })
         .uiSmokeControl(id: smokeID + ".highlight", value: { activeOperation?.uuidString ?? "" })
         .onExitCommand(perform: focusedAmount != nil && selectedOperation != nil ? clearSelection : nil)
@@ -159,6 +184,12 @@ struct MoneyTodayChart: View {
             if focused != nil { hoveredOperation = nil }
         }
         .onChange(of: operations) { updated in
+            if updated.count > MoneyTodayBreakdown.itemizedOperationLimit {
+                selectedOperation = nil
+                hoveredOperation = nil
+                focusedAmount = nil
+                return
+            }
             let ids = Set(updated.map(\.id))
             if let selectedOperation, !ids.contains(selectedOperation) { self.selectedOperation = nil }
             if let hoveredOperation, !ids.contains(hoveredOperation.operationID) { self.hoveredOperation = nil }
@@ -169,10 +200,18 @@ struct MoneyTodayChart: View {
     private func lane(_ kind: MoneyOperation.Kind, total: Int64, breakdown: MoneyTodayBreakdown) -> some View {
         let segments = breakdown.segments(for: kind)
         let id = smokeID + (kind == .expense ? ".spent" : ".received")
+        let count = MoneyOperationPresentation.countLabel(breakdown.count(for: kind), locale: locale)
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 8) {
                 Text(AppText.string(kind == .expense ? "money.spent" : "money.received"))
                     .accessibilityAddTraits(.isHeader)
+                if breakdown.showsSummary {
+                    Text(count)
+                        .font(.caption)
+                        .foregroundStyle(secondary)
+                        .accessibilityIdentifier(id + ".count")
+                        .uiSmokeControl(id: id + ".count", value: { count })
+                }
                 Spacer(minLength: 4)
                 Text(signed(total, kind: kind))
                     .monospacedDigit()
@@ -181,7 +220,7 @@ struct MoneyTodayChart: View {
                     .uiSmokeControl(id: id, value: { signed(total, kind: kind) })
             }
             .font(.system(size: 12, weight: .semibold))
-            track(segments, color: ink(kind), tickCount: breakdown.scale.ticks.count)
+            track(kind, breakdown: breakdown)
                 .uiSmokeControl(id: smokeID + (kind == .expense ? ".lane.spent" : ".lane.received"))
             if !segments.isEmpty {
                 MoneyTodayAmountFlow {
@@ -193,8 +232,11 @@ struct MoneyTodayChart: View {
         }
     }
 
-    private func track(_ segments: [MoneyTodayBreakdown.Segment], color: Color, tickCount: Int) -> some View {
-        GeometryReader { proxy in
+    private func track(_ kind: MoneyOperation.Kind, breakdown: MoneyTodayBreakdown) -> some View {
+        let tickCount = breakdown.scale.ticks.count
+        let color = ink(kind)
+        let segments = breakdown.segments(for: kind)
+        return GeometryReader { proxy in
             let width = proxy.size.width
             ZStack(alignment: .topLeading) {
                 AuroraInstrument.surface(for: colorScheme, elevated: true, highContrast: highContrast)
@@ -209,21 +251,28 @@ struct MoneyTodayChart: View {
                             .allowsHitTesting(false)
                     }
                 }
-                ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
-                    let frame = segment.frame(trackWidth: width)
-                    if frame.width >= pixelWidth {
-                        segmentButton(segment.operation, color: color, index: index, width: frame.width)
-                            .position(x: frame.center, y: trackHeight / 2)
-                    }
-                }
-                ForEach(MoneyTodayBreakdown.smallMarkers(for: segments, trackWidth: width, pixelWidth: pixelWidth)) { marker in
-                    let isActive = activeOperation.map { marker.operations.contains($0) } ?? false
-                    Rectangle()
-                        .fill(AuroraInstrument.ink(for: colorScheme).opacity(isActive || highContrast ? 1 : 0.76))
-                        .frame(width: pixelWidth, height: trackHeight)
-                        .position(x: marker.center, y: trackHeight / 2)
+                if breakdown.showsSummary {
+                    Rectangle().fill(color)
+                        .frame(width: breakdown.summaryBarWidth(for: kind, trackWidth: width, pixelWidth: pixelWidth),
+                               height: trackHeight)
                         .allowsHitTesting(false)
-                        .zIndex(1)
+                } else {
+                    ForEach(Array(segments.enumerated()), id: \.element.id) { index, segment in
+                        let frame = segment.frame(trackWidth: width)
+                        if frame.width >= pixelWidth {
+                            segmentButton(segment.operation, color: color, index: index, width: frame.width)
+                                .position(x: frame.center, y: trackHeight / 2)
+                        }
+                    }
+                    ForEach(MoneyTodayBreakdown.smallMarkers(for: segments, trackWidth: width, pixelWidth: pixelWidth)) { marker in
+                        let isActive = activeOperation.map { marker.operations.contains($0) } ?? false
+                        Rectangle()
+                            .fill(AuroraInstrument.ink(for: colorScheme).opacity(isActive || highContrast ? 1 : 0.76))
+                            .frame(width: pixelWidth, height: trackHeight)
+                            .position(x: marker.center, y: trackHeight / 2)
+                            .allowsHitTesting(false)
+                            .zIndex(1)
+                    }
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 4))
