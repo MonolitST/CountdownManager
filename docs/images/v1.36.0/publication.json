@@ -1,0 +1,58 @@
+{
+  "status": "passed",
+  "latest": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.36.0",
+  "latestHTTP": 200,
+  "tag": "v1.36.0",
+  "tagCommit": "f2b815339ba93c93aad88419cb1d6049510f754e",
+  "tagObject": "a7dc87452107cbe5e0ed8f41361c7971821be0f7",
+  "defaultBranch": "main",
+  "defaultBranchCommitAtVerification": "f2b815339ba93c93aad88419cb1d6049510f754e",
+  "archiveHTTP": 200,
+  "archiveSHA256": "83ac64119043ca92250041de02786ee77ef8c9f25ec04ab259eaac83c1411dcc",
+  "versionedAppcastHTTP": 200,
+  "stableAppcastHTTP": 200,
+  "appcastSHA256": "1d112322908478e3387022765a2e2dd4adec20e17837646195bd8e4b5bc381c6",
+  "defaultReadmeAndImagesMatch": true,
+  "assets": {
+    "archive": {
+      "url": "https://github.com/MonolitST/CountdownManager/releases/download/v1.36.0/CountdownManager-1.36.0-68.zip",
+      "http": 200,
+      "sha256": "83ac64119043ca92250041de02786ee77ef8c9f25ec04ab259eaac83c1411dcc",
+      "bytes": 9509787
+    },
+    "versionedAppcast": {
+      "url": "https://github.com/MonolitST/CountdownManager/releases/download/v1.36.0/appcast.xml",
+      "http": 200,
+      "sha256": "1d112322908478e3387022765a2e2dd4adec20e17837646195bd8e4b5bc381c6",
+      "bytes": 3900
+    },
+    "stableAppcast": {
+      "url": "https://github.com/MonolitST/CountdownManager/releases/latest/download/appcast.xml",
+      "http": 200,
+      "sha256": "1d112322908478e3387022765a2e2dd4adec20e17837646195bd8e4b5bc381c6",
+      "bytes": 3900
+    }
+  },
+  "defaultReadmeAndImages": {
+    "README.md": {
+      "url": "https://raw.githubusercontent.com/MonolitST/CountdownManager/refs/heads/main/README.md",
+      "http": 200,
+      "sha256": "017e04697de9a977ef5f453f2c49fd65fb74ec8db4125355240c8960998466d9"
+    },
+    "docs/images/v1.36.0/desktop-money-history-dark.png": {
+      "url": "https://raw.githubusercontent.com/MonolitST/CountdownManager/refs/heads/main/docs/images/v1.36.0/desktop-money-history-dark.png",
+      "http": 200,
+      "sha256": "3c75a3cc1830a39c5cc1ff83d4fcb70b146ff834966f611846838fa220c80a45"
+    },
+    "docs/images/v1.36.0/desktop-money-today-summary-dark.png": {
+      "url": "https://raw.githubusercontent.com/MonolitST/CountdownManager/refs/heads/main/docs/images/v1.36.0/desktop-money-today-summary-dark.png",
+      "http": 200,
+      "sha256": "5f1a763c33c9ca8417460948666d4f2fea2a229ab2a43e270cc4c0962b3cd2a2"
+    },
+    "docs/images/v1.36.0/mini-money-dark.png": {
+      "url": "https://raw.githubusercontent.com/MonolitST/CountdownManager/refs/heads/main/docs/images/v1.36.0/mini-money-dark.png",
+      "http": 200,
+      "sha256": "5a549b61191f5dc753e1b94860e4b00b9a54295a7113b4191be6ffd6f624acd0"
+    }
+  }
+}

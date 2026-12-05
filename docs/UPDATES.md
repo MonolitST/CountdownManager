@@ -2,17 +2,17 @@
 
 ## Current published release
 
-[Countdown Manager 1.35.0 / build 67](https://github.com/MonolitST/CountdownManager/releases/tag/v1.35.0)
+[Countdown Manager 1.36.0 / build 68](https://github.com/MonolitST/CountdownManager/releases/tag/v1.36.0)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-04 Moscow time. Today in Money uses a shared ruble scale, and History lists the selected
-month’s transactions by date.
-[Release status](releases/v1.35.0.md) and [release notes](releases/v1.35.0-notes.md).
+2026-12-05 Moscow time. Money shows the current balance in both windows, daily totals in History,
+and spending and income totals on the Today chart when a day has at least 13 transactions.
+[Release status](releases/v1.36.0.md) and [release notes](releases/v1.36.0-notes.md).
 
-The annotated tag targets reviewed main commit `2821cd589eefd4b136172d25d5c38349d8b97482`.
-[Public verification](images/v1.35.0/publication.json) and
-[package evidence](images/v1.35.0/PROVENANCE.md) record the signed assets and README.
-The verified previous release, 1.34.1 / build 66, was left running for the owner's manual update.
-[Handoff](images/v1.35.0/handoff.json).
+The annotated tag targets reviewed main commit `f2b815339ba93c93aad88419cb1d6049510f754e`.
+[Public verification](images/v1.36.0/publication.json) and
+[package evidence](images/v1.36.0/PROVENANCE.md) record the signed assets and README.
+The verified previous release, 1.35.0 / build 67, was left running for the owner's manual update.
+[Handoff](images/v1.36.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
