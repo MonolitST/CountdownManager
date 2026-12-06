@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.36.2 uses the read-only `What’s New` / `Что нового` screen to describe
-the menu-bar panel handoff details available in the diagnostic export.
+Release 1.37.0 uses the read-only `What’s New` / `Что нового` screen to describe
+desktop Money search and date focus when selecting a day on the chart.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual

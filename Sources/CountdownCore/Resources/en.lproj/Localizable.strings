@@ -457,8 +457,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.panelDiagnosticsHeading" = "Diagnostics for switching to the menu-bar panel";
-"whatsNew.panelDiagnosticsText" = "The Save Diagnostics archive shows the outcome and duration of a switch from the main window, whether it waited for the active Space, and the reason for a failure or cancellation.";
+"whatsNew.moneySearchHeading" = "Search transactions in Money";
+"whatsNew.moneySearchText" = "In the main window, search the entire journal by description or exact amount. Filter by expenses or income and edit transactions from the results.";
+"whatsNew.moneyChartHeading" = "First click selects the chart day";
+"whatsNew.moneyChartText" = "After editing a date, click a day on the chart once to open that day and leave the date field.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
