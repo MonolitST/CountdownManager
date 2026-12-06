@@ -45,14 +45,19 @@ package enum DiagnosticPrivacy {
         let timestamp = matches(tokens[0], "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$")
         let index = timestamp ? 1 : 0
         guard tokens.indices.contains(index), events.contains(tokens[index]) else { return "legacy.redacted" }
+        let isDesktopPanelHandoff = tokens[index] == DesktopPanelHandoffDiagnostic.event
         var output = timestamp ? [tokens[0], tokens[index]] : [tokens[index]]
         for token in tokens.dropFirst(index + 1) {
             let pair = token.split(separator: "=", maxSplits: 1).map(String.init)
             if pair.count != 2 {
-                if verbs.contains(token) { output.append(token) }
+                if !isDesktopPanelHandoff, verbs.contains(token) { output.append(token) }
                 continue
             }
             let key = pair[0], value = pair[1]
+            if isDesktopPanelHandoff, key != "session" {
+                if DesktopPanelHandoffDiagnostic.allowsField(key, value) { output.append(token) }
+                continue
+            }
             if key == "error", !tokens[index].hasPrefix("weather.") { break }
             if safeField(key, value) { output.append(token) }
             // Old Store errors contain arbitrary descriptions, URLs, paths and embedded newlines.
@@ -97,6 +102,7 @@ package enum DiagnosticPrivacy {
     private static let shellEvents: Set<String> = [
         "launch-ready", "status-action", "show-begin", "show-after-activate", "show-after-panel", "hide",
         "panel-occlusion-did-change", "application-did-resign-active", "active-space-did-change",
+        "desktop-handoff-waiting-for-space", "desktop-handoff-space-confirmed",
     ]
     private static let verbs: Set<String> = [
         "begin", "success", "failure", "rejected", "superseded", "deferred", "starting", "started", "stopped",
@@ -120,6 +126,6 @@ package enum DiagnosticPrivacy {
         "weather.request.start", "weather.request.end", "weather.source", "weather.publication", "weather.computation", "weather.schedule",
         "weather.state", "weather.location", "weather.snapshot", "updates.start", "updates.install", "updates.ui", "updates.termination", "updates.check",
         "timer.invalid-deadline-cleared", "timer.start", "timer.delete", "timer.finished", "timer.completion-alert", "timer.running-pulse", "timer.status-attention",
-        "editor.open", "editor.cancel", "ui.stall", "shell.lifecycle",
+        "editor.open", "editor.cancel", "ui.stall", "shell.lifecycle", DesktopPanelHandoffDiagnostic.event,
     ]
 }

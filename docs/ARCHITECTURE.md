@@ -1233,6 +1233,13 @@ files on a separate utility queue. It writes redacted current and, when present,
 a sibling staging file and atomic rename. Cancellation and pre-commit failures clean temporary
 files and preserve an existing destination. No event file or defaults dump enters the payload.
 
+`AppDelegate` submits one `desktop.panel-handoff` summary when an admitted switch from the desktop
+to the panel completes, fails or is cancelled. It times the attempt with system uptime, records a
+fixed reason and whether it waited for the active Space, and samples window state before a rejected
+panel is ordered out. Taking the pending attempt clears it and cancels its deadline, so late
+callbacks cannot submit a second outcome. The export admits only the event's technical fields and
+preserves the existing shell milestones for waiting and confirmation. Logging remains best effort.
+
 `Store.saveDiagnostics(context:)` owns `NSSavePanel` presentation and the exporting UI state.
 Settings requests a weather snapshot first; after a confirmed destination, the on-demand context
 captures only technical timer/updater/weather state and Store aggregate/persistence state.

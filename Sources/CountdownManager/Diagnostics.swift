@@ -1,6 +1,51 @@
 import Foundation
 import OSLog
 
+package enum DesktopPanelHandoffDiagnostic {
+    static let event = "desktop.panel-handoff"
+
+    package enum Outcome: String {
+        case completed = "panel_confirmed"
+        case panelNotReady = "panel_not_ready"
+        case confirmationTimeout = "confirmation_timeout"
+        case desktopUnavailable = "desktop_unavailable"
+        case spaceChanged = "space_changed"
+        case appDeactivated = "app_deactivated"
+        case desktopHidden = "desktop_hidden"
+        case desktopReopened = "desktop_reopened"
+        case panelDismissed = "panel_dismissed"
+        case replaced = "request_replaced"
+        case appTerminated = "app_terminated"
+
+        var result: String {
+            switch self {
+            case .completed: "success"
+            case .panelNotReady, .confirmationTimeout, .desktopUnavailable: "failure"
+            case .spaceChanged, .appDeactivated, .desktopHidden, .desktopReopened,
+                 .panelDismissed, .replaced, .appTerminated: "cancelled"
+            }
+        }
+    }
+
+    package static func message(outcome: Outcome, elapsed: TimeInterval, waitedForSpace: Bool,
+                                appActive: Bool, isVisible: Bool, isKey: Bool, isOnActiveSpace: Bool) -> String {
+        let milliseconds = Int((max(0, elapsed) * 1_000).rounded())
+        return "\(event) result=\(outcome.result) reason=\(outcome.rawValue) duration_ms=\(milliseconds) "
+            + "waited_for_space=\(waitedForSpace) appActive=\(appActive) visible=\(isVisible) "
+            + "key=\(isKey) onActiveSpace=\(isOnActiveSpace)"
+    }
+
+    static func allowsField(_ key: String, _ value: String) -> Bool {
+        switch key {
+        case "result": ["success", "failure", "cancelled"].contains(value)
+        case "reason": Outcome(rawValue: value) != nil
+        case "duration_ms": UInt64(value) != nil
+        case "waited_for_space", "appActive", "visible", "key", "onActiveSpace": value == "true" || value == "false"
+        default: false
+        }
+    }
+}
+
 /// A small, dependency-free diagnostic journal that survives app restarts.
 /// User-entered titles and emoji are deliberately not recorded.
 package final class DiagnosticLog: @unchecked Sendable {

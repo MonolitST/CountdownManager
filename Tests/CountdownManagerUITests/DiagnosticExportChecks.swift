@@ -97,15 +97,33 @@ func testDiagnosticArchiveExport() async throws {
     2026-10-16T09:00:00.005Z weather.location result=requested prompt=true
     2026-10-16T09:00:00.006Z weather.location result=denied
     2026-10-16T09:00:00.007Z weather.location result=unavailable
+    2026-10-16T09:00:00.008Z shell.lifecycle event=desktop-handoff-waiting-for-space appActive=true visible=true key=true onActiveSpace=false username=PRIVATE_USER
+    2026-10-16T09:00:00.009Z shell.lifecycle event=desktop-handoff-space-confirmed appActive=true visible=true key=true onActiveSpace=true username=PRIVATE_USER
     2026-10-16T09:00:01.000Z weather.request.end source=wttr request=\(UUID().uuidString) duration_ms=12000 status=none bytes=unknown decode=skipped days=0 usable_days=0 error=url url_code=-1001 url_kind=timeout url=https://private.example body=PRIVATE_BODY
     """
-    try Data(legacy.utf8).write(to: logDirectory.appendingPathComponent("countdown.log"))
+    try Data((legacy + "\n").utf8).write(to: logDirectory.appendingPathComponent("countdown.log"))
     try Data("2026-10-15T09:00:00Z data.load failure error=/Users/PRIVATE_USER/PRIVATE_BODY".utf8)
         .write(to: logDirectory.appendingPathComponent("countdown.previous.log"))
     // Nearby application data and preferences are traps, never export inputs.
     try Data("PRIVATE_EVENT PRIVATE_BODY".utf8).write(to: logDirectory.appendingPathComponent("countdowns.json"))
     try Data("PRIVATE_USER PRIVATE_BODY".utf8).write(to: logDirectory.appendingPathComponent("preferences.plist"))
-    let snapshot = try await DiagnosticLog(directoryURL: logDirectory).snapshot()
+    let journal = DiagnosticLog(directoryURL: logDirectory)
+    let unexpectedID = UUID().uuidString
+    journal.record(DesktopPanelHandoffDiagnostic.message(
+        outcome: .completed, elapsed: 0.148, waitedForSpace: true, appActive: true,
+        isVisible: true, isKey: true, isOnActiveSpace: true
+    ))
+    _ = try await journal.snapshot()
+    journal.record(DesktopPanelHandoffDiagnostic.message(
+        outcome: .confirmationTimeout, elapsed: 1.003, waitedForSpace: true, appActive: true,
+        isVisible: true, isKey: true, isOnActiveSpace: false
+    ) + " path=/Users/PRIVATE_USER/PRIVATE_EVENT id=\(unexpectedID) items=123456789")
+    _ = try await journal.snapshot()
+    journal.record(DesktopPanelHandoffDiagnostic.message(
+        outcome: .spaceChanged, elapsed: 0.32, waitedForSpace: true, appActive: false,
+        isVisible: true, isKey: false, isOnActiveSpace: false
+    ))
+    let snapshot = try await journal.snapshot()
     let archive = fixture.appendingPathComponent("result.zip")
     try await DiagnosticArchiveExporter().export(snapshot: snapshot, context: diagnosticExportContext(), store: diagnosticStoreState(),
                                                 destination: archive, temporaryRoot: fixture, version: "1.11.0", build: "20")
@@ -119,6 +137,22 @@ func testDiagnosticArchiveExport() async throws {
     precondition(contents["countdown.log"]!.contains("data.save failure"))
     precondition(!contents["countdown.log"]!.contains("123456789"), "Legacy error tails are private even when the first word resembles a technical category")
     precondition(contents["countdown.log"]!.contains("shell.lifecycle event=hide source=application-deactivation appActive=false visible=false key=false onActiveSpace=true occlusion=0 requested=false"))
+    let handoffLog = contents["countdown.log"]!
+    precondition(handoffLog.contains("shell.lifecycle event=desktop-handoff-waiting-for-space appActive=true visible=true key=true onActiveSpace=false"))
+    precondition(handoffLog.contains("shell.lifecycle event=desktop-handoff-space-confirmed appActive=true visible=true key=true onActiveSpace=true"))
+    let expectedOutcomes = [
+        "result=success reason=panel_confirmed duration_ms=148 waited_for_space=true appActive=true visible=true key=true onActiveSpace=true",
+        "result=failure reason=confirmation_timeout duration_ms=1003 waited_for_space=true appActive=true visible=true key=true onActiveSpace=false",
+        "result=cancelled reason=space_changed duration_ms=320 waited_for_space=true appActive=false visible=true key=false onActiveSpace=false",
+    ]
+    let handoffLines = handoffLog.split(separator: "\n").filter { $0.contains("desktop.panel-handoff ") }
+    precondition(handoffLines.count == expectedOutcomes.count)
+    for fields in expectedOutcomes {
+        precondition(handoffLines.contains { $0.contains("desktop.panel-handoff \(fields) session=") })
+    }
+    precondition(!handoffLog.contains(unexpectedID), "An event identifier is outside the handoff export schema")
+    precondition(DiagnosticPrivacy.redactedLine("desktop.panel-handoff result=available reason=timeout duration_ms=-1 waited_for_space=unknown")
+                 == "desktop.panel-handoff")
     for fields in ["result=requested prompt=false", "result=permission_required", "result=requested prompt=true", "result=denied", "result=unavailable"] {
         precondition(contents["countdown.log"]!.contains("weather.location \(fields)"), "Archive must preserve the cause and permission policy of native AUTO failures")
     }

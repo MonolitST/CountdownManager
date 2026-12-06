@@ -178,7 +178,13 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var activeSpaceObserver: NSObjectProtocol?
     private var accessibilityDisplayObserver: NSObjectProtocol?
     private var panelPresentation = PanelPresentationState()
-    private var pendingDesktopPanelDestination: DesktopPanelDestination?
+    private struct DesktopPanelHandoffAttempt {
+        let destination: DesktopPanelDestination
+        let startedAt = ProcessInfo.processInfo.systemUptime
+        var waitedForSpace = false
+    }
+
+    private var pendingDesktopPanelHandoff: DesktopPanelHandoffAttempt?
     private var desktopPanelHandoffTimeout: Task<Void, Never>?
     private var tracksStatusItemInAppKit = false
     private var panelUsesNativeStatusSession = false
@@ -623,7 +629,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
               !usesNativeSession || nativeSession != nil,
               !isPanelPresentedHere else { return }
         launchGuide?.dismiss()
-        clearPendingDesktopPanelHandoff()
+        cancelPendingDesktopPanelHandoff(.replaced)
         panelPresentation.requestHide()
         if panel.isVisible {
             panel.orderOut(nil)
@@ -726,8 +732,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         return true
     }
 
-    private func hidePanel(source: String, fromStatusItem: Bool = false) {
-        clearPendingDesktopPanelHandoff()
+    private func hidePanel(source: String, fromStatusItem: Bool = false,
+                           handoffCancellation: DesktopPanelHandoffDiagnostic.Outcome = .panelDismissed) {
+        cancelPendingDesktopPanelHandoff(handoffCancellation)
         guard isPanelRequestedVisible || panel.isVisible else { return }
         let nativeSession = nativeStatusSessionID
         panelPresentation.requestHide()
@@ -803,7 +810,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
 
     @objc private func showDesktopWindow() {
         launchGuide?.dismiss()
-        hidePanel(source: "open-desktop")
+        hidePanel(source: "open-desktop", handoffCancellation: .desktopReopened)
         store.refresh()
         weather.updateEvents(store.active)
         if desktopController == nil {
@@ -830,7 +837,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 didRestore: { [weak self] in self?.onboarding?.didOpen(.desktop) },
                 didHide: { [weak self] in
                     guard let self else { return }
-                    if self.pendingDesktopPanelDestination != nil { self.hidePanel(source: "desktop-hidden") }
+                    if self.pendingDesktopPanelHandoff != nil {
+                        self.hidePanel(source: "desktop-hidden", handoffCancellation: .desktopHidden)
+                    }
                     self.onboarding?.didClose(.desktop, returningTo: self.isPanelPresentedHere ? .panel : nil)
                 }
             )
@@ -872,7 +881,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     private func switchToPanel(_ destination: DesktopPanelDestination) {
-        guard desktopController?.canHideForPanel == true, pendingDesktopPanelDestination == nil else { return }
+        guard desktopController?.canHideForPanel == true, pendingDesktopPanelHandoff == nil else { return }
+        var attempt = DesktopPanelHandoffAttempt(destination: destination)
         let hadPanelHere = isPanelPresentedHere
         showPanel(fromDesktopHandoff: true)
         if isPanelRequestedVisible, panel.isVisible, panel.isOnActiveSpace, !panel.isKeyWindow {
@@ -880,47 +890,54 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         }
         switch desktopPanelHandoff {
         case .ready:
-            finishDesktopPanelHandoff(destination, openedPanel: !hadPanelHere)
+            finishDesktopPanelHandoff(attempt, openedPanel: !hadPanelHere)
         case .waitingForActiveSpace where !hadPanelHere:
-            pendingDesktopPanelDestination = destination
+            attempt.waitedForSpace = true
+            pendingDesktopPanelHandoff = attempt
             recordShellLifecycle("desktop-handoff-waiting-for-space")
             desktopPanelHandoffTimeout = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                guard !Task.isCancelled, let self, self.pendingDesktopPanelDestination != nil else { return }
-                if !self.finishPendingDesktopPanelHandoff() {
-                    self.rejectDesktopPanelHandoff(openedPanel: true)
-                }
+                guard !Task.isCancelled, let self, !self.finishPendingDesktopPanelHandoff(),
+                      let expired = self.takePendingDesktopPanelHandoff() else { return }
+                self.rejectDesktopPanelHandoff(expired, outcome: .confirmationTimeout, openedPanel: true)
             }
         case .waitingForActiveSpace, .rejected:
-            rejectDesktopPanelHandoff(openedPanel: !hadPanelHere)
+            rejectDesktopPanelHandoff(attempt, outcome: .panelNotReady, openedPanel: !hadPanelHere)
         }
     }
 
     private func finishPendingDesktopPanelHandoff() -> Bool {
-        guard let destination = pendingDesktopPanelDestination, NSApp.isActive,
+        guard pendingDesktopPanelHandoff != nil, NSApp.isActive,
               desktopController?.window?.isOnActiveSpace == true, desktopPanelHandoff == .ready,
-              panel.occlusionState.contains(.visible) else { return false }
-        clearPendingDesktopPanelHandoff()
+              panel.occlusionState.contains(.visible), let attempt = takePendingDesktopPanelHandoff() else { return false }
         recordShellLifecycle("desktop-handoff-space-confirmed")
-        finishDesktopPanelHandoff(destination, openedPanel: true)
+        finishDesktopPanelHandoff(attempt, openedPanel: true)
         return true
     }
 
-    private func clearPendingDesktopPanelHandoff() {
-        pendingDesktopPanelDestination = nil
+    private func takePendingDesktopPanelHandoff() -> DesktopPanelHandoffAttempt? {
+        let attempt = pendingDesktopPanelHandoff
+        pendingDesktopPanelHandoff = nil
         desktopPanelHandoffTimeout?.cancel()
         desktopPanelHandoffTimeout = nil
+        return attempt
     }
 
-    private func finishDesktopPanelHandoff(_ destination: DesktopPanelDestination, openedPanel: Bool) {
+    private func cancelPendingDesktopPanelHandoff(_ outcome: DesktopPanelHandoffDiagnostic.Outcome) {
+        guard let attempt = takePendingDesktopPanelHandoff() else { return }
+        recordDesktopPanelHandoff(attempt, outcome: outcome)
+    }
+
+    private func finishDesktopPanelHandoff(_ attempt: DesktopPanelHandoffAttempt, openedPanel: Bool) {
         guard desktopController?.hideForPanel(afterPresenting: {
             onboarding?.didOpen(.panel)
             return true
         }) == true else {
-            rejectDesktopPanelHandoff(openedPanel: openedPanel)
+            rejectDesktopPanelHandoff(attempt, outcome: .desktopUnavailable, openedPanel: openedPanel)
             return
         }
-        switch destination {
+        recordDesktopPanelHandoff(attempt, outcome: .completed)
+        switch attempt.destination {
         case .money:
             moneyHandoff.leavingDesktop.send(())
             moneyHandoff.panel.send(UUID())
@@ -932,9 +949,23 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         }
     }
 
-    private func rejectDesktopPanelHandoff(openedPanel: Bool) {
+    private func rejectDesktopPanelHandoff(
+        _ attempt: DesktopPanelHandoffAttempt, outcome: DesktopPanelHandoffDiagnostic.Outcome, openedPanel: Bool
+    ) {
+        recordDesktopPanelHandoff(attempt, outcome: outcome)
         if openedPanel { hidePanel(source: "desktop-handoff-rejected") }
         desktopController?.restoreFocusAfterFailedPanelPresentation()
+    }
+
+    private func recordDesktopPanelHandoff(
+        _ attempt: DesktopPanelHandoffAttempt, outcome: DesktopPanelHandoffDiagnostic.Outcome
+    ) {
+        let elapsed = ProcessInfo.processInfo.systemUptime - attempt.startedAt
+        DiagnosticLog.shared.record(DesktopPanelHandoffDiagnostic.message(
+            outcome: outcome, elapsed: elapsed, waitedForSpace: attempt.waitedForSpace,
+            appActive: NSApp.isActive, isVisible: panel.isVisible, isKey: panel.isKeyWindow,
+            isOnActiveSpace: panel.isOnActiveSpace
+        ))
     }
 
     private func returnToActiveEditor() {
@@ -997,7 +1028,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         guard !UISmokeConfiguration.suppressesShellLifecycleCallbacks else { return }
         launchGuide?.dismiss()
         guard supportsExpandedStatusItemSessions else {
-            hidePanel(source: "application-deactivation")
+            hidePanel(source: "application-deactivation", handoffCancellation: .appDeactivated)
             return
         }
         let leftMouseDown = NSEvent.pressedMouseButtons & 1 != 0
@@ -1006,10 +1037,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                                                                  usesNativeSession: panelUsesNativeStatusSession) {
             // WindowServer can deliver deactivation before dispatching the status button's action.
             // The action from that same press must not undo this dismissal.
-            hidePanel(source: "status-item-deactivation", fromStatusItem: true)
+            hidePanel(source: "status-item-deactivation", fromStatusItem: true, handoffCancellation: .appDeactivated)
         } else {
             panelPresentation.clearStatusPressDuringDeactivation()
-            hidePanel(source: "application-deactivation")
+            hidePanel(source: "application-deactivation", handoffCancellation: .appDeactivated)
         }
     }
 
@@ -1047,7 +1078,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         guard !UISmokeConfiguration.suppressesShellLifecycleCallbacks else { return }
         launchGuide?.dismiss()
         panelPresentation.clearStatusPressDuringDeactivation()
-        hidePanel(source: "active-space-change")
+        hidePanel(source: "active-space-change", handoffCancellation: .spaceChanged)
     }
 
     private func recordShellLifecycle(_ event: String) {
@@ -1127,7 +1158,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        clearPendingDesktopPanelHandoff()
+        cancelPendingDesktopPanelHandoff(.appTerminated)
         launchGuide?.dismiss()
         marsOpeningAnimation.stop()
         weather.shutdown()

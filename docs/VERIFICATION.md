@@ -1705,6 +1705,12 @@ its temporary files and preserve an existing destination. Confirm MainActor prog
 writer/export runs, bounded message admission (512 pending records, 4 KiB input budget), and pressure
 drops without blocking the caller. These checks must never read production logs or event files.
 
+The archive check also sends completed, timed-out and cancelled panel handoff records through the
+journal and checks the unpacked ZIP for the reason, duration, window state and Space milestones.
+It rejects fields outside the handoff schema, including event identifiers, paths and unrelated
+counters. The fixtures exercise export, while an isolated desktop run exercises recording from
+the actual footer action. These checks do not claim to reproduce delayed WindowServer reports.
+
 Native save-dialog acceptance is separate: from an isolated current-source app, press
 `Сохранить диагностику…`, inspect the `NSSavePanel` filename/type and normal save/cancel routes,
 choose a temporary destination, then inspect the completed ZIP and visible failure recovery.
