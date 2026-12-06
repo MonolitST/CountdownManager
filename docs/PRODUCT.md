@@ -424,6 +424,17 @@ horizontal resize cursor as the other desktop sections. In Money, desktop Help a
 occupy the right pane. The chart controls stay available on the left. Closing
 guidance restores the selected day’s operations or the month’s daily sums in the same pane.
 
+The desktop **Search transactions** field searches the entire saved journal while the user types.
+It matches part of a description regardless of case or an exact amount, including operations
+without a description. Amount input accepts grouped spaces, a decimal comma or point and an
+optional leading sign for direction. Results appear newest day first in the right pane, with
+each operation’s description or type, full date, signed amount and edit action. The **All**,
+**Expenses** and **Income** filter applies only to results. The balance and chart remain available.
+Editing a match opens the usual editor. Cancel and Save return to the search field and leave the
+query and filter in place. The results reflect the saved journal as soon as an edit is saved.
+Clearing the query resets the filter and returns to the selected day or month. Help temporarily
+covers results. A handoff from the mini-panel to a specific day clears search and shows that day.
+
 **PDF Report** selects a calendar month and exports its expenses, income, difference and
 operations ordered by date to a user-selected local file. The current month runs through
 today, and a month with no operations can be exported with zero totals. Closing the save

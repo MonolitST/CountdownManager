@@ -322,6 +322,14 @@ with it. The chart and its controls reflow within the left pane as its width cha
 Both lists and the shared editor use the native named inline deletion confirmation.
 The editor and monthly report use the desktop's existing native sheet family.
 
+The desktop Money command bar uses the same rounded search field as Events and Records, with
+a trailing clear action. The right pane shows the entire-journal scope and a native segmented
+transaction-type filter above the results. A native menu fits the smallest pane if the segments
+cannot show all their labels. Reuse the desktop operation row and pencil, with a full date beneath
+the label and the same signed amount treatment. On narrow rows with wide amounts, put the amount
+and edit action on their own line so the description can use the available width. The balance and
+chart remain visible during search. The results pane fits the same minimum width as the day inspector.
+
 ## Elevation & Depth
 
 Depth is primarily tonal. Event cards are quiet paper surfaces without general drop shadows; Increase Contrast adds a one-point outline. Thin rules separate timer, headings, settings groups, and fixed action regions. Calendar leaves retain a restrained rotation (3 degrees featured, 2 degrees secondary), without a drop shadow. Their one-point outline is inset within the clipped silhouette to keep the edge clean.

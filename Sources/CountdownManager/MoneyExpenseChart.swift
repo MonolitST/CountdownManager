@@ -75,6 +75,7 @@ struct MoneyExpenseChart: View {
     private let headingHeight: CGFloat = 20
     private let laneSpacing: CGFloat = 10
     private let labelHeight: CGFloat = 19
+    private let columnSpacing: CGFloat = 2
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
     private var accent: Color { AuroraInstrument.accent(for: colorScheme, highContrast: highContrast) }
     private var secondary: Color { AuroraInstrument.secondaryInk(for: colorScheme) }
@@ -166,15 +167,35 @@ struct MoneyExpenseChart: View {
                 .allowsHitTesting(false)
                 VStack(spacing: 0) {
                     Color.clear.frame(width: 0, height: headingHeight)
-                    HStack(alignment: .top, spacing: 2) {
+                    HStack(alignment: .top, spacing: columnSpacing) {
                         ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
                             column(point, lanes: lanes, showsTick: showsTick(at: index))
+                        }
+                    }
+                    .overlay {
+                        if !points.isEmpty {
+                            GeometryReader { proxy in
+                                MoneyChartPointerInput(dateHandoffOnly: true, choose: { x in
+                                    selectAfterDateEditing(at: x, width: proxy.size.width)
+                                })
+                            }
+                            .accessibilityHidden(true)
                         }
                     }
                     .onMoveCommand(perform: moveFocus)
                 }
             }
         }
+    }
+
+    private func selectAfterDateEditing(at x: CGFloat, width: CGFloat) {
+        let pitch = (width + columnSpacing) / CGFloat(points.count)
+        guard pitch > columnSpacing else { return }
+        let index = Int(x / pitch)
+        guard points.indices.contains(index), x - CGFloat(index) * pitch < pitch - columnSpacing else { return }
+        let point = points[index]
+        select(point)
+        focused = point.id
     }
 
     private func laneHeading(_ lane: Lane) -> some View {

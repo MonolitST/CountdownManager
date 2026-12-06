@@ -594,6 +594,15 @@
 "money.income" = "Income";
 "money.transactions" = "Transactions";
 "money.transactionsToday" = "Today’s transactions";
+"money.search.placeholder" = "Search transactions";
+"money.search.hint" = "Search the entire journal by description or exact amount.";
+"money.search.results" = "Search results";
+"money.search.entireJournal" = "Entire journal";
+"money.search.all" = "All";
+"money.search.expenses" = "Expenses";
+"money.search.income" = "Income";
+"money.search.empty" = "No matching transactions.";
+"money.search.editNamed" = "Edit %1$@, %2$@, %3$@";
 "money.emptyDay" = "No transactions for this day yet.";
 "money.emptyToday" = "No transactions today yet.";
 "money.period" = "Period";

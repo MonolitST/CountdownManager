@@ -24,6 +24,7 @@ enum UIChecks {
         try await testEventLinkWorkflows(in: directory.appendingPathComponent("links"))
         try await testRecordStore(in: directory.appendingPathComponent("records"))
         testMoneyChartScale()
+        try testMoneyOperationSearch()
         try testMoneyMonthlyReport(in: directory.appendingPathComponent("money-report"))
         try await testMoneyStorePersistenceAndRecovery(in: directory.appendingPathComponent("money-store"))
         try await testSubtaskReorderPersistence(in: directory.appendingPathComponent("subtask-reorder"))

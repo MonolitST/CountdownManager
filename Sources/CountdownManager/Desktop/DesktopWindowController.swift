@@ -3,11 +3,12 @@ import SwiftUI
 import CountdownCore
 
 private final class DesktopWindow: NSWindow {
-    private weak var activeMoneyPlot: MoneyHistoryPlotInput.InputView?
+    private weak var activeMoneyPlot: MoneyChartPointerInput.InputView?
     private var ownsMoneyPlotGesture = false
 
     override func sendEvent(_ event: NSEvent) {
         if routeMoneyPlotGesture(event) { return }
+        if event.type == .leftMouseDown { endDateEditingOutsidePicker(at: event.locationInWindow) }
         super.sendEvent(event)
         switch event.type {
         case .mouseMoved, .mouseEntered, .cursorUpdate:
@@ -59,9 +60,9 @@ private final class DesktopWindow: NSWindow {
         activeMoneyPlot = nil
     }
 
-    private func moneyPlotLeavingDateEditor(at location: NSPoint) -> MoneyHistoryPlotInput.InputView? {
+    private func moneyPlotLeavingDateEditor(at location: NSPoint) -> MoneyChartPointerInput.InputView? {
         guard isKeyWindow, attachedSheet == nil, let editor = firstResponder as? NSDatePicker,
-              let plot = desktopHitTest(at: location) as? MoneyHistoryPlotInput.InputView else { return nil }
+              let plot = desktopHitTest(at: location) as? MoneyChartPointerInput.InputView else { return nil }
         // An active date segment can first hand focus back to its SwiftUI host.
         // After that handoff, keep this one pointer sequence with the hit-tested plot.
         makeFirstResponder(plot)
@@ -69,6 +70,13 @@ private final class DesktopWindow: NSWindow {
             makeFirstResponder(plot)
         }
         return firstResponder === plot ? plot : nil
+    }
+
+    private func endDateEditingOutsidePicker(at location: NSPoint) {
+        guard isKeyWindow, attachedSheet == nil, let picker = firstResponder as? NSDatePicker,
+              !picker.bounds.contains(picker.convert(location, from: nil)), desktopHitTest(at: location) != nil else { return }
+        // End native segment editing before AppKit dispatches the same click to the next control.
+        makeFirstResponder(nil)
     }
 
     private func desktopHitTest(at location: NSPoint) -> NSView? {

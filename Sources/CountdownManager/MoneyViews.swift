@@ -191,6 +191,64 @@ struct MoneyPanelView: View {
     }
 }
 
+struct MoneyDesktopSearchField: View {
+    @ObservedObject var store: MoneyStore
+    @Binding var query: String
+    let focus: FocusState<Bool>.Binding
+    let isEnabled: Bool
+    let clear: () -> Void
+
+    var body: some View {
+        let title = AppText.string("money.search.placeholder")
+        HStack(spacing: 4) {
+            TextField(title, text: $query)
+                .textFieldStyle(.roundedBorder)
+                .focused(focus)
+                .accessibilityLabel(title)
+                .accessibilityHint(AppText.string("money.search.hint"))
+                .accessibilityIdentifier("desktop.money.search")
+                .uiSmokeControl(id: "desktop.money.search", action: { focus.wrappedValue = true }, value: { query })
+            AuroraSymbolAction(symbolName: "xmark.circle.fill", surface: .desktop, tone: .secondary,
+                               accessibilityLabel: AppText.string("common.clear"), action: clearAndFocus)
+                .help(AppText.string("common.clear"))
+                .accessibilityIdentifier("desktop.money.search.clear")
+                .uiSmokeControl(id: "desktop.money.search.clear", action: clearAndFocus)
+                .disabled(query.isEmpty)
+                .opacity(query.isEmpty ? 0 : 1)
+                .accessibilityHidden(query.isEmpty)
+        }
+        .frame(width: 212)
+        .disabled(!isEnabled || store.isLoading || store.isUnavailable)
+    }
+
+    private func clearAndFocus() {
+        clear()
+        focus.wrappedValue = true
+    }
+}
+
+enum MoneySearchScope: String, CaseIterable, Identifiable {
+    case all, expense, income
+
+    var id: Self { self }
+
+    var kind: MoneyOperation.Kind? {
+        switch self {
+        case .all: nil
+        case .expense: .expense
+        case .income: .income
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .all: AppText.string("money.search.all")
+        case .expense: AppText.string("money.search.expenses")
+        case .income: AppText.string("money.search.income")
+        }
+    }
+}
+
 struct MoneyDesktopView<Guidance: View>: View {
     private enum ChartMode: String, CaseIterable, Identifiable {
         case expenses, history
@@ -209,11 +267,13 @@ struct MoneyDesktopView<Guidance: View>: View {
     let today: Day
     let canMutate: Bool
     @Binding var selectedDay: Day?
-    var historicalDayRequest: MoneyHandoff.DesktopRequest?
+    let dayRevealID: UUID?
     let edit: (MoneyOperation) -> Void
     let editBalance: () -> Void
     let editingBalance: Bool
     var dismissals: AnyPublisher<Void, Never>?
+    let search: MoneyOperationSearch
+    @Binding var searchScope: MoneySearchScope
     let showsGuidance: Bool
     let canResize: Bool
     @ViewBuilder let guidance: () -> Guidance
@@ -266,14 +326,15 @@ struct MoneyDesktopView<Guidance: View>: View {
         .onChange(of: showsGuidance) { showing in
             if showing { endDateEditing() }
         }
+        .onChange(of: search.isActive) { active in
+            if active { endDateEditing() }
+        }
         .onChange(of: selectedDay) { change in
             if let change { synchronizeChartMonth(with: change) }
         }
-        .onChange(of: historicalDayRequest?.id) { _ in
-            if let day = historicalDayRequest?.day {
-                changeChartMode(.expenses)
-                selectDay(day)
-            }
+        .onChange(of: dayRevealID) { _ in
+            changeChartMode(.expenses)
+            selectDay(currentDay)
         }
         .onChange(of: currentDay) { day in
             revealSelectedHistoryMonth(day)
@@ -302,7 +363,9 @@ struct MoneyDesktopView<Guidance: View>: View {
             ZStack {
                 if !journalNeedsAttention {
                     Group {
-                        if chartMode == .history {
+                        if search.isActive {
+                            searchInspector
+                        } else if chartMode == .history {
                             historyInspector(for: MoneyMonth(currentDay))
                                 .id(MoneyMonth(currentDay))
                         } else {
@@ -516,6 +579,58 @@ struct MoneyDesktopView<Guidance: View>: View {
             .frame(maxHeight: .infinity, alignment: .topLeading)
         }
         .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast))
+    }
+
+    private var searchInspector: some View {
+        let rows = search.matches(in: store.operations, kind: searchScope.kind).sorted { $0.day > $1.day }
+        return VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(AppText.string("money.search.results"))
+                    .font(.custom("Georgia", size: 26))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                Text(AppText.string("money.search.entireJournal"))
+                    .font(.caption)
+                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            }
+            searchScopePicker
+            Divider()
+            MoneyOperationList(store: store, operations: rows, surface: .desktop,
+                               canMutate: canMutate, edit: edit, isSearchResultList: true)
+        }
+        .padding(17)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+                                            highContrast: accessibilitySettings.prefersHighContrast))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("desktop.money.search.results")
+        .uiSmokeControl(id: "desktop.money.search.results")
+    }
+
+    private var searchScopePicker: some View {
+        ViewThatFits(in: .horizontal) {
+            searchScopeControl
+                .pickerStyle(.segmented)
+                .tint(segmentedPickerTint)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            searchScopeControl.pickerStyle(.menu)
+        }
+        .uiSmokeControl(id: "desktop.money.search.scope.all", action: { searchScope = .all }, value: { searchScope.rawValue })
+        .uiSmokeControl(id: "desktop.money.search.scope.expense", action: { searchScope = .expense })
+        .uiSmokeControl(id: "desktop.money.search.scope.income", action: { searchScope = .income })
+    }
+
+    private var searchScopeControl: some View {
+        Picker(AppText.string("money.kind"), selection: $searchScope) {
+            ForEach(MoneySearchScope.allCases) { scope in
+                Text(scope.title)
+                    .accessibilityIdentifier("desktop.money.search.scope.\(scope.rawValue)")
+                    .tag(scope)
+            }
+        }
+        .labelsHidden()
+        .accessibilityIdentifier("desktop.money.search.scope")
     }
 
     private func historyInspector(for month: MoneyMonth) -> some View {
@@ -1001,6 +1116,7 @@ private struct MoneyOperationList: View {
     let edit: (MoneyOperation) -> Void
     var focusAfterLastDelete: (() -> Void)?
     var dismissals: AnyPublisher<Void, Never>?
+    var isSearchResultList = false
 
     private struct PendingDeletion {
         let operation: MoneyOperation
@@ -1021,7 +1137,10 @@ private struct MoneyOperationList: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
 
-    private var controlPrefix: String { surface == .mini ? "panel.money" : "desktop.money" }
+    private var controlPrefix: String {
+        if isSearchResultList { return "desktop.money.search" }
+        return surface == .mini ? "panel.money" : "desktop.money"
+    }
 
     var body: some View {
         ScrollViewReader { reader in
@@ -1048,7 +1167,12 @@ private struct MoneyOperationList: View {
     }
 
     private var emptyState: some View {
-        let message = surface == .mini ? AppText.string("money.emptyToday") : AppText.string("money.emptyDay")
+        let message: String
+        if isSearchResultList {
+            message = AppText.string("money.search.empty")
+        } else {
+            message = surface == .mini ? AppText.string("money.emptyToday") : AppText.string("money.emptyDay")
+        }
         let id = "\(controlPrefix).empty"
         return Text(message)
             .font(.caption)
@@ -1064,31 +1188,37 @@ private struct MoneyOperationList: View {
     private func row(_ operation: MoneyOperation, reader: ScrollViewProxy) -> some View {
         let title = MoneyOperationPresentation.title(operation)
         let amount = MoneyOperationPresentation.signedAmount(operation, locale: locale)
-        let highContrast = accessibilitySettings.prefersHighContrast
-        let ink = operation.kind == .income
-            ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast) : .primary
         let editID = "\(controlPrefix).edit.\(operation.id.uuidString)"
         let deleteID = "\(controlPrefix).delete.\(operation.id.uuidString)"
+        let date = isSearchResultList ? MoneyOperationPresentation.date(operation.day, locale: locale) : nil
+        let description = rowDescription(operation, title: title, date: date)
+        let amountLabel = rowAmount(amount, kind: operation.kind)
+        let actions = rowActions(operation, title: title, amount: amount, date: date, editID: editID, deleteID: deleteID)
         return VStack(spacing: 0) {
-            HStack(spacing: 5) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !operation.note.isEmpty {
-                        Text(MoneyOperationPresentation.kind(operation.kind))
-                            .font(.system(size: 11))
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            Group {
+                if isSearchResultList {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 5) {
+                            description.frame(minWidth: 138, idealWidth: 138, maxWidth: .infinity, alignment: .leading)
+                            amountLabel
+                            actions
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            description
+                            HStack(spacing: 5) {
+                                Spacer(minLength: 0)
+                                amountLabel
+                                actions
+                            }
+                        }
+                    }
+                } else {
+                    HStack(spacing: 5) {
+                        description
+                        amountLabel
+                        actions
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help(title)
-                Text(amount)
-                    .font(.system(size: 13, weight: .semibold))
-                    .monospacedDigit()
-                    .foregroundStyle(ink)
-                    .fixedSize()
-                rowActions(operation, title: title, amount: amount, editID: editID, deleteID: deleteID)
             }
             .frame(minHeight: 43)
             .padding(.vertical, 3)
@@ -1110,31 +1240,69 @@ private struct MoneyOperationList: View {
         }
     }
 
-    private func rowActions(_ operation: MoneyOperation, title: String, amount: String,
+    private func rowDescription(_ operation: MoneyOperation, title: String, date: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            if !operation.note.isEmpty {
+                Text(MoneyOperationPresentation.kind(operation.kind))
+                    .font(.system(size: 11))
+                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            }
+            if let date {
+                let dateID = "\(controlPrefix).date.\(operation.id.uuidString)"
+                Text(date)
+                    .font(.caption)
+                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(dateID)
+                    .uiSmokeControl(id: dateID, value: { date })
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .help(title)
+    }
+
+    private func rowAmount(_ amount: String, kind: MoneyOperation.Kind) -> some View {
+        let ink = kind == .income
+            ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast) : .primary
+        return Text(amount)
+            .font(.system(size: 13, weight: .semibold))
+            .monospacedDigit()
+            .foregroundStyle(ink)
+            .fixedSize()
+    }
+
+    private func rowActions(_ operation: MoneyOperation, title: String, amount: String, date: String?,
                             editID: String, deleteID: String) -> some View {
         let editAction: () -> Void = {
             guard canMutate, store.canMutate else { return }
             pendingDeletion = nil
             edit(operation)
         }
-        let deleteAction: () -> Void = {
-            guard canMutate, store.canMutate else { return }
-            showsFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
-            pendingDeletion = PendingDeletion(operation: operation)
-        }
+        let editLabel = date.map { AppText.string("money.search.editNamed", title, amount, $0) }
+            ?? AppText.string("money.editNamed", title, amount)
         return HStack(spacing: 1) {
             AuroraSymbolAction(symbolName: "pencil", surface: surface, tone: .secondary,
-                               accessibilityLabel: AppText.string("money.editNamed", title, amount), action: editAction)
+                               accessibilityLabel: editLabel, action: editAction)
                 .help(AppText.string("money.edit"))
                 .accessibilityIdentifier(editID)
                 .uiSmokeControl(id: editID, action: editAction)
-            AuroraSymbolAction(symbolName: "trash", surface: surface, tone: .secondary,
-                               accessibilityLabel: AppText.string("money.deleteNamed", title, amount), action: deleteAction)
-                .help(AppText.string("money.delete"))
-                .focusable()
-                .focused($focusedTrigger, equals: operation.id)
-                .accessibilityIdentifier(deleteID)
-                .uiSmokeControl(id: deleteID, action: deleteAction)
+            if !isSearchResultList {
+                let deleteAction: () -> Void = {
+                    guard canMutate, store.canMutate else { return }
+                    showsFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
+                    pendingDeletion = PendingDeletion(operation: operation)
+                }
+                AuroraSymbolAction(symbolName: "trash", surface: surface, tone: .secondary,
+                                   accessibilityLabel: AppText.string("money.deleteNamed", title, amount), action: deleteAction)
+                    .help(AppText.string("money.delete"))
+                    .focusable()
+                    .focused($focusedTrigger, equals: operation.id)
+                    .accessibilityIdentifier(deleteID)
+                    .uiSmokeControl(id: deleteID, action: deleteAction)
+            }
         }
         .disabled(!canMutate || !store.canMutate)
     }

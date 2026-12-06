@@ -239,7 +239,7 @@ struct MoneyMonthlyHistoryChart: View {
         .overlay {
             if showsLines, !points.isEmpty {
                 GeometryReader { proxy in
-                    MoneyHistoryPlotInput(choose: { x in
+                    MoneyChartPointerInput(choose: { x in
                         let width = columnWidth(for: proxy.size.width)
                         guard width > 0 else { return }
                         let column = (x - markerInset) / width
@@ -446,9 +446,10 @@ struct MoneyMonthlyHistoryChart: View {
 
 }
 
-struct MoneyHistoryPlotInput: NSViewRepresentable {
+struct MoneyChartPointerInput: NSViewRepresentable {
+    var dateHandoffOnly = false
     let choose: (CGFloat) -> Void
-    let step: (Int) -> Void
+    var step: ((Int) -> Void)?
 
     func makeNSView(context: Context) -> InputView {
         let view = InputView()
@@ -457,20 +458,27 @@ struct MoneyHistoryPlotInput: NSViewRepresentable {
     }
 
     func updateNSView(_ view: InputView, context: Context) {
+        view.dateHandoffOnly = dateHandoffOnly
         view.choose = choose
         view.step = step
     }
 
     final class InputView: NSView {
+        var dateHandoffOnly = false
         var choose: (CGFloat) -> Void = { _ in }
-        var step: (Int) -> Void = { _ in }
+        var step: ((Int) -> Void)?
         private var hasPointerDown = false
 
         override var acceptsFirstResponder: Bool { true }
 
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            guard !dateHandoffOnly || window?.firstResponder is NSDatePicker else { return nil }
+            return super.hitTest(point)
+        }
+
         override func keyDown(with event: NSEvent) {
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-            guard modifiers.isEmpty else {
+            guard let step, modifiers.isEmpty else {
                 super.keyDown(with: event)
                 return
             }

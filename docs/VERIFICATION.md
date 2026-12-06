@@ -759,6 +759,8 @@ The balance checks cover unset and zero, legacy journal bytes, cross-file confli
 checkpoints and signed limits. UIChecks exercises stale edits and deletions, recalculation across
 the checkpoint date, adjustment, reopen and retry after a failed balance write. It also covers
 chart scales and month selection and pagination in the PDF renderer.
+`MoneyOperationSearchChecks` covers case-insensitive descriptions, exact minor units, unlabelled
+and historical operations, localized number input, signed amounts and type filtering.
 
 `./verify.sh money-capture` uses a fresh native profile and captures both surfaces. It checks the
 unset mini-panel, edge clicks on the balance action in both windows, native amount focus,
@@ -801,9 +803,22 @@ The external desktop divider test hovers at both edges of the shared grip, check
 system cursor outside it and drags across the three sections. The desktop native smoke
 also checks split geometry and click routing around sheets.
 
+The Money search scenario checks whole-journal results outside the selected chart period, date
+order, scopes, empty results, clear and Help restoration, chart context and unchanged journal bytes.
+Inspect the before and after full-window captures at 960 × 640 and the search results in Light,
+Dark and Increase Contrast. The minimum right-pane scenario checks that long descriptions get the
+available width with maximum English-formatted amounts. The external search test types and filters in the actual desktop,
+cancels and saves an edit on a historical match, and checks focus and exact persisted identity.
+The external historical handoff test checks that a dated request clears prior search and opens the
+requested day, and that the mini-panel continues to show its usual daily list.
+
 The Money XCUITests exercise ordinary keyboard and pointer input, persistent edits and the
 system Save panel. The chart scenario edits the native date segment before the first plot click
-and again after returning from the selected point. The balance scenario checks setup, adjustment
+and again after returning from the selected point. The first-click regression repeats day editing
+and confirms a single click changes the day and subsequent arrow input leaves that day intact.
+The History scenario switches both chart modes and ranges during search, then checks that clearing
+reveals the current read-only month or editable day, including when moving between Today, 7 days,
+30 days and the annual drill-down. The balance scenario checks setup, adjustment
 and relaunch across both surfaces. A dated mini-panel handoff opens the matching editable daily
 inspector, while History exposes static totals.
 The report scenario verifies the destination is inside its isolated home

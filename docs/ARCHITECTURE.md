@@ -741,8 +741,11 @@ operation identity. The chart owns its transient highlight and does not mutate t
 `MoneyMonthlyHistory`
 uses the ledger's civil-month buckets for the selected history range. The desktop owns the
 chart mode, shared selected day, range and line visibility. The AppKit plot receives pointer
-and keyboard input. The desktop window routes a pointer sequence directly to the plot when
-the native date editor hands off focus during the initial click. MoneyReport snapshots one
+and keyboard input. The desktop window routes the first pointer sequence to the chart's native input
+when the date editor hands off focus. In Income and expenses, that input participates only in the
+date-editor handoff. The SwiftUI day and month buttons handle ordinary pointer and keyboard input.
+For other controls, the window ends native date editing before dispatching the outside click.
+MoneyReport snapshots one
 calendar month and generates the PDF for the explicit save destination.
 History derives read-only daily spending and income totals from the selected civil month and
 saved operations. The ledger accumulates by civil day before filling the chart's date range.
@@ -752,6 +755,10 @@ Help and First Steps cover the inspector inside its existing split. The chart st
 interactive, and the window retains the period and selection.
 Each Money surface owns its pending balance focus return so a journal reload can temporarily
 replace the balance heading without losing the request.
+
+`MoneyOperationSearch` matches descriptions and exact amounts against `MoneyStore.operations`.
+The desktop owns the transient query and type filter. The Money inspector derives its result rows
+from the saved journal and keeps the chart selection when a matching operation is edited.
 
 ## Keep-awake state
 

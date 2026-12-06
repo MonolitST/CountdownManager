@@ -59,11 +59,14 @@ struct DesktopRootView: View {
     @State private var section = PlannerSection.events
     @State private var browsingMoney = false
     @State private var moneyDay: Day?
+    @State private var moneyDayRevealID: UUID?
     @State private var editingMoney: MoneyOperation?
     @State private var moneyEditorDay: Day?
-    @State private var lastMoneyHandoff: MoneyHandoff.DesktopRequest?
+    @State private var lastMoneyHandoffID: UUID?
     @State private var eventQuery = ""
     @State private var recordQuery = ""
+    @State private var moneyQuery = ""
+    @State private var moneySearchScope = MoneySearchScope.all
     @State private var selectedEventID: UUID?
     @State private var selectedRecordID: UUID?
     @StateObject private var attachmentPreview = AttachmentPreviewSession()
@@ -256,6 +259,9 @@ struct DesktopRootView: View {
         }
         .onChange(of: search.query) { _ in
             if onboarding.tip(on: .desktop)?.targetID != selectedID { onboarding.abandonTip(on: .desktop) }
+        }
+        .onChange(of: moneySearch.isActive) { active in
+            if !active { moneySearchScope = .all }
         }
         .onChange(of: section) { value in
             if value == .records, editorSession.subtaskTransfer?.surface == .desktop {
@@ -450,9 +456,10 @@ struct DesktopRootView: View {
 
     private var moneyContent: some View {
         MoneyDesktopView(store: store.money, today: store.today, canMutate: canUseMoneyActions,
-            selectedDay: $moneyDay, historicalDayRequest: lastMoneyHandoff, edit: { beginMoneyEditor($0) },
+            selectedDay: $moneyDay, dayRevealID: moneyDayRevealID, edit: { beginMoneyEditor($0) },
             editBalance: presentMoneyBalance, editingBalance: presentedSheet == .moneyBalance,
             dismissals: moneyHandoff?.leavingDesktop.eraseToAnyPublisher(),
+            search: moneySearch, searchScope: $moneySearchScope,
             showsGuidance: browsingMoney && coversInspector, canResize: browsingMoney && canResizeDesktopSplit) {
             inspectorGuidance(in: .money)
         }
@@ -521,6 +528,8 @@ struct DesktopRootView: View {
                 .disabled(!canBrowseSelection)
             if browsingMoney {
                 Spacer(minLength: 12)
+                MoneyDesktopSearchField(store: store.money, query: $moneyQuery, focus: $searchFocused,
+                                        isEnabled: canBrowseSelection && !coversInspector, clear: resetMoneySearch)
                 MoneyDesktopActions(store: store.money, isEnabled: canUseMoneyActions,
                     report: presentMoneyReport, add: { beginMoneyEditor(nil) })
             } else {
@@ -532,6 +541,8 @@ struct DesktopRootView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.command-bar")
     }
+
+    private var moneySearch: MoneyOperationSearch { MoneyOperationSearch(moneyQuery, locale: appPreferences.language.locale) }
 
     @ViewBuilder
     private var plannerCommandControls: some View {
@@ -692,10 +703,15 @@ struct DesktopRootView: View {
     }
 
     private func applyMoneyHandoff(_ request: MoneyHandoff.DesktopRequest?) {
-        guard canBrowseSelection, let request, lastMoneyHandoff?.id != request.id else { return }
-        lastMoneyHandoff = request
+        guard canBrowseSelection, let request, lastMoneyHandoffID != request.id else { return }
+        lastMoneyHandoffID = request.id
         selectSection(.money)
-        if let day = request.day { moneyDay = day }
+        if let day = request.day {
+            resetMoneySearch()
+            searchFocused = false
+            moneyDay = day
+            moneyDayRevealID = request.id
+        }
     }
 
     private func selectSection(_ nextSection: PlannerSection) {
@@ -730,12 +746,26 @@ struct DesktopRootView: View {
     }
 
     private func moneySaved(_ operation: MoneyOperation) {
-        moneyDay = operation.day
+        if !editingMoneySearchResult { moneyDay = operation.day }
+        if onboardingEditorReturn != nil, moneySearch.isActive,
+           moneySearch.matches(in: [operation], kind: moneySearchScope.kind).isEmpty {
+            resetMoneySearch()
+            moneyDayRevealID = operation.id
+        }
         onboardingEditorReturn = nil
         onboardingFirstStepFocus = nil
         closeOnboardingHelp()
         onboarding.finishFirstSteps()
         dismissSheet()
+    }
+
+    private var editingMoneySearchResult: Bool {
+        presentedSheet == .moneyEditor && editingMoney != nil && moneySearch.isActive
+    }
+
+    private func resetMoneySearch() {
+        moneyQuery = ""
+        moneySearchScope = .all
     }
 
     private func presentMoneyReport() {
@@ -801,6 +831,7 @@ struct DesktopRootView: View {
 
     private func finishSheetDismissal() {
         let wasEditor = showingEditor
+        let returnToMoneySearch = editingMoneySearchResult
         let presentWhatsNew = showWhatsNewAfterSettings
         DiagnosticLog.shared.record("whats-new.settings-dismissed requested=\(presentWhatsNew)")
         showWhatsNewAfterSettings = false
@@ -817,6 +848,7 @@ struct DesktopRootView: View {
             editorSession.endDesktopEditor()
             restoreOnboardingEditorOrigin()
         }
+        if returnToMoneySearch { searchFocused = true }
         if presentWhatsNew {
             // SwiftUI calls onDismiss before AppKit detaches the parent's sheet.
             // Unwind that callback; the shared action still rechecks current admission.

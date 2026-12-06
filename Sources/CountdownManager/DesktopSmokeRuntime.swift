@@ -1216,6 +1216,7 @@ final class DesktopSmokeRuntime {
         }
         try await expectMoneyChartAmounts(expenses: first.amount + groceries.amount, income: income.amount)
         try await captureMoneyAppearance("desktop-money-seven-days", window: desktop)
+        try await verifyMoneySearch(in: desktop, today: today)
         try await verifyMoneyDateFocus(in: desktop)
         try await press("desktop.money.period.twelveMonths")
         try await expectMoneyChartAmounts(expenses: first.amount + groceries.amount, income: income.amount)
@@ -1293,6 +1294,212 @@ final class DesktopSmokeRuntime {
         try await verifyMoneyChartIncomeOnly(in: desktop, today: today)
         try await verifyMoneyMonthlyHistory(in: desktop, today: today)
         try await verifyMoneyBalanceAdjustment(desktop: desktop, panel: panel)
+    }
+
+    private func verifyMoneySearch(in desktop: NSWindow, today: Day) async throws {
+        let search = "desktop.money.search"
+        let current = store.money.operations
+        let historicalDay = try value(MoneyLedger.adjacentDay(today, by: -45), "historical search fixture day")
+        let expense = try MoneyOperation(kind: .expense, day: historicalDay, amount: 350_050,
+                                         note: "Шиномонтаж и балансировка")
+        let income = try MoneyOperation(kind: .income, day: today, amount: 350_050, note: "")
+        try await replaceMoneyFixture(with: current + [expense, income])
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let originalBytes = try Data(contentsOf: journal)
+        let balance = store.money.currentBalance
+        let dailyIncome = "desktop.money.edit.\(income.id.uuidString)"
+        let expenseResult = "\(search).edit.\(expense.id.uuidString)"
+        let incomeResult = "\(search).edit.\(income.id.uuidString)"
+        let minimum = DesktopWindowController.minimumContentSize
+        desktop.setContentSize(minimum)
+        try await wait("ordinary seven-day Money inspector fits with the new search field at minimum size") {
+            desktop.contentView?.bounds.size == minimum && self.controls.frame(search) != nil
+                && self.controls.frame(dailyIncome) != nil
+        }
+        let initialExpenses = try value(controls.value("desktop.money.chart.selected.expenses"), "selected chart expenses")
+        let initialIncome = try value(controls.value("desktop.money.chart.selected.income"), "selected chart income")
+        try await expect(search, "")
+        try await captureWindowThemes("desktop-money-search-before", window: desktop)
+
+        try await replaceFocusedText(control: search, text: "ШИНО", inputWindow: desktop)
+        try await wait("case-insensitive search reaches an expense outside the chart period") {
+            self.controls.frame(expenseResult) != nil && self.controls.frame(incomeResult) == nil
+        }
+        try await replaceFocusedText(control: search, text: "3\u{202F}500,50 ₽", inputWindow: desktop)
+        try await wait("exact amount finds the older expense and today's unnamed income in date order") {
+            guard let recent = self.controls.frame(incomeResult), let previous = self.controls.frame(expenseResult) else { return false }
+            return recent.maxY <= previous.minY
+        }
+        let dateLabel = MoneyOperationPresentation.date(expense.day, locale: AppText.language.locale)
+        try await expect("\(search).date.\(expense.id.uuidString)", dateLabel)
+        try await expect("desktop.money.chart.selected.expenses", initialExpenses)
+        try await expect("desktop.money.chart.selected.income", initialIncome)
+        try await captureMoneyAppearance("desktop-money-search-minimum", window: desktop)
+        desktop.setContentSize(NSSize(width: 1120, height: 720))
+        try await wait("search results laid out in the standard desktop") {
+            desktop.contentView?.bounds.width == 1120 && self.controls.frame(expenseResult) != nil
+        }
+        try await captureMoneyAppearance("desktop-money-search", window: desktop)
+
+        try await press("\(search).scope.expense")
+        try await wait("expense filter hides only the income match") {
+            self.controls.frame(expenseResult) != nil && self.controls.frame(incomeResult) == nil
+        }
+        try await press("\(search).scope.income")
+        try await wait("income filter hides only the expense match") {
+            self.controls.frame(expenseResult) == nil && self.controls.frame(incomeResult) != nil
+        }
+        try await press("desktop.onboarding.help")
+        try await wait("Help covers search results while the chart stays available") {
+            self.controls.frame("desktop.onboarding.help.search") != nil
+                && self.controls.frame("desktop.money.chart.lane.expenses") != nil
+        }
+        try await press("desktop.onboarding.help.dismiss")
+        try await wait("closing Help restores the income results") {
+            self.controls.frame(expenseResult) == nil && self.controls.frame(incomeResult) != nil
+        }
+        try await replaceFocusedText(control: search, text: "0000001", inputWindow: desktop)
+        try await wait("a query with no exact amount exposes the empty results") {
+            self.controls.frame("\(search).empty") != nil && self.controls.frame(incomeResult) == nil
+        }
+        try capture("desktop-money-search-empty", window: desktop)
+        try await press("\(search).clear")
+        try await expect(search, "")
+        try await wait("clear returns to the same editable day inspector") { self.controls.frame(dailyIncome) != nil }
+        try await expect("desktop.money.chart.selected.expenses", initialExpenses)
+        try await expect("desktop.money.chart.selected.income", initialIncome)
+        try await replaceFocusedText(control: search, text: "3500.50", inputWindow: desktop)
+        try await wait("clear resets the scope and both exact amounts match again") {
+            self.controls.frame(expenseResult) != nil && self.controls.frame(incomeResult) != nil
+        }
+        try await press("\(search).clear")
+        try await expect(search, "")
+        let bytesAfterSearch = try Data(contentsOf: journal)
+        try require(bytesAfterSearch == originalBytes && store.money.currentBalance == balance,
+                    "Money search and filtering changed saved journal or current balance")
+        try await verifyMoneySearchMinimumPane(in: desktop, historicalDay: historicalDay)
+        try await verifyMoneySearchGuidanceSave(in: desktop, today: today)
+        try await replaceMoneyFixture(with: current)
+        passed.append("Money search browses all saved operations, restores chart context and fits both window sizes")
+    }
+
+    private func verifyMoneySearchMinimumPane(in desktop: NSWindow, historicalDay: Day) async throws {
+        let original = store.money.operations
+        let search = "desktop.money.search"
+        let operations = [
+            try MoneyOperation(kind: .expense, day: historicalDay, amount: MoneyAmount.maximum,
+                note: "Замена шин, балансировка колёс и ремонт креплений перед дальней поездкой"),
+            try MoneyOperation(kind: .income, day: historicalDay, amount: MoneyAmount.maximum,
+                note: "Возврат предоплаты за ремонт и обслуживание автомобиля за прошлый месяц")
+        ]
+        try await replaceMoneyFixture(with: original + operations)
+        let standardSize = try value(desktop.contentView?.bounds.size, "Money standard window size")
+        let minimum = DesktopWindowController.minimumContentSize
+        desktop.setContentSize(minimum)
+        try await wait("Money reaches the minimum window size") { desktop.contentView?.bounds.size == minimum }
+        let content = try value(desktop.contentView, "Money native split content")
+        let grip = try value(dividerGrip(in: content, target: .money), "Money native divider grip")
+        grip.refreshSplitView()
+        let split = try value(grip.splitView, "Money native split")
+        try require(split.arrangedSubviews.count == 2, "Money split requires both chart and inspector panes")
+        let originalPosition = split.arrangedSubviews[0].frame.maxX
+        let minimumPaneWidth: CGFloat = 280
+        split.setPosition(split.bounds.width - split.dividerThickness - minimumPaneWidth, ofDividerAt: 0)
+        try await wait("Money inspector reaches its 280-point minimum") {
+            abs(split.arrangedSubviews[1].frame.width - minimumPaneWidth) < 2
+        }
+
+        try await replaceFocusedText(control: search, text: "9999999,99", inputWindow: desktop)
+        try await wait("Money search lays out both panes and the maximum-amount rows") {
+            self.controls.frame("\(search).results") != nil && self.controls.frame("desktop.money.overview") != nil
+                && operations.allSatisfy {
+                    self.controls.frame("\(search).date.\($0.id.uuidString)") != nil
+                        && self.controls.frame("\(search).edit.\($0.id.uuidString)") != nil
+                }
+        }
+        let pane = try value(controls.frame("\(search).results"), "Money search results bounds")
+        let chart = try value(controls.frame("desktop.money.overview"), "Money chart bounds")
+        try require(abs(pane.width - minimumPaneWidth) < 2 && chart.maxX <= pane.minX,
+                    "Search results overflowed the native minimum inspector: chart=\(chart), results=\(pane)")
+        for operation in operations {
+            let date = try value(controls.frame("\(search).date.\(operation.id.uuidString)"), "Money search row date")
+            let pencil = try value(controls.frame("\(search).edit.\(operation.id.uuidString)"), "Money search row pencil")
+            try require(pane.contains(date) && pane.contains(pencil) && date.maxX <= pencil.minX,
+                        "Search row clipped its date or edit action at minimum width: date=\(date), action=\(pencil)")
+        }
+        try await captureMoneyAppearance("desktop-money-search-280pt-pane", window: desktop)
+        let initialLanguage = AppText.language
+        appPreferences.setLanguage(.english)
+        try await verifyStackedEnglishMoneyResults(operations, in: desktop)
+        appPreferences.setLanguage(initialLanguage)
+        try await press("\(search).clear")
+        split.setPosition(originalPosition, ofDividerAt: 0)
+        desktop.setContentSize(standardSize)
+        try await replaceMoneyFixture(with: original)
+        passed.append("Money results with the maximum signed amounts and long Russian notes fit the native 280-point pane")
+    }
+
+    private func verifyStackedEnglishMoneyResults(_ operations: [MoneyOperation], in desktop: NSWindow) async throws {
+        let search = "desktop.money.search"
+        try await replaceFocusedText(control: search, text: "RUB 9,999,999.99", inputWindow: desktop)
+        try await wait("long English currency amounts stack under search result descriptions") {
+            guard let pane = self.controls.frame("\(search).results") else { return false }
+            return operations.allSatisfy { operation in
+                let id = operation.id.uuidString
+                guard let date = self.controls.frame("\(search).date.\(id)"),
+                      let action = self.controls.frame("\(search).edit.\(id)") else { return false }
+                return pane.contains(date) && pane.contains(action) && date.maxY <= action.minY + 1
+            }
+        }
+        try await captureMoneyAppearance("desktop-money-search-280pt-english", window: desktop)
+    }
+
+    private func verifyMoneySearchGuidanceSave(in desktop: NSWindow, today: Day) async throws {
+        let search = "desktop.money.search"
+        let help = "desktop.onboarding.help"
+        let previous = try value(MoneyLedger.adjacentDay(today, by: -1), "day for the Money Help draft")
+        try await press("desktop.money.chart.day.\(MoneyChartPoint.key(previous))")
+        try await press("desktop.money.chart.history")
+        try await expect("desktop.money.chart.expenses", "history")
+        try await replaceFocusedText(control: search, text: "несовпадающий запрос", inputWindow: desktop)
+        try await wait("the nonmatching search covers a History inspector") { self.controls.frame("\(search).empty") != nil }
+        let original = store.money.operations
+
+        try await press(help)
+        try await filterHelp(help, to: .money, query: "удалить", in: desktop)
+        try await clickHelpTopic(.money, help: help, in: desktop)
+        try await activateHitTestedHelpButton("\(help).open.money", help: help, in: desktop)
+        try await wait("Money Help presents the native editor") { desktop.attachedSheet?.isKeyWindow == true }
+        try await expect("money.editor.date", MoneyChartPoint.key(previous))
+        let editor = try value(desktop.attachedSheet, "native Money Help editor")
+        try await wait("the guided Money amount has initial keyboard focus") { editor.firstResponder is NSTextView }
+        let amount = try value(editor.firstResponder as? NSTextView, "guided Money amount")
+        amount.insertText("654,32", replacementRange: amount.selectedRange())
+        try await expect("money.editor.amount", "654,32")
+        try await press("money.editor.save")
+        try await wait("the guided operation is saved and its editor closes") {
+            desktop.attachedSheet == nil && !self.editorSession.hasActiveEditor
+                && self.store.money.operations.count == original.count + 1
+        }
+        let operation = try value(store.money.operations.first, "Money operation added through Help")
+        try require(operation.day == previous && operation.amount == 65_432 && operation.kind == .expense && operation.note.isEmpty,
+                    "Money Help saved a different operation: \(operation)")
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let persisted = try await MoneyRepository(fileURL: journal).load()
+        try require(persisted == [operation] + original, "Money Help did not persist exactly the new operation")
+        try await expect(search, "")
+        try await expect("desktop.money.chart.expenses", "expenses")
+        let date = MoneyOperationPresentation.date(operation.day, locale: AppText.language.locale)
+        try await expect("desktop.money.day.date", date)
+        let pencil = "desktop.money.edit.\(operation.id.uuidString)"
+        try await wait("the actual saved operation is editable in the revealed day") {
+            self.controls.frame(pencil) != nil && self.controls.entries[pencil]?.isEnabled == true
+                && self.controls.frame("\(search).results") == nil
+                && self.controls.frame("\(help).search") == nil
+        }
+        try capture("desktop-money-search-guidance-save", window: desktop)
+        try await press("desktop.money.chart.day.\(MoneyChartPoint.key(today))")
+        passed.append("Saving a nonmatching operation through Money Help clears search and reveals its exact editable day from History")
     }
 
     private func verifyUnsetMoneyBalance(in panel: NSWindow) async throws {
@@ -1839,7 +2046,7 @@ final class DesktopSmokeRuntime {
         try await expectHistoryDay(oldestOperationDay, expenses: 0, income: oldestIncome.amount)
         try await expectHistoryDay(oldest.firstDay, expenses: 0, income: earliestIncome.amount)
         try await wait("month selection focuses the plot without exposing operation actions") {
-            window.firstResponder is MoneyHistoryPlotInput.InputView
+            window.firstResponder is MoneyChartPointerInput.InputView
                 && self.controls.entries["desktop.money.edit.\(oldestIncome.id.uuidString)"] == nil
                 && self.controls.entries["desktop.money.edit.\(earliestIncome.id.uuidString)"] == nil
         }
@@ -1859,7 +2066,7 @@ final class DesktopSmokeRuntime {
         try await expectHistoryInspector(oldest)
         try await expectHistoryDay(oldestOperationDay, expenses: 0, income: oldestIncome.amount)
         try await expectHistoryDay(oldest.firstDay, expenses: 0, income: earliestIncome.amount)
-        let focusedPlot = window.firstResponder as? MoneyHistoryPlotInput.InputView
+        let focusedPlot = window.firstResponder as? MoneyChartPointerInput.InputView
         try require(focusedPlot?.focusRingType == NSFocusRingType.none, "the focused history plot has a surrounding focus ring")
         let recentIncome = MoneyAmount.format(512_000, locale: locale)
         try await expect("\(history).selected.expenses", MoneyAmount.format(0, locale: locale))
@@ -1905,7 +2112,7 @@ final class DesktopSmokeRuntime {
 
         try await clickMoneyHistoryMonth(at: 0.5 / 8, in: window)
         try await wait("clicking the selected month focuses the plot again") {
-            window.firstResponder is MoneyHistoryPlotInput.InputView
+            window.firstResponder is MoneyChartPointerInput.InputView
         }
         try await expectHistoryDay(oldest.firstDay, expenses: 0, income: earliestIncome.amount)
         try capture("desktop-money-history-keyboard-focus", window: window)
@@ -2108,6 +2315,7 @@ final class DesktopSmokeRuntime {
 
     private func verifyMoneyDateFocus(in window: NSWindow) async throws {
         let root = try value(window.contentView, "money desktop root")
+        try await wait("native Money date picker is mounted in the daily inspector") { self.copyDatePicker(in: root) != nil }
         let picker = try value(copyDatePicker(in: root), "native money date picker")
         let calendar = MoneyLedger.civilCalendar
         let previous = try value(MoneyLedger.adjacentDay(store.today, by: -1), "previous day")
@@ -8330,9 +8538,9 @@ final class DesktopSmokeRuntime {
         return hierarchy.joined(separator: " → ")
     }
 
-    private func dividerGrip(in view: NSView) -> DesktopDividerGripView? {
-        if let grip = view as? DesktopDividerGripView, grip.target == .planner { return grip }
-        return view.subviews.lazy.compactMap { self.dividerGrip(in: $0) }.first
+    private func dividerGrip(in view: NSView, target: DesktopDividerTarget = .planner) -> DesktopDividerGripView? {
+        if let grip = view as? DesktopDividerGripView, grip.target == target { return grip }
+        return view.subviews.lazy.compactMap { self.dividerGrip(in: $0, target: target) }.first
     }
 
     private func requireCollectionFooters(_ ids: [UUID]) async throws {

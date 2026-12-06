@@ -594,6 +594,15 @@
 "money.income" = "Приход";
 "money.transactions" = "Операции";
 "money.transactionsToday" = "Операции за сегодня";
+"money.search.placeholder" = "Поиск по операциям";
+"money.search.hint" = "Поиск по всему журналу по подписи или точной сумме.";
+"money.search.results" = "Результаты поиска";
+"money.search.entireJournal" = "Весь журнал";
+"money.search.all" = "Все";
+"money.search.expenses" = "Траты";
+"money.search.income" = "Поступления";
+"money.search.empty" = "Подходящих операций нет.";
+"money.search.editNamed" = "Изменить %1$@, %2$@, %3$@";
 "money.emptyDay" = "За этот день операций ещё нет.";
 "money.emptyToday" = "За сегодня операций ещё нет.";
 "money.period" = "Период";
