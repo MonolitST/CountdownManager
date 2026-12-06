@@ -1,0 +1,17 @@
+2026-12-06T18:11:22.142Z shell.lifecycle event=active-space-did-change appActive=true visible=false key=false onActiveSpace=true occlusion=8192 requested=false visibleAcknowledged=false
+2026-12-06T18:11:23.367Z shell.lifecycle event=show-begin appActive=true visible=false key=false onActiveSpace=true occlusion=8192 requested=true visibleAcknowledged=false
+2026-12-06T18:11:23.369Z shell.lifecycle event=show-after-activate appActive=true visible=false key=false onActiveSpace=true occlusion=8192 requested=true visibleAcknowledged=false
+2026-12-06T18:11:23.410Z shell.lifecycle event=show-after-panel appActive=true visible=true key=true onActiveSpace=true occlusion=8192 requested=true visibleAcknowledged=false
+2026-12-06T18:11:23.413Z desktop.hide-for-panel
+2026-12-06T18:11:23.548Z shell.lifecycle event=panel-occlusion-did-change appActive=true visible=true key=true onActiveSpace=true occlusion=8194 requested=true visibleAcknowledged=false
+2026-12-06T18:11:25.331Z shell.lifecycle event=hide source=open-desktop appActive=true visible=true key=true onActiveSpace=true occlusion=8194 requested=false visibleAcknowledged=false
+2026-12-06T18:11:25.370Z desktop.show
+2026-12-06T18:11:25.503Z shell.lifecycle event=panel-occlusion-did-change appActive=true visible=false key=false onActiveSpace=true occlusion=8192 requested=false visibleAcknowledged=false
+2026-12-06T18:11:26.445Z shell.lifecycle event=show-begin appActive=true visible=false key=false onActiveSpace=true occlusion=8192 requested=true visibleAcknowledged=false
+2026-12-06T18:11:26.448Z shell.lifecycle event=show-after-activate appActive=true visible=false key=false onActiveSpace=true occlusion=8192 requested=true visibleAcknowledged=false
+2026-12-06T18:11:26.488Z shell.lifecycle event=show-after-panel appActive=true visible=true key=true onActiveSpace=true occlusion=8192 requested=true visibleAcknowledged=false
+2026-12-06T18:11:26.490Z desktop.hide-for-panel
+2026-12-06T18:11:26.628Z shell.lifecycle event=panel-occlusion-did-change appActive=true visible=true key=true onActiveSpace=true occlusion=8194 requested=true visibleAcknowledged=false
+2026-12-06T18:11:27.527Z shell.lifecycle event=hide source=open-desktop appActive=true visible=true key=true onActiveSpace=true occlusion=8194 requested=false visibleAcknowledged=false
+2026-12-06T18:11:27.566Z desktop.show
+2026-12-06T18:11:27.699Z shell.lifecycle event=panel-occlusion-did-change appActive=true visible=false key=false onActiveSpace=true occlusion=8192 requested=false visibleAcknowledged=false

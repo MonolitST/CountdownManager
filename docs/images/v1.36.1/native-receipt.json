@@ -1,0 +1,85 @@
+{
+  "version": "1.36.1",
+  "build": "69",
+  "buildSourceCommit": "29b24a40d981a06379d9172f287dfa862a734d69",
+  "executableSHA256": "7d2cc1fc97fdff65d05126bebd9fe3035162128c07b5a87ce5a1b96bfe723221",
+  "system": "macOS 27.2.1 (26B131)",
+  "syntheticData": true,
+  "runs": {
+    "desktop": {
+      "result": "PASS: 31/31",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-feed-dark.png",
+          "height": 1576,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 585985.1014502083,
+          "reduceMotion": false,
+          "scale": 2,
+          "width": 2280
+        },
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "desktop-linked-panel.png",
+          "height": 1200,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 585988.3417939583,
+          "reduceMotion": false,
+          "scale": 2,
+          "width": 780
+        }
+      ]
+    },
+    "money": {
+      "result": "PASS: 17/17",
+      "captures": []
+    },
+    "whats-new-ru": {
+      "result": "PASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-ru-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 586089.4263867501,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860
+        }
+      ]
+    },
+    "whats-new-en": {
+      "result": "PASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "whats-new-en-dark.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 586093.5653407917,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860
+        }
+      ]
+    }
+  }
+}
