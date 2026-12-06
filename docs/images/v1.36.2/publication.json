@@ -1,0 +1,40 @@
+{
+  "status": "published",
+  "version": "1.36.2",
+  "build": "70",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.36.2",
+  "publishedAtUTC": "2026-12-06T20:29:09Z",
+  "tag": "v1.36.2",
+  "tagObject": "07b00070f7c57730bc38782b35e17f30eac37005",
+  "tagTarget": "88ddc82af5d330ceb7ef6cf0dcf3875a4e16468d",
+  "buildSourceCommit": "8aedd46e7bf8726a432dce1c24acf5655179d4f9",
+  "latestVerified": true,
+  "defaultBranchReadmeMatches": true,
+  "readmeImagesLoaded": [
+    "desktop-feed-dark.png",
+    "desktop-linked-panel.png",
+    "whats-new-ru-light.png"
+  ],
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "d44e743c9f405c39c7c6144cc6d8ce4b114e9c9190ac35b0530338a3d5bd88a2",
+      "bytes": 146496
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "0cf6ae326cb67098f0a53272fb550302c80304d00b248f12ba108f725bd3e46d",
+      "bytes": 9509645
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "bb0e29558473f77d5c8bb4d184307930d4419ffef4ac615d473fd998224bcd99",
+      "bytes": 2896
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "bb0e29558473f77d5c8bb4d184307930d4419ffef4ac615d473fd998224bcd99",
+      "bytes": 2896
+    }
+  }
+}
