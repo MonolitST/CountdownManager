@@ -1,0 +1,140 @@
+{
+  "version": "1.37.0",
+  "build": "71",
+  "buildSourceCommit": "508d06f536f6499ccd161f325b541a9a55d04153",
+  "executableSHA256": "d01b397726f4e6287bac46febe511cfe60746a5a305a2423a1899997cc60bcb9",
+  "testedFromAuditedArchive": true,
+  "operatingSystem": "macOS 27.2.1",
+  "buildProvenance": {
+    "schemaVersion": 1,
+    "styleVersion": "native-calendar-graphite-v2",
+    "contractSHA256": "1f1b22ae1ab29aa2005f5ca1772c8d2d6ca3b31cb0aa42ef46ee80a2c17361e3",
+    "sourceAuthoritySHA256": {
+      "docs/PRODUCT.md": "9d58e4b568f8a3c7fae604d4dd0bc3ba642893824921709eda6e65e687468bd5",
+      "DESIGN.md": "affb9583cf4e096aeca89cb7aac91fdb5efc96d5732bd35040d3cc4e0bcf784b",
+      "Sources/CountdownManager/AuroraInstrument.swift": "eb4ed5df0af6bfd35442e13f5a8a71b822fec064ccd3ff4cef256b40ecd09129"
+    },
+    "compilerSDK": {
+      "path": "/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk",
+      "version": "27.2",
+      "canonicalName": "macosx27.2"
+    },
+    "swiftToolchain": {
+      "executable": "/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend",
+      "version": "Apple Swift version 6.4.2 (swiftlang-6.4.2.1.9 clang-2100.4.1.1)\nTarget: arm64-apple-macosx27.2.0\nswift-driver version: 1.168.6"
+    },
+    "linkedCompatibility": "13.0",
+    "deploymentTarget": "13.0",
+    "createdAtUTC": "2026-12-06T23:07:10.662994+00:00",
+    "application": {
+      "identifier": "local.countdownmanager.app",
+      "version": "1.37.0",
+      "build": "71",
+      "executable": "CountdownManager"
+    },
+    "linkedMachO": [
+      {
+        "architecture": "thin",
+        "command": "LC_BUILD_VERSION",
+        "platform": "1",
+        "minos": "13.0",
+        "sdk": "13.0"
+      }
+    ],
+    "renderedAppearanceVerified": false
+  },
+  "syntheticData": true,
+  "scenarios": {
+    "money": {
+      "result": "20/20",
+      "resultFile": "money-smoke.txt",
+      "captureCount": 83,
+      "retainedCaptures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-search-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB expenses and income in isolated Application Support",
+            "scenario": "money"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 603379.7964192501,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "178f6fe8c01c453c7c82e67a9b35ba12a12b9a28d1af19fb0739f1ff66057c39"
+        }
+      ]
+    },
+    "desktop": {
+      "result": "31/31",
+      "resultFile": "desktop-smoke.txt",
+      "captureCount": 125,
+      "retainedCaptures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-feed-dark.png",
+          "height": 1576,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 603407.51034775,
+          "reduceMotion": false,
+          "scale": 2,
+          "width": 2280,
+          "sha256": "e611cc42b35bfd37ddf56b32e84c9d062e8544b993beb55efa64839f50859a41"
+        },
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "desktop-linked-panel.png",
+          "height": 1200,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 603410.7214866667,
+          "reduceMotion": false,
+          "scale": 2,
+          "width": 780,
+          "sha256": "726fc08b61fe421a85bd0ec25017f70210e0eac8d2b573f207d89683099d0556"
+        }
+      ]
+    },
+    "whats-new-ru": {
+      "result": "1/1",
+      "resultFile": "whats-new-ru-smoke.txt",
+      "captureCount": 4,
+      "retainedCaptures": [
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-ru-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 603487.6827590417,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "1b5ea1c114fcee537000a060c176a7c662da0d43e6ef7ab05aa1287be647436c"
+        }
+      ]
+    },
+    "whats-new-en": {
+      "result": "1/1",
+      "resultFile": "whats-new-en-smoke.txt",
+      "captureCount": 4,
+      "retainedCaptures": []
+    }
+  }
+}
