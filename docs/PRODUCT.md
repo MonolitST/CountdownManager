@@ -13,9 +13,9 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.36.0 uses the read-only `What’s New` / `Что нового` screen to describe the shared
-current balance in Money, daily totals for the selected month in History, and the chart summary
-for days with 13 or more transactions in Today. The release-help window
+Release 1.36.1 uses the read-only `What’s New` / `Что нового` screen to describe
+the corrected switch to the menu-bar panel across Spaces and faster event list preparation.
+The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
 command. A later release follows the normal update behaviour.

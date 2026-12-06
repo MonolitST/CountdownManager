@@ -457,12 +457,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyBalanceHeading" = "Current balance in Money";
-"whatsNew.moneyBalanceText" = "Enter how much money you have. New expenses and income update the balance in both windows. Use the pencil to adjust it.";
-"whatsNew.moneyTodayHeading" = "Today on busy days";
-"whatsNew.moneyTodayText" = "With 13 or more transactions, the chart shows the total amount and count for spending and income. All transactions remain available on the right.";
-"whatsNew.moneyHistoryDatesHeading" = "Daily totals for the month";
-"whatsNew.moneyHistoryDatesText" = "Choose a month in History to see how much you spent and received each day. To view or edit a transaction, switch to Income and expenses and choose its date.";
+"whatsNew.eventListsHeading" = "Faster event list preparation";
+"whatsNew.eventListsText" = "Both windows share the same event order. In the menu-bar panel, the timer updates independently of the event list.";
+"whatsNew.spacesHeading" = "Switching to the menu-bar panel across Spaces";
+"whatsNew.spacesText" = "After you move the main window to another Space, switching to the panel waits for it to appear on that Space before hiding the main window.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
