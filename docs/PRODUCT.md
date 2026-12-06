@@ -13,8 +13,8 @@ Optional weather forecasts require a network connection.
 
 ## What's new
 
-Release 1.36.1 uses the read-only `What’s New` / `Что нового` screen to describe
-the corrected switch to the menu-bar panel across Spaces and faster event list preparation.
+Release 1.36.2 uses the read-only `What’s New` / `Что нового` screen to describe
+the menu-bar panel handoff details available in the diagnostic export.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual

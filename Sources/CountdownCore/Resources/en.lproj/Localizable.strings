@@ -457,10 +457,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.eventListsHeading" = "Faster event list preparation";
-"whatsNew.eventListsText" = "Both windows share the same event order. In the menu-bar panel, the timer updates independently of the event list.";
-"whatsNew.spacesHeading" = "Switching to the menu-bar panel across Spaces";
-"whatsNew.spacesText" = "After you move the main window to another Space, switching to the panel waits for it to appear on that Space before hiding the main window.";
+"whatsNew.panelDiagnosticsHeading" = "Diagnostics for switching to the menu-bar panel";
+"whatsNew.panelDiagnosticsText" = "The Save Diagnostics archive shows the outcome and duration of a switch from the main window, whether it waited for the active Space, and the reason for a failure or cancellation.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
