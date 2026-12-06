@@ -148,13 +148,21 @@ final class DesktopWindowController: NSWindowController, NSWindowDelegate {
         window?.close()
     }
 
+    var canHideForPanel: Bool {
+        !editorSession.desktopIsPresented && !editorSession.subtaskTransferIsSaving
+            && window?.isVisible == true && window?.isMiniaturized == false && window?.attachedSheet == nil
+    }
+
+    func restoreFocusAfterFailedPanelPresentation() {
+        guard let window, NSApp.isActive, window.isVisible, window.isOnActiveSpace,
+              window.attachedSheet == nil, !window.isKeyWindow else { return }
+        window.makeKeyAndOrderFront(nil)
+    }
+
     func hideForPanel(afterPresenting presentPanel: () -> Bool) -> Bool {
-        guard !editorSession.desktopIsPresented, !editorSession.subtaskTransferIsSaving,
-              let window, window.attachedSheet == nil else { return false }
+        guard canHideForPanel, let window else { return false }
         guard presentPanel() else {
-            if NSApp.isActive, window.isVisible, window.isOnActiveSpace, !window.isKeyWindow {
-                window.makeKeyAndOrderFront(nil)
-            }
+            restoreFocusAfterFailedPanelPresentation()
             return false
         }
         if editorSession.subtaskTransfer?.surface == .desktop { editorSession.endSubtaskTransfer() }

@@ -41,10 +41,10 @@ func testEnglishLocalization() throws {
     let originals = reopened.items.filter { $0.usesAutomaticTitle }
     precondition(originals.map(\.displayTitle) == ["Friday"])
     precondition(EventEditorDraft(item: originals.first).title == "Friday")
-    let collection = DesktopEventCollection(items: reopened.items, today: day, primaryID: nil, query: "friday")
+    let collection = desktopEventCollection(items: reopened.items, today: day, primaryID: nil, query: "friday")
     precondition(collection.events.map(\.id) == [automatic.id])
     precondition(collection.monthSections.first?.title == "October 2026")
-    let customSearch = DesktopEventCollection(items: reopened.items, today: day, primaryID: nil, query: legacyTitle)
+    let customSearch = desktopEventCollection(items: reopened.items, today: day, primaryID: nil, query: legacyTitle)
     precondition(customSearch.events.map(\.id) == [custom.id])
     try testEnglishAutomaticDayCreation(today: day)
     print("PASS English localization: dates, counts, sizes, automatic titles after Save/transfer/week, editor and search")

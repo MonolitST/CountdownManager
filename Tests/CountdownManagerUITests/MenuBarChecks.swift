@@ -79,6 +79,7 @@ func testMenuBarIdentityTransitions(in directory: URL) async throws {
     let store = Store(fileURL: file, disclosureDefaults: defaults, now: { clock },
                       loginItemManagementIsAvailable: false, diagnosticRecord: { _ in })
     while store.isLoading { await Task.yield() }
+    precondition(store.active.isEmpty)
     precondition(statusBarPresentation(data: store.data, today: Day(clock)).icon == .mars && statusBarTitle(data: store.data, today: Day(clock)).isEmpty)
     let nearest = Countdown(title: "Nearest today", date: Day(clock), emoji: "☀️")
     var favorite = Countdown(title: "Tomorrow favorite", date: menuFutureDay(1, from: initialDay), emoji: "")
@@ -87,13 +88,15 @@ func testMenuBarIdentityTransitions(in directory: URL) async throws {
     let savedLater = await store.save(later, primary: false)
     let savedFavorite = await store.save(favorite, primary: true)
     precondition(savedNearest && savedLater && savedFavorite)
-    precondition(activeCountdowns(in: store.data, today: Day(clock)).first?.id == favorite.id && statusBarPresentation(data: store.data, today: Day(clock)).icon == .calendar)
+    precondition(store.active.map(\.id) == [favorite.id, nearest.id, later.id])
+    precondition(statusBarPresentation(data: store.data, today: Day(clock)).icon == .calendar)
     precondition(statusBarTitle(data: store.data, today: Day(clock)) == "Завтра")
     favorite.emoji = "🎉"
     let changed = await store.save(favorite, primary: true, requireExisting: true)
+    precondition(store.active.first?.emoji == "🎉")
     precondition(changed && statusBarPresentation(data: store.data, today: Day(clock)).icon == nil && statusBarTitle(data: store.data, today: Day(clock)) == "🎉 Завтра")
     await store.clearPrimary()
-    precondition(activeCountdowns(in: store.data, today: Day(clock)).first?.id == nearest.id && statusBarTitle(data: store.data, today: Day(clock)).isEmpty && statusBarPresentation(data: store.data, today: Day(clock)).icon == .mars)
+    precondition(store.active.first?.id == nearest.id && statusBarTitle(data: store.data, today: Day(clock)).isEmpty && statusBarPresentation(data: store.data, today: Day(clock)).icon == .mars)
     let restoredData = await menuRestoredData(file: file, defaults: defaults, now: clock)
     precondition(restoredData.primaryID == nil)
     precondition(activeCountdowns(in: restoredData, today: initialDay).first?.id == nearest.id)
@@ -106,13 +109,25 @@ func testMenuBarIdentityTransitions(in directory: URL) async throws {
     expiring.emoji = ""
     let savedExpiring = await store.save(expiring, primary: true)
     precondition(savedExpiring && statusBarTitle(data: store.data, today: Day(clock)) == "Сегодня" && statusBarPresentation(data: store.data, today: Day(clock)).icon == .calendar)
+    precondition(store.active.first?.id == expiring.id)
     clock = menuFutureDay(1, from: initialDay).date()
     store.refresh()
     while store.hasPendingPersistence { await Task.yield() }
-    precondition(store.data.primaryID == nil && activeCountdowns(in: store.data, today: Day(clock)).first?.id == later.id)
+    precondition(store.data.primaryID == nil && store.active == [later])
     precondition(statusBarPresentation(data: store.data, today: Day(clock)).icon == .mars && statusBarTitle(data: store.data, today: Day(clock)).isEmpty)
     let disk = try await CountdownRepository(fileURL: file).load()
     precondition(disk == store.data && disk.items == [later])
+
+    let older = Countdown(title: "Older retained", date: menuFutureDay(2, from: initialDay), emoji: "", keepsAfterDate: true)
+    let newer = Countdown(title: "Newer retained", date: menuFutureDay(3, from: initialDay), emoji: "", keepsAfterDate: true)
+    let savedOlder = await store.save(older, primary: false)
+    let savedNewer = await store.save(newer, primary: false)
+    precondition(savedOlder && savedNewer && store.active == [older, newer, later])
+    let beforeDayChange = store.data
+    clock = later.date.date()
+    store.refresh()
+    precondition(store.data == beforeDayChange && !store.hasPendingPersistence)
+    precondition(store.active == [later, newer, older], "The day alone changes ordering of retained events")
 }
 
 private func menuDay(_ year: Int, _ month: Int, _ day: Int) -> Day {

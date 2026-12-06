@@ -3,6 +3,14 @@ import CountdownCore
 import CountdownManagerUI
 import SwiftUI
 
+func desktopEventCollection(items: [Countdown], today: Day, primaryID: UUID?, query: String) -> DesktopEventCollection {
+    var data = CountdownData()
+    data.items = items
+    data.primaryID = primaryID
+    return DesktopEventCollection(orderedEvents: activeCountdowns(in: data, today: today), today: today,
+                                  primaryID: primaryID, query: query)
+}
+
 func testDesktopPresentation() throws {
     let today = Day(DateComponents(calendar: Day.calendar, year: 2026, month: 10, day: 23).date!)
     let tomorrow = Day(Day.calendar.date(byAdding: .day, value: 1, to: today.date())!)
@@ -22,42 +30,42 @@ func testDesktopPresentation() throws {
         title: "Отпуск", date: tomorrow, emoji: "🌴", subtasks: [preparation], showsWeather: true
     )
     let items = [favorite, expired, first, second]
-    let unselected = DesktopEventCollection(items: items, today: today, primaryID: nil, query: "")
+    let unselected = desktopEventCollection(items: items, today: today, primaryID: nil, query: "")
     precondition(unselected.favorite == nil)
     precondition(unselected.ordinary == [first, second, favorite])
     precondition(unselected.events == unselected.ordinary)
-    let selected = DesktopEventCollection(items: items, today: today, primaryID: favorite.id, query: "")
+    let selected = desktopEventCollection(items: items, today: today, primaryID: favorite.id, query: "")
     precondition(selected.favorite == favorite)
     precondition(selected.ordinary == [first, second])
     precondition(selected.events == [favorite, first, second])
     precondition(selected.events.filter { $0.id == favorite.id }.count == 1)
     for invalidID in [expired.id, UUID()] {
-        let invalid = DesktopEventCollection(items: items, today: today, primaryID: invalidID, query: "")
+        let invalid = desktopEventCollection(items: items, today: today, primaryID: invalidID, query: "")
         precondition(invalid == unselected)
     }
-    let matchingTitle = DesktopEventCollection(
+    let matchingTitle = desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "  пОеЗдКа\n"
     )
     precondition(matchingTitle.favorite == nil && matchingTitle.events == [second])
-    let matchingNote = DesktopEventCollection(
+    let matchingNote = desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "ДОКУМЕНТЫ"
     )
     precondition(matchingNote.events == [favorite, first])
-    let matchingFavorite = DesktopEventCollection(
+    let matchingFavorite = desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "  оТПУСК\n"
     )
     precondition(matchingFavorite.favorite == favorite)
     precondition(matchingFavorite.events == [favorite] && matchingFavorite.ordinary.isEmpty)
-    let nonmatchingFavorite = DesktopEventCollection(
+    let nonmatchingFavorite = desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "Поездка"
     )
     precondition(nonmatchingFavorite.favorite == nil && nonmatchingFavorite.events == [second])
-    let matchingUnfavorited = DesktopEventCollection(items: items, today: today, primaryID: nil, query: "Отпуск")
+    let matchingUnfavorited = desktopEventCollection(items: items, today: today, primaryID: nil, query: "Отпуск")
     precondition(matchingUnfavorited.favorite == nil && matchingUnfavorited.ordinary == [favorite])
-    precondition(DesktopEventCollection(
+    precondition(desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "Не найдено"
     ).events.isEmpty)
-    precondition(DesktopEventCollection(
+    precondition(desktopEventCollection(
         items: items, today: tomorrow, primaryID: nil, query: " \n"
     ).events == [favorite])
     precondition(desktopSelection(current: second.id, available: selected.events.map(\.id)) == second.id)
@@ -104,7 +112,7 @@ private func testDesktopRecordSearch() throws {
 
     let today = Day(Date())
     let dated = Countdown(title: newer.title, date: today, emoji: "")
-    precondition(DesktopEventCollection(items: [dated], today: today, primaryID: nil, query: "осмотр").events.isEmpty)
+    precondition(desktopEventCollection(items: [dated], today: today, primaryID: nil, query: "осмотр").events.isEmpty)
 }
 
 private func testSubtaskDropGeometry() throws {
@@ -155,19 +163,19 @@ private func testDesktopSubtaskSearch() throws {
     let items = [first, past, second, expired, other]
     let search = DesktopEventSearch(" \nсТрАхОвКу  ")
     precondition(search.query == "сТрАхОвКу")
-    let collection = DesktopEventCollection(items: items, today: today, primaryID: nil, query: search.query)
+    let collection = desktopEventCollection(items: items, today: today, primaryID: nil, query: search.query)
     precondition(collection.events == [first, second, past])
     precondition(collection.pastItems == [past])
     precondition(search.firstSubtask(in: first) == active)
     first.subtasks[1].isCompleted = true
     precondition(search.firstSubtask(in: first) == completed)
-    precondition(DesktopEventCollection(items: [first], today: today, primaryID: nil, query: search.query).events == [first])
-    precondition(DesktopEventCollection(items: items, today: today, primaryID: second.id, query: search.query)
+    precondition(desktopEventCollection(items: [first], today: today, primaryID: nil, query: search.query).events == [first])
+    precondition(desktopEventCollection(items: items, today: today, primaryID: second.id, query: search.query)
         .events == [second, items[0], past])
     precondition(DesktopEventSearch("  \n").firstSubtask(in: first) == nil)
     precondition(DesktopEventSearch("Первое").firstSubtask(in: first) == nil)
-    precondition(DesktopEventCollection(items: items, today: today, primaryID: nil, query: "без совпадений").events.isEmpty)
-    let plain = DesktopEventCollection(items: items, today: today, primaryID: nil, query: " \n")
+    precondition(desktopEventCollection(items: items, today: today, primaryID: nil, query: "без совпадений").events.isEmpty)
+    let plain = desktopEventCollection(items: items, today: today, primaryID: nil, query: " \n")
     precondition(plain.events == [items[0], second, other, past])
     precondition(desktopSelection(current: second.id, available: collection.events.map(\.id)) == second.id)
 
@@ -211,7 +219,7 @@ private func testDesktopMaterialSearch() throws {
                           links: [EventLink(name: "Билеты", address: "https://rail.example/tickets")])
     let items = [past, trip, expired, mixed]
     func results(_ query: String) -> [Countdown] {
-        DesktopEventCollection(items: items, today: today, primaryID: trip.id, query: query).events
+        desktopEventCollection(items: items, today: today, primaryID: trip.id, query: query).events
     }
 
     let files = DesktopEventSearch(" \nБиЛеТы  ")
@@ -276,7 +284,7 @@ private func testDesktopMonthGrouping() {
     let nextOctober = Countdown(title: "Ещё один октябрь", date: date(year: 2027, month: 10, day: 23), emoji: "")
     let expired = Countdown(title: "Прошлое", date: date(year: 2026, month: 9, day: 30), emoji: "")
     let items = [january, first, nextOctober, expired, favorite, lastOctober, equalDate, december]
-    let collection = DesktopEventCollection(items: items, today: today, primaryID: favorite.id, query: "")
+    let collection = desktopEventCollection(items: items, today: today, primaryID: favorite.id, query: "")
     let sections = collection.monthSections
     precondition(sections.map(\.title) == ["Октябрь 2026", "Декабрь 2026", "Январь 2027", "Октябрь 2027"])
     precondition(sections.map(\.id) == [2026 * 12 + 10, 2026 * 12 + 12, 2027 * 12 + 1, 2027 * 12 + 10])
@@ -286,26 +294,26 @@ private func testDesktopMonthGrouping() {
     precondition(sections[0].items == [first, equalDate, lastOctober])
     precondition(sections[1].items == [december] && sections[2].items == [january])
     precondition(!sections.flatMap(\.items).contains { $0.id == favorite.id })
-    let unselected = DesktopEventCollection(items: items, today: today, primaryID: nil, query: "")
+    let unselected = desktopEventCollection(items: items, today: today, primaryID: nil, query: "")
     precondition(unselected.monthSections.map(\.title) == [
         "Октябрь 2026", "Ноябрь 2026", "Декабрь 2026", "Январь 2027", "Октябрь 2027"
     ])
     precondition(unselected.monthSections[1].items == [favorite])
-    let searched = DesktopEventCollection(
+    let searched = desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "точное СОВПАДЕНИЕ"
     )
     precondition(searched.monthSections.count == 1)
     precondition(searched.monthSections[0].items == [equalDate])
     precondition(searched.monthSections[0].id == sections[0].id)
     precondition(searched.monthSections[0].title == sections[0].title)
-    let favoriteOnly = DesktopEventCollection(
+    let favoriteOnly = desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "Избранное"
     )
     precondition(favoriteOnly.favorite == favorite && favoriteOnly.monthSections.isEmpty)
-    precondition(DesktopEventCollection(
+    precondition(desktopEventCollection(
         items: items, today: today, primaryID: favorite.id, query: "Нет результатов"
     ).monthSections.isEmpty)
-    precondition(DesktopEventCollection(
+    precondition(desktopEventCollection(
         items: [], today: today, primaryID: nil, query: ""
     ).monthSections.isEmpty)
 }

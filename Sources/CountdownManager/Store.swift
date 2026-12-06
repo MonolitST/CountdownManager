@@ -457,9 +457,13 @@ package final class SubtaskDisclosureCache {
 
 @MainActor
 package final class Store: ObservableObject {
-    @Published package private(set) var data = CountdownData()
+    @Published package private(set) var data = CountdownData() {
+        didSet { activeEventCache = nil }
+    }
     @Published package private(set) var records: [UndatedRecord] = []
-    @Published private(set) var today: Day
+    @Published private(set) var today: Day {
+        didSet { activeEventCache = nil }
+    }
     @Published package private(set) var isLoading = true
     @Published package private(set) var isLoadingRecords = true
     @Published package private(set) var isExportingDiagnostics = false
@@ -475,6 +479,7 @@ package final class Store: ObservableObject {
     private let recordDiagnostic: @Sendable (String) -> Void
     private let disclosureCache: SubtaskDisclosureCache
     private let recordDisclosureCache: SubtaskDisclosureCache
+    private var activeEventCache: [Countdown]?
     private var readFailed = false
     private var recordReadFailed = false
     @Published private var isWritingRecords = false
@@ -559,8 +564,11 @@ package final class Store: ObservableObject {
         }
     }
 
-    var active: [Countdown] {
-        activeCountdowns(in: data, today: today)
+    package var active: [Countdown] {
+        if let activeEventCache { return activeEventCache }
+        let events = activeCountdowns(in: data, today: today)
+        activeEventCache = events
+        return events
     }
     var primary: Countdown? { active.first { $0.id == data.primaryID } ?? active.first }
     var statusPresentation: StatusBarPresentation { statusBarPresentation(data: data, today: today) }

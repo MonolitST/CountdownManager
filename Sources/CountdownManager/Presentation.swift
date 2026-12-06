@@ -8,6 +8,10 @@ package struct PanelPresentationState: Equatable {
         case alreadyHidden = "already-hidden"
     }
 
+    package enum DesktopHandoff {
+        case ready, waitingForActiveSpace, rejected
+    }
+
     package struct StatusPress: Equatable {
         let session: UInt32
         let hardware: UInt32
@@ -30,6 +34,12 @@ package struct PanelPresentationState: Equatable {
     package func hasShowRequestHere(isOnActiveSpace: Bool) -> Bool {
         // Before the window server acknowledges a show, its Space can still reflect the last presentation.
         requestedVisible && (!hasVisibleAcknowledgement || isOnActiveSpace)
+    }
+
+    package func desktopHandoff(isVisible: Bool, isKeyWindow: Bool, isOnActiveSpace: Bool) -> DesktopHandoff {
+        guard requestedVisible, isVisible, isKeyWindow else { return .rejected }
+        // AppKit can make this panel key before WindowServer moves it from its previous Space.
+        return isOnActiveSpace ? .ready : .waitingForActiveSpace
     }
 
     package mutating func statusAction(press: StatusPress?, isOnActiveSpace: Bool) -> StatusAction {
@@ -282,7 +292,8 @@ package struct StatusBarPresentation: Equatable {
 }
 
 package func statusBarPresentation(data: CountdownData, today: Day) -> StatusBarPresentation {
-    guard let favorite = data.items.first(where: { $0.id == data.primaryID && $0.isAvailable(on: today) }) else {
+    guard let primaryID = data.primaryID,
+          let favorite = data.items.first(where: { $0.id == primaryID && $0.isAvailable(on: today) }) else {
         let hasEvents = data.items.contains { $0.isAvailable(on: today) }
         return StatusBarPresentation(
             title: "",

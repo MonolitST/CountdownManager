@@ -4,7 +4,8 @@ import CountdownCore
 import SwiftUI
 
 enum DesktopPanelDestination {
-    case panel, money, timerLesson
+    case panel, money
+    case timerLesson(onPresented: () -> Void)
 }
 
 struct DesktopRootView: View {
@@ -49,7 +50,7 @@ struct DesktopRootView: View {
     @ObservedObject var onboarding: OnboardingSession = .inactive
     var moneyHandoff: MoneyHandoff?
     let showPanel: () -> Void
-    let switchToPanel: (DesktopPanelDestination) -> Bool
+    let switchToPanel: (DesktopPanelDestination) -> Void
     let diagnosticsContext: () -> DiagnosticExportContext
     var showWhatsNew: () -> Void = {}
     var smokeControlScope = ""
@@ -94,7 +95,7 @@ struct DesktopRootView: View {
         appPreferences.colorScheme(overriding: visualEnvironment.colorSchemeOverride) ?? systemColorScheme
     }
     private var collection: DesktopEventCollection {
-        DesktopEventCollection(items: store.data.items, today: store.today, primaryID: store.data.primaryID,
+        DesktopEventCollection(orderedEvents: store.active, today: store.today, primaryID: store.data.primaryID,
                                query: eventQuery)
     }
     private var recordCollection: [UndatedRecord] {
@@ -867,9 +868,11 @@ struct DesktopRootView: View {
             browsingMoney = true
             beginMoneyEditor(nil, defaultDay: origin == .money ? nil : store.today)
         case .timer:
-            guard canSwitchToPanel, switchToPanel(.timerLesson) else { return }
-            closeOnboardingHelp()
-            onboarding.revealTimer()
+            guard canSwitchToPanel else { return }
+            switchToPanel(.timerLesson {
+                closeOnboardingHelp()
+                onboarding.revealTimer()
+            })
             return
         }
         if editorSession.desktopIsPresented {
@@ -895,7 +898,7 @@ struct DesktopRootView: View {
 
     private func switchSurfaceToPanel() {
         guard canSwitchToPanel else { return }
-        _ = switchToPanel(browsingMoney ? .money : .panel)
+        switchToPanel(browsingMoney ? .money : .panel)
     }
 
     private func pasteTextAttachment() {

@@ -142,24 +142,12 @@ package struct DesktopEventCollection: Equatable {
         (favorite.map { [$0] } ?? []) + ordinary
     }
 
-    package init(items: [Countdown], today: Day, primaryID: UUID?, query: String) {
+    package init(orderedEvents: [Countdown], today: Day, primaryID: UUID?, query: String) {
         let search = DesktopEventSearch(query)
-        let matching = items.enumerated().filter { entry in
-            let item = entry.element
-            return item.isAvailable(on: today)
-                && (search.query.isEmpty || search.matches(item.displayTitle)
-                    || item.note.map(search.matches) == true
-                    || item.subtasks.contains { search.matches($0.text) }
-                    || search.firstMaterialMatch(in: item) != nil)
-        }.sorted { first, second in
-            let firstIsPast = first.element.date < today
-            let secondIsPast = second.element.date < today
-            if firstIsPast != secondIsPast { return !firstIsPast }
-            if first.element.date != second.element.date {
-                return firstIsPast ? first.element.date > second.element.date : first.element.date < second.element.date
-            }
-            return first.offset < second.offset
-        }.map(\.element)
+        let matching = search.query.isEmpty ? orderedEvents : orderedEvents.filter { item in
+            search.matches(item.displayTitle) || item.note.map(search.matches) == true
+                || item.subtasks.contains { search.matches($0.text) } || search.firstMaterialMatch(in: item) != nil
+        }
         favorite = matching.first { $0.id == primaryID }
         ordinary = matching.filter { $0.id != primaryID }
         monthSections = Self.groupedByMonth(ordinary.filter { $0.date >= today })

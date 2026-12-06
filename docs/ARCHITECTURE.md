@@ -235,8 +235,12 @@ accessibility and visual-environment owners into its root.
 
 The desktop footer's compact-mode callback is distinct from status-item panel toggling.
 Explicit switching opens the shared panel with sheet and editor guards. The retained desktop hides
-after the panel is visible and key on the active Space. A failed handoff keeps the desktop and its
-Help context available. Ordinary status-item activation leaves the desktop visible.
+after the panel is visible and key on the active Space. When AppKit makes a newly ordered panel key
+before WindowServer reports the new Space, `AppDelegate` holds the desktop and completes the handoff
+on the panel's visible occlusion notification. A one-second deadline rechecks admission and restores
+desktop focus if the panel never arrives. Dismissal invalidates the pending handoff. Money and the
+timer lesson are applied after the successful switch, so a failed handoff keeps Help available.
+Ordinary status-item activation leaves the desktop visible.
 Regular policy persists after the first desktop opening until Quit, including compact-mode
 handoff and panel dismissal. There is no pending downgrade flag or policy-changing hide path.
 Desktop collection behavior remains the default, unlike the explicitly current-Space mini-panel;
@@ -285,7 +289,9 @@ Outside the band its hit test returns nil; dragging calls the existing `NSSplitV
 so the native delegate still constrains the panes. The overlay never replaces SwiftUI's split
 delegate or changes divider drawing. A weak native-view reference and scoped resize observation
 are cleared when the bridge leaves the window; failure to find the split leaves native input intact.
-`DesktopEventCollection` partitions available ordinary events into ascending future month sections
+`Store.active` provides one ordered event snapshot shared by the mini-panel and desktop. It is
+recomputed lazily on the main actor after event data or the civil day changes. Desktop search
+filters that order, and `DesktopEventCollection` partitions ordinary matches into ascending future month sections
 and descending `pastItems`, rendered as one final `Прошедшие` group. The explicit favorite is
 excluded from both partitions, including when retained after its date. Stable equal-date order
 uses the stored input position. Mini ordering uses the same future/past rule without sections.
@@ -1020,8 +1026,9 @@ Files:
 - `Sources/CountdownManager/AuroraInstrument.swift`
 - `Sources/CountdownManager/DeletionConfirmation.swift`
 
-`CountdownManagerRootView` is the stable SwiftUI root inside the retained hosting controller. It
-composes the 60-point timer strip with the 540-point `ManagerView`. The idle timer selector uses a
+`CountdownManagerRootView` is the stable SwiftUI root inside the retained hosting controller. Its
+timer header observes countdown ticks and owns the timer strip and its contextual hint. The sibling
+`ManagerView` keeps its list and editor independent of timer updates. The idle timer selector uses a
 quiet accent surface and outline while Play retains a filled accent; the existing selection,
 matched-geometry motion, keyboard focus and deadline owner are unchanged.
 

@@ -142,7 +142,7 @@ package func countdownTimerLabel(_ totalSeconds: Int) -> String {
 }
 
 struct CountdownManagerRootView: View {
-    @ObservedObject var timer: CountdownTimer
+    let timer: CountdownTimer
     let store: Store
     let updates: ApplicationUpdates
     let editorSession: EventEditorSession
@@ -155,20 +155,12 @@ struct CountdownManagerRootView: View {
     @ObservedObject var accessibilitySettings: AuroraAccessibilitySettings
     @ObservedObject var visualEnvironment: UISmokeVisualEnvironment
     @ObservedObject var appPreferences: ApplicationPreferences
-    @ObservedObject var onboarding: OnboardingSession = .inactive
+    var onboarding: OnboardingSession = .inactive
     @Environment(\.colorScheme) private var systemColorScheme
 
     var body: some View {
         VStack(spacing: 0) {
-            CountdownTimerStrip(timer: timer, onboarding: onboarding)
-            if timer.phase == .idle, onboarding.tip(on: .panel) == .timer {
-                OnboardingHintView(kind: .timer, controlPrefix: "panel.onboarding.tip.timer",
-                                   alignment: .trailing, pointerInset: 15) {
-                    onboarding.dismissTip(.timer)
-                }
-                .padding(.horizontal, 16)
-                .padding(.bottom, 8)
-            }
+            PanelTimerHeader(timer: timer, onboarding: onboarding)
             ManagerView(store: store, updates: updates, editorSession: editorSession, keepAwake: keepAwake,
                         weather: weather, diagnosticsContext: makeDiagnosticsContext, showDesktop: showDesktop,
                         showMoneyDesktop: showMoneyDesktop, moneyHandoff: moneyHandoff,
@@ -185,6 +177,25 @@ struct CountdownManagerRootView: View {
 
     private func makeDiagnosticsContext() -> DiagnosticExportContext {
         makeDiagnosticExportContext(timer: timer, updates: updates, weather: weather)
+    }
+}
+
+private struct PanelTimerHeader: View {
+    @ObservedObject var timer: CountdownTimer
+    @ObservedObject var onboarding: OnboardingSession
+
+    var body: some View {
+        VStack(spacing: 0) {
+            CountdownTimerStrip(timer: timer, onboarding: onboarding)
+            if timer.phase == .idle, onboarding.tip(on: .panel) == .timer {
+                OnboardingHintView(kind: .timer, controlPrefix: "panel.onboarding.tip.timer",
+                                   alignment: .trailing, pointerInset: 15) {
+                    onboarding.dismissTip(.timer)
+                }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+            }
+        }
     }
 }
 

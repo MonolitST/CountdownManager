@@ -567,7 +567,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -2939,7 +2939,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake, weather: weather,
             accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment, appPreferences: appearance,
-            showPanel: {}, switchToPanel: { _ in false },
+            showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: scope
         ), editorSession: session)
@@ -3143,7 +3143,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: appearance, showPanel: {}, switchToPanel: { _ in false },
+            appPreferences: appearance, showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -4068,10 +4068,10 @@ final class DesktopSmokeRuntime {
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
             appPreferences: appPreferences, onboarding: helpSession, showPanel: {},
             switchToPanel: { _ in
-                presenter?.hideForPanel {
+                _ = presenter?.hideForPanel {
                     rejectedAttempts += 1
                     return false
-                } == true
+                }
             },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: scope
@@ -4524,7 +4524,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: store, updates: updates, editorSession: editorSession,
             keepAwake: keepAwake, weather: weather, accessibilitySettings: accessibilitySettings,
-            visualEnvironment: visualEnvironment, appPreferences: appPreferences, showPanel: {}, switchToPanel: { _ in false },
+            visualEnvironment: visualEnvironment, appPreferences: appPreferences, showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) }
         ), editorSession: editorSession)
         let host = try value(controller.window, "offscreen attachment reader window")
@@ -5341,7 +5341,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -5666,10 +5666,12 @@ final class DesktopSmokeRuntime {
         showPanel()
         try await press("event.edit.\(today.id)")
         try await wait("panel editor ownership") { self.editorSession.isPresented }
+        try await replaceFocusedText(control: "editor.title", text: "Черновик мини-панели")
         showDesktop()
         try await wait("desktop blocked by panel editor") { self.controls.entries["desktop.editor-busy"] != nil }
         try require(controls.entries["desktop.create"]?.isEnabled == false, "desktop create remained enabled with a panel draft")
         showPanel()
+        try await expect("editor.title", "Черновик мини-панели")
         try await press("editor.cancel")
         try await wait("panel editor released") { !self.editorSession.hasActiveEditor }
         showDesktop()
@@ -5787,20 +5789,27 @@ final class DesktopSmokeRuntime {
         try await wait("status item hides only panel") {
             self.panelWindow()?.isVisible == false && window.isVisible
         }
-        try await press("desktop.panel")
-        try await wait("explicit compact-mode transition") {
-            !window.isVisible && self.panelWindow()?.isVisible == true
-                && self.panelWindow()?.isKeyWindow == true && NSApp.isActive
+        let searchText = "всё готово"
+        try await replaceFocusedText(control: "desktop.search", text: searchText, inputWindow: window)
+        for _ in 0..<5 {
+            try await press("desktop.panel")
+            try await wait("explicit compact-mode transition") {
+                !window.isVisible && self.panelWindow()?.isVisible == true
+                    && self.panelWindow()?.isKeyWindow == true && NSApp.isActive
+            }
+            try await requirePanelStaysVisible()
+            try require(NSApp.activationPolicy() == .regular, "compact transition changed the desktop application role")
+            try await press("desktop.open")
+            try await wait("compact-mode return retains window, selection and query") {
+                window.isVisible && window.isKeyWindow && window.contentView === retainedContent
+                    && self.panelWindow()?.isVisible == false
+                    && self.controls.entries["desktop.detail.\(today.id)"] != nil
+                    && self.controls.value("desktop.mode") == "feed" && self.controls.value("desktop.search") == searchText
+            }
+            try require(timer.deadline == savedDeadline, "compact-mode transition reset the shared timer")
         }
-        try await requirePanelStaysVisible()
-        try require(NSApp.activationPolicy() == .regular, "compact transition changed the desktop application role")
-        try await press("desktop.open")
-        try await wait("compact-mode return retains window and selection") {
-            window.isVisible && window.contentView === retainedContent && self.panelWindow()?.isVisible == false
-                && self.controls.entries["desktop.detail.\(today.id)"] != nil
-                && self.controls.value("desktop.mode") == "feed"
-        }
-        try require(timer.deadline == savedDeadline, "compact-mode transition reset the shared timer")
+        try await requireDivider(resizedDivider, in: window, after: "repeated compact-mode return")
+        try await replaceFocusedText(control: "desktop.search", text: "", inputWindow: window)
         try await press("desktop.panel")
         try await wait("second compact-mode transition") {
             !window.isVisible && self.panelWindow()?.isKeyWindow == true
@@ -6376,7 +6385,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: scope
         ), editorSession: session)
@@ -6562,7 +6571,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: appearance, showPanel: {}, switchToPanel: { _ in false },
+            appPreferences: appearance, showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: prefix
         ), editorSession: session)
@@ -7681,13 +7690,17 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: fixtureUpdates, editorSession: session, keepAwake: keepAwake,
             weather: fixtureWeather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: fixtureUpdates, weather: fixtureWeather) },
             smokeControlScope: "weather-fixture."
         ), editorSession: session)
         let window = try value(controller.window, "weather geometry fixture window")
         window.setContentSize(NSSize(width: 960, height: 800))
         retainedWindow.orderOut(nil)
+        let contrast = accessibilitySettings.isolatedCaptureOverrideValue
+        let motion = accessibilitySettings.isolatedReduceMotionOverrideValue
+        // Forecast changes should preserve settled geometry. A separate scenario checks animated layout transitions.
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: contrast, reduceMotion: true)
         controller.show()
         var succeeded = false
         defer {
@@ -7695,6 +7708,7 @@ final class DesktopSmokeRuntime {
             fixtureWeather.shutdown()
             Task { await gate.release([:]) }
             window.close()
+            accessibilitySettings.setIsolatedCaptureOverrides(highContrast: contrast, reduceMotion: motion)
             retainedWindow.makeKeyAndOrderFront(nil)
             defaults.removePersistentDomain(forName: suite)
         }
@@ -7849,6 +7863,10 @@ final class DesktopSmokeRuntime {
             try await Task.sleep(nanoseconds: 20_000_000)
             for (identifier, frame) in expected {
                 let current = try value(controls.frame(identifier), "retained weather geometry \(identifier)")
+                if identifier.hasPrefix(weatherControlID("desktop.card.completion.")), frame.isEmpty {
+                    try require(current.isEmpty, "weather revealed an empty card's progress row after \(action)")
+                    continue
+                }
                 try require(abs(current.minX - frame.minX) < 1 && abs(current.minY - frame.minY) < 1
                             && abs(current.width - frame.width) < 1 && abs(current.height - frame.height) < 1,
                             "weather changed \(identifier) geometry after \(action): expected \(frame), actual \(current)")
@@ -7930,7 +7948,7 @@ final class DesktopSmokeRuntime {
         let controller = DesktopWindowController(rootView: DesktopRootView(
             store: fixture, updates: updates, editorSession: session, keepAwake: keepAwake,
             weather: weather, accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in false },
+            appPreferences: ApplicationPreferences(defaults: defaults), showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) },
             smokeControlScope: scope
         ), editorSession: session)
@@ -7947,7 +7965,7 @@ final class DesktopSmokeRuntime {
         }
         try await wait("monthly fixture rendered") { self.controls.entries[scope + "desktop.detail.\(favorite.id)"] != nil }
         let divider = try await positionDivider(in: window, fraction: 0.61, controlScope: scope)
-        let expected = DesktopEventCollection(items: fixture.active, today: fixture.today, primaryID: favorite.id, query: "")
+        let expected = DesktopEventCollection(orderedEvents: fixture.active, today: fixture.today, primaryID: favorite.id, query: "")
         try require(expected.monthSections.count == 3, "sparse fixture does not cross three months and years")
         for section in expected.monthSections {
             try await expect(scope + "desktop.month.\(section.id)", section.title)
@@ -8021,7 +8039,7 @@ final class DesktopSmokeRuntime {
             let saved = await fixture.save(event, primary: false)
             try require(saved, "cannot seed long monthly fixture")
         }
-        let ordinary = DesktopEventCollection(items: fixture.active, today: fixture.today,
+        let ordinary = DesktopEventCollection(orderedEvents: fixture.active, today: fixture.today,
                                               primaryID: favorite.id, query: "").ordinary
         try await requireBrowsingMode("collection", events: ordinary, controlScope: scope)
         let content = try value(window.contentView, "long-list content")
@@ -8361,7 +8379,7 @@ final class DesktopSmokeRuntime {
             store: fixture, updates: fixtureUpdates, editorSession: session,
             keepAwake: keepAwake, weather: weather, accessibilitySettings: accessibilitySettings,
             visualEnvironment: visualEnvironment, appPreferences: ApplicationPreferences(defaults: defaults),
-            showPanel: {}, switchToPanel: { _ in false },
+            showPanel: {}, switchToPanel: { _ in },
             diagnosticsContext: { makeDiagnosticExportContext(timer: finishedTimer, updates: fixtureUpdates, weather: self.weather) }
         ), editorSession: session)
         let window = try value(fixtureController.window, "controlled pending-action window")

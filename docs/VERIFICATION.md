@@ -1286,7 +1286,8 @@ file/editor paths, not represented as a new external run for this visual-only re
 ### Existing desktop checks
 
 Run full SwiftLint and `./verify.sh fast` before the focused `./verify.sh desktop` runtime.
-UIChecks adds deterministic desktop collection/feed presentation coverage: active-day filtering,
+UIChecks adds deterministic desktop collection/feed presentation coverage: shared event ordering
+and invalidation after edits, favorite changes and midnight, active-day filtering,
 stable equal-date ordering, trimmed case-insensitive title/note/subtask/material search, favorite pinning without a favorite-only filter,
 no substitute favorite for nil/invalid/expired IDs, visible selection reconciliation and
 one-third/320-point pane constraints. Editor-session checks exercise exclusive panel/desktop
@@ -1323,7 +1324,9 @@ defaults and diagnostics boundaries. It seeds synthetic events, checklists and f
 Unlike general smoke/XCUITest modes, focused desktop smoke enables production shell lifecycle
 callbacks. After native readiness, status-panel and compact-panel visibility must remain stable
 through 500 ms of event processing, catching delayed activation/deactivation rather than accepting
-a transient visible frame. This is a bounded temporal assertion, not a presentation delay.
+a transient visible frame. Five consecutive compact-mode round trips check the active window,
+retained desktop hierarchy, search, selection and timer deadline. The scenario also checks the
+restored divider and verifies that a changed mini-panel draft survives opening the desktop.
 The focused native scenarios exercise the retained desktop SwiftUI hierarchy in collection/feed,
 shared checklist/favorite propagation between desktop and panel, no-favorite presentation,
 pane geometry at minimum and larger window sizes, desktop editor Save/Cancel and durable JSON,
@@ -1358,8 +1361,8 @@ metadata, completion and remaining-label hosts survive mode changes; it catches 
 replacement, not perceived smoothness. Native cache-display series record actual sample uptimes and
 requested offsets around mode changes; they are not compositor recordings or proof of perceived
 smoothness. Inspect intermediate renders and exercise real pointer mode switching on an isolated
-preview before claiming external acceptance. The focused desktop runtime has a 65-second hard
-deadline and a 70-second launch wrapper; other smoke launch timeouts remain 45 seconds.
+preview before claiming external acceptance. The full desktop runtime has a 120-second hard
+deadline and a 125-second launch wrapper. Other routes use the limits in `verify.sh`.
 
 Desktop checklist completion/reopening also captures bounded normal and Reduce Motion render
 series with actual sample times and retained row hosts. Normal motion is explicitly enabled only
@@ -1372,7 +1375,8 @@ identities. Inspect its retained actual screen recording before accepting percei
 A separate gated-provider desktop fixture compares overview, ordinary/favorite card, identity,
 note and checklist geometry before/after pending-to-loaded forecasts, global weather OFF/ON and
 per-event weather OFF/ON. It includes an event without a forecast and both collection/feed layouts
-at narrow/wide split positions. Header checks require the full current date and forecast slot
+at narrow/wide split positions. The fixture enables Reduce Motion to compare settled layouts and
+checks that empty completion rows stay invisible. Header checks require the full current date and forecast slot
 to share one row, with stable date/slot frames through pending, loaded and OFF states. Ordinary
 feed rows also place date and forecast on one line; grid/favorite cards and details retain their
 separate weather rows. Fixture controls use a distinct measurement namespace;
@@ -1439,6 +1443,12 @@ The desktop route also exercises the explicit compact-mode footer and the real s
 action: only the footer hides the desktop; toggling the status button leaves it visible.
 Return through the panel footer preserves the hosting hierarchy, selected event, view and timer.
 The compact-mode control is rejected while an editor owns the desktop or any desktop sheet is open or closing.
+UIChecks covers a newly key panel still reporting its previous Space, visible acknowledgement before
+the Space matches, and a late report after dismissal. To exercise the actual WindowServer timing,
+show the panel on one Space, return to the desktop and move the desktop to another Space while the
+panel is hidden. Click `В мини-панель` there. Confirm that the desktop hides once the panel appears
+on the current Space, then return and verify the retained selection and timer. The isolated shell
+log records the pending handoff and its confirmation when a late Space report occurs.
 Status-button `performClick` is an in-process action, not proof of physical menu-bar input.
 It additionally asserts unfinished-before-completed row geometry in both modes and after reopening
 a task, without changing stored UUID order. Search-filtered creation checks Cancel,

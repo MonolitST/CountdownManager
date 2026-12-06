@@ -130,5 +130,17 @@ func testPanelPresentationRequestLifecycle() {
     }
     precondition(state.statusAction(press: parkedPointerSample, isOnActiveSpace: true) == .show)
 
+    // The native window can already be visible and key while reporting its former Space.
+    state.requestShow()
+    precondition(state.desktopHandoff(isVisible: true, isKeyWindow: true, isOnActiveSpace: false) == .waitingForActiveSpace)
+    precondition(!state.observeOcclusion(isVisible: true))
+    precondition(state.desktopHandoff(isVisible: true, isKeyWindow: true, isOnActiveSpace: false) == .waitingForActiveSpace)
+    precondition(state.desktopHandoff(isVisible: true, isKeyWindow: true, isOnActiveSpace: true) == .ready)
+    precondition(state.desktopHandoff(isVisible: false, isKeyWindow: true, isOnActiveSpace: true) == .rejected)
+    precondition(state.desktopHandoff(isVisible: true, isKeyWindow: false, isOnActiveSpace: true) == .rejected)
+    state.requestHide()
+    precondition(!state.observeOcclusion(isVisible: true))
+    precondition(state.desktopHandoff(isVisible: true, isKeyWindow: true, isOnActiveSpace: true) == .rejected)
+
     print("PASS panel presentation: pending show, native visibility, rapid toggles and deactivation before status action")
 }

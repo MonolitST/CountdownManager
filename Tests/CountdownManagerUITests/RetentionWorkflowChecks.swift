@@ -87,17 +87,17 @@ private func testRetainedPresentationAndEditorDrafts() {
     data.items = [old, future, recent, ordinaryExpired, current, equal]
     let expected = [current, future, recent, equal, old]
     precondition(activeCountdowns(in: data, today: today) == expected)
-    let all = DesktopEventCollection(items: data.items, today: today, primaryID: nil, query: "")
+    let all = desktopEventCollection(items: data.items, today: today, primaryID: nil, query: "")
     precondition(all.events == expected && all.favorite == nil)
     precondition(all.monthSections.map(\.title) == ["Октябрь 2026", "Ноябрь 2026"])
     precondition(all.monthSections.flatMap(\.items) == [current, future])
     precondition(all.pastItems == [recent, equal, old])
     data.primaryID = old.id
     precondition(activeCountdowns(in: data, today: today) == [old, current, future, recent, equal])
-    let selected = DesktopEventCollection(items: data.items, today: today, primaryID: old.id, query: "")
+    let selected = desktopEventCollection(items: data.items, today: today, primaryID: old.id, query: "")
     precondition(selected.favorite == old && selected.pastItems == [recent, equal])
     precondition(selected.events.filter { $0.id == old.id }.count == 1)
-    let searched = DesktopEventCollection(items: data.items, today: today, primaryID: old.id, query: "RETAINED NOTE")
+    let searched = desktopEventCollection(items: data.items, today: today, primaryID: old.id, query: "RETAINED NOTE")
     precondition(searched.events == [recent] && searched.monthSections.isEmpty && searched.pastItems == [recent])
     precondition(desktopSelection(current: recent.id, available: selected.events.map(\.id)) == recent.id)
     let labels = [(-1, "Вчера"), (-2, "2 дня назад"), (-5, "5 дней назад"), (-11, "11 дней назад"),
@@ -167,6 +167,7 @@ private func testRetainedStoreMidnightAndAttachments(in directory: URL) async th
     disclosure.setExpanded(false, eventID: retained.id)
     let copy = directory.appendingPathComponent("Attachments").appendingPathComponent(file.id.uuidString).appendingPathComponent(file.name)
     let durableBefore = store.data
+    precondition(store.active == [retained, ordinary])
     let backup = directory.appendingPathComponent("Backup.json")
     try FileManager.default.moveItem(at: json, to: backup)
     try FileManager.default.createDirectory(at: json, withIntermediateDirectories: true)
@@ -174,6 +175,7 @@ private func testRetainedStoreMidnightAndAttachments(in directory: URL) async th
     store.refresh()
     await waitForRetentionStore(store)
     precondition(store.data == durableBefore, "Failed midnight cleanup must roll back the complete saved collection")
+    precondition(store.active == [retained], "Expired events remain hidden during rollback to a previous day's snapshot")
     let bytesAfterFailure = try Data(contentsOf: copy)
     precondition(bytesAfterFailure == bytes)
     try FileManager.default.removeItem(at: json)
@@ -181,7 +183,7 @@ private func testRetainedStoreMidnightAndAttachments(in directory: URL) async th
     store.refresh()
     await waitForRetentionStore(store)
     precondition(store.data.items == [retained] && store.data.primaryID == retained.id)
-    precondition(activeCountdowns(in: store.data, today: Day(now)) == [retained])
+    precondition(store.active == [retained])
     precondition(statusBarTitle(data: store.data, today: Day(now)) == "Вчера")
     precondition(!disclosure.isExpanded(eventID: retained.id))
     let originalPreview = await store.editorAttachmentThumbnailURL(file, eventID: retained.id, draftID: UUID())
