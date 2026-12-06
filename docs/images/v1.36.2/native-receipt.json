@@ -1,0 +1,67 @@
+{
+  "version": "1.36.2",
+  "build": "70",
+  "buildSourceCommit": "8aedd46e7bf8726a432dce1c24acf5655179d4f9",
+  "executableSHA256": "4be7b0e3b9c6411ad32685f673a306d39e9d55cf5be9d9c48b12ba5aa2cd497a",
+  "system": "macOS 27.2.1 (26B131)",
+  "syntheticData": true,
+  "runs": {
+    "desktop": {
+      "result": "PASS: 31/31",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-feed-dark.png",
+          "height": 1576,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 593363.7294501667,
+          "reduceMotion": false,
+          "scale": 2,
+          "width": 2280
+        },
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "desktop-linked-panel.png",
+          "height": 1200,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 593366.788391375,
+          "reduceMotion": false,
+          "scale": 2,
+          "width": 780
+        }
+      ]
+    },
+    "whats-new-ru": {
+      "result": "PASS: 1/1",
+      "captures": [
+        {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-ru-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 593441.8625597917,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860
+        }
+      ]
+    },
+    "whats-new-en": {
+      "result": "PASS: 1/1",
+      "captures": []
+    }
+  },
+  "confirmedHandoffRecords": 14
+}

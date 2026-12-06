@@ -1,0 +1,14 @@
+2026-12-06T20:24:20.909Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=18 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:21.498Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=12 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:22.109Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=17 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:22.714Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=14 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:23.315Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=16 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:24.089Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=13 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:40.745Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=23 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:43.971Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=18 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:44.417Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=22 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:46.468Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=14 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:46.735Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=20 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:47.244Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=22 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:47.510Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=15 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
+2026-12-06T20:24:53.739Z desktop.panel-handoff result=success reason=panel_confirmed duration_ms=14 waited_for_space=false appActive=true visible=true key=true onActiveSpace=true
