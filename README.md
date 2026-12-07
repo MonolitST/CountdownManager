@@ -22,6 +22,7 @@
 <img src="docs/images/v1.38.0/desktop-linked-panel.png" alt="Те же события с таймером в мини-панели" width="390">
 <img src="docs/images/v1.38.0/mini-settings-dark.png" alt="Настройки мини-панели с кнопкой показа config.yaml в Finder" width="390">
 
+На снимках показаны демонстрационные данные. В изолированных профилях проверка обновлений отключена.
 [Как получены снимки](docs/images/v1.38.0/PROVENANCE.md)
 
 ## Установка и обновления
