@@ -1,0 +1,10 @@
+DesktopSmoke
+✓ Alternating populated and empty dates from the visible scrolled chart preserves its viewport
+✓ Releasing a month or day tile outside cancels navigation; operation tiles show signed amounts without selecting a row
+✓ Alternating populated and empty dates from the visible scrolled chart preserves its viewport
+✓ Date selection preserves scroll position with the smaller amounts disclosure open
+✓ At the end of a long disclosure, an empty day stays readable and offers an explicit collapse
+✓ A clickable narrow tile also shows its exact amount in the smaller-amounts disclosure
+✓ Chart and tile selection show the same day, including income-only and empty dates, without changing journal bytes
+✓ Expenses and income size their tiles independently across all periods and preserve the selected day
+PASS: 8/8

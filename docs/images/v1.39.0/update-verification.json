@@ -1,0 +1,30 @@
+{
+  "status": "passed",
+  "buildSourceCommit": "adc15b2f374693942e00901ee36b38d18bd66118",
+  "mechanism": "Sparkle check, download, install and relaunch from a signed loopback feed in an isolated profile",
+  "fromBuild": 20001,
+  "toBuild": 20002,
+  "pathReplacedInPlace": true,
+  "relaunchObserved": true,
+  "fixtureExecutableSHA256": "a7a0d16a024cc94c16fd061805b80ae4d3be10d21095df8ae633818ca5d4f556",
+  "configurationUnchanged": {
+    "sha256": "eeaa0f1820684cbd7117f729d82b54dd319644752a6b27ed628b42dc17db11d6",
+    "modifiedNS": 1796678566311680254,
+    "inode": 45160962
+  },
+  "journalUnchanged": {
+    "sha256": "66b7409b64f7c03ded2f5f7bfd51bf5d9171b702a2c91056be3bd19e9ecec19e",
+    "modifiedNS": 1796678566314541254,
+    "inode": 45160964
+  },
+  "observedAfterRelaunch": {
+    "timerPresetsMinutes": [
+      4,
+      11,
+      30
+    ],
+    "selectedTimerMinutes": 11,
+    "moneyDay": "2026-12-03",
+    "moneyDayExpenseCents": 401240
+  }
+}
