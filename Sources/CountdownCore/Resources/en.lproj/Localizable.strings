@@ -461,12 +461,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.configurationHeading" = "Customize both windows";
-"whatsNew.configurationText" = "Open Settings, then choose Show config.yaml in Finder. Edit the colors, limits, or timer presets and relaunch. Updates preserve your file.";
-"whatsNew.limitsHeading" = "More room for subtasks and materials";
-"whatsNew.limitsText" = "Each event or record can now hold up to 20 subtasks, 20 files, and 20 links by default. Lowering a limit preserves saved content.";
-"whatsNew.timerHeading" = "A 3-minute timer preset";
-"whatsNew.timerText" = "The first preset is now 3 minutes. Customize the button order, initial selection, and alert duration in config.yaml.";
+"whatsNew.moneyMapsHeading" = "Separate expense and income maps";
+"whatsNew.moneyMapsText" = "Switch the map below the Money charts between Expenses and Income. Larger tiles represent larger amounts in the selected mode.";
+"whatsNew.moneyDrillDownHeading" = "From months to individual transactions";
+"whatsNew.moneyDrillDownText" = "See months over a year, days over 7 or 30 days, and individual transactions for a selected day. The map and day inspector follow your selection.";
+"whatsNew.moneySmallAmountsHeading" = "Smaller amounts stay accessible";
+"whatsNew.moneySmallAmountsText" = "Open Smaller amounts to read amounts that do not fit on a tile. The overview keeps its scroll position when you select an empty day.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

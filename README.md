@@ -5,8 +5,8 @@
 локальные вложения доступны без интернета и учётной записи. Опциональный прогноз погоды
 требует сети.
 
-**1.38.0 · сборка 72 · Apple Silicon · macOS 13+.**
-[Заметки выпуска](docs/releases/v1.38.0-notes.md) · [Проверки выпуска](docs/releases/v1.38.0.md)
+**1.39.0 · сборка 73 · Apple Silicon · macOS 13+.**
+[Заметки выпуска](docs/releases/v1.39.0-notes.md) · [Проверки выпуска](docs/releases/v1.39.0.md)
 
 Язык по умолчанию — английский. Выберите **Settings → Language → Русский**,
 чтобы переключить интерфейс.
@@ -15,15 +15,13 @@
 
 ## Как выглядит приложение
 
-Лента событий, поиск по журналу и настройки локального конфига.
+Годовая карта расходов и отдельные операции выбранного дня.
 
-<img src="docs/images/v1.38.0/desktop-money-search-dark.png" alt="Поиск точной суммы в журнале расходов и поступлений с графиком за семь дней" width="900">
-<img src="docs/images/v1.38.0/desktop-feed-dark.png" alt="Лента событий и подробности выбранного события в большом окне" width="900">
-<img src="docs/images/v1.38.0/desktop-linked-panel.png" alt="Те же события с таймером в мини-панели" width="390">
-<img src="docs/images/v1.38.0/mini-settings-dark.png" alt="Настройки мини-панели с кнопкой показа config.yaml в Finder" width="390">
+<img src="docs/images/v1.39.0/desktop-money-spending-year-dark.png" alt="Карта расходов по месяцам под графиками в разделе «Деньги»" width="900">
+<img src="docs/images/v1.39.0/desktop-money-spending-operation-minimum-light.png" alt="Отдельные расходы выбранного дня и операции в правой панели" width="900">
 
-На снимках показаны демонстрационные данные. В изолированных профилях проверка обновлений отключена.
-[Как получены снимки](docs/images/v1.38.0/PROVENANCE.md)
+На снимках показаны демонстрационные данные из изолированного профиля.
+[Как получены снимки](docs/images/v1.39.0/PROVENANCE.md)
 
 ## Установка и обновления
 
@@ -170,12 +168,8 @@
 Оттенки плиток и цвет текста можно задать в `palette.components.money.spending_tiles`
 локального `config.yaml`.
 
-<img src="docs/images/v1.38.0/spending-map/desktop-money-spending-year-dark.png" alt="Карта расходов по месяцам под графиками в разделе «Деньги»" width="900">
-
-Снимок рабочей сборки с демонстрационными данными.
-[Карта поступлений за те же месяцы](docs/images/v1.38.0/spending-map/desktop-money-spending-year-income-dark.png) ·
-[Операции дня в минимальном окне](docs/images/v1.38.0/spending-map/desktop-money-spending-operation-minimum-light.png) ·
-[Проверка снимков](docs/images/v1.38.0/spending-map/PROVENANCE.md)
+[Карта поступлений за те же месяцы](docs/images/v1.39.0/desktop-money-spending-year-income-dark.png) ·
+[Пустой день после прокрутки длинного списка](docs/images/v1.39.0/desktop-money-spending-empty-from-end.png)
 
 В режиме **«История»** две линии показывают месячные расходы и поступления
 на одной шкале. Выберите последние 3 или 6 месяцев либо весь период. Каждую

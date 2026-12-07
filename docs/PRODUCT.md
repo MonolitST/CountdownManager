@@ -37,8 +37,8 @@ Native system controls and the content of attached files retain their own render
 
 ## What's new
 
-Release 1.38.0 uses the read-only `What’s New` / `Что нового` screen to describe
-local YAML configuration, the higher content quotas, and the new 3-minute timer preset.
+Release 1.39.0 uses the read-only `What’s New` / `Что нового` screen to describe
+the separate expense and income maps, their drill-down levels, and the smaller amounts list.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
