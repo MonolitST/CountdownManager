@@ -1,0 +1,15 @@
+Pre-release XCUITest acceptance of the YAML feature
+Isolated configuration candidate 1.37.0 (71), before release metadata changed to 1.38.0 (72).
+
+Initial run
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testAttachmentsNativePickerSaveCancelAndSharedSurfaces]' failed (5.667 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testConfigurationRelaunchPreservesLocalFileAndRunningTimer]' passed (18.044 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopEventLinkCancelReopenAndSave]' passed (28.596 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMiniRecordsDraftCancelSaveAndCrossSurfaceEdit]' passed (48.058 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyDesktopEditDeletionEscapeAndRelaunch]' passed (26.764 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyNativeMonthlyPDFCancelAndSave]' passed (40.599 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testSettingsDiagnosticArchiveCancelAndSave]' passed (30.385 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testSubtaskEditCancelSaveAndCompletion]' passed (32.052 seconds).
+
+Targeted replay in a fresh profile
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testAttachmentsNativePickerSaveCancelAndSharedSurfaces]' passed (125.695 seconds).

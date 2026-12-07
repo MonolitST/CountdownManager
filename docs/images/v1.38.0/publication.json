@@ -1,0 +1,47 @@
+{
+  "status": "published",
+  "version": "1.38.0",
+  "build": "72",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.38.0",
+  "publishedAtUTC": "2026-12-07T08:56:28Z",
+  "tag": "v1.38.0",
+  "tagObject": "816cd8702c91ffd1570e37ab9ac0bef98ca85cc0",
+  "tagTarget": "95b66d390c0d535884174a71a434d93ca7bff0ab",
+  "buildSourceCommit": "d02d3e8daf88556ff3fc3435f4f8fbe29bfd509d",
+  "latestVerified": true,
+  "defaultBranchReadmeMatches": true,
+  "readmeImagesVerifiedSHA256": {
+    "desktop-money-search-dark.png": "178f6fe8c01c453c7c82e67a9b35ba12a12b9a28d1af19fb0739f1ff66057c39",
+    "desktop-feed-dark.png": "e611cc42b35bfd37ddf56b32e84c9d062e8544b993beb55efa64839f50859a41",
+    "desktop-linked-panel.png": "4a196c1f18984ede08c7dc9c9a02d0354cacf70842d38a9cd928d0475dde91cf",
+    "mini-settings-dark.png": "57f277bacd646f75edda50020038bfd5f5460936e02c187e4553b8cb7f3948e5"
+  },
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "da0d9a0793341c65ed9b593718470afd5525c39f32138ccb8adda6f579232cc3",
+      "bytes": 147492
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "bc35e76a7a59547c2cd2597b4f343b70c0518c0084614a015c71d97635c51148",
+      "bytes": 10060690
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "8c4e6a377d4650d71997df4162c96440cc8fb4d0d52fccfe9371950287ccd741",
+      "bytes": 3889
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "8c4e6a377d4650d71997df4162c96440cc8fb4d0d52fccfe9371950287ccd741",
+      "bytes": 3889
+    }
+  },
+  "readmeImagesLoadedInBrowser": [
+    "desktop-money-search-dark.png",
+    "desktop-feed-dark.png",
+    "desktop-linked-panel.png",
+    "mini-settings-dark.png"
+  ]
+}

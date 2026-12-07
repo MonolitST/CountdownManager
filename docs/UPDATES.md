@@ -2,17 +2,17 @@
 
 ## Current published release
 
-[Countdown Manager 1.37.0 / build 71](https://github.com/MonolitST/CountdownManager/releases/tag/v1.37.0)
+[Countdown Manager 1.38.0 / build 72](https://github.com/MonolitST/CountdownManager/releases/tag/v1.38.0)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-07 Moscow time. The desktop Money section can search the entire journal. The first chart
-click after date editing selects the day and moves focus out of the date field.
-[Release status](releases/v1.37.0.md) and [release notes](releases/v1.37.0-notes.md).
+2026-12-07 Moscow time. Local YAML configures the two palettes, content limits, and timer presets.
+The first preset is three minutes. Updates preserve an existing local configuration.
+[Release status](releases/v1.38.0.md) and [release notes](releases/v1.38.0-notes.md).
 
-The annotated tag targets reviewed main commit `f29a47e90842e52e8075c68dc8969f705b4bae0a`.
-[Public verification](images/v1.37.0/publication.json) and
-[package evidence](images/v1.37.0/PROVENANCE.md) record the signed assets and README.
-The handoff left verified 1.36.2 / build 70 running for the owner's manual update.
-[Handoff record](images/v1.37.0/handoff.json).
+The annotated tag targets reviewed main commit `95b66d390c0d535884174a71a434d93ca7bff0ab`.
+[Public verification](images/v1.38.0/publication.json) and
+[package evidence](images/v1.38.0/PROVENANCE.md) record the signed assets and README.
+The handoff left verified 1.37.0 / build 71 running for the owner's manual update.
+[Handoff record](images/v1.38.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
