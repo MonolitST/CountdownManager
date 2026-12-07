@@ -93,6 +93,7 @@ package struct MoneyTodayBreakdown {
 }
 
 struct MoneyTodayChart: View {
+    @Environment(\.countdownPalette) private var palette
     let operations: [MoneyOperation]
     let selectToday: () -> Void
 
@@ -122,10 +123,10 @@ struct MoneyTodayChart: View {
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
     private var activeOperation: UUID? { hoveredOperation?.operationID ?? focusedAmount ?? selectedOperation }
     private var surface: Color {
-        AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast)
+        palette.surface(for: colorScheme, elevated: false, highContrast: highContrast)
     }
-    private var stroke: Color { AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast) }
-    private var secondary: Color { AuroraInstrument.secondaryInk(for: colorScheme) }
+    private var stroke: Color { palette.stroke(for: colorScheme, highContrast: highContrast) }
+    private var secondary: Color { palette.secondaryInk(for: colorScheme) }
 
     var body: some View {
         let breakdown = MoneyTodayBreakdown(operations: operations)
@@ -215,7 +216,7 @@ struct MoneyTodayChart: View {
                 Spacer(minLength: 4)
                 Text(signed(total, kind: kind))
                     .monospacedDigit()
-                    .foregroundStyle(total > 0 ? ink(kind) : AuroraInstrument.ink(for: colorScheme))
+                    .foregroundStyle(total > 0 ? ink(kind) : palette.ink(for: colorScheme))
                     .accessibilityIdentifier(id)
                     .uiSmokeControl(id: id, value: { signed(total, kind: kind) })
             }
@@ -239,7 +240,7 @@ struct MoneyTodayChart: View {
         return GeometryReader { proxy in
             let width = proxy.size.width
             ZStack(alignment: .topLeading) {
-                AuroraInstrument.surface(for: colorScheme, elevated: true, highContrast: highContrast)
+                palette.surface(for: colorScheme, elevated: true, highContrast: highContrast)
                     .allowsHitTesting(false)
                 if tickCount > 1 {
                     ForEach(0..<tickCount, id: \.self) { tick in
@@ -267,7 +268,7 @@ struct MoneyTodayChart: View {
                     ForEach(MoneyTodayBreakdown.smallMarkers(for: segments, trackWidth: width, pixelWidth: pixelWidth)) { marker in
                         let isActive = activeOperation.map { marker.operations.contains($0) } ?? false
                         Rectangle()
-                            .fill(AuroraInstrument.ink(for: colorScheme).opacity(isActive || highContrast ? 1 : 0.76))
+                            .fill(palette.ink(for: colorScheme).opacity(isActive || highContrast ? 1 : 0.76))
                             .frame(width: pixelWidth, height: trackHeight)
                             .position(x: marker.center, y: trackHeight / 2)
                             .allowsHitTesting(false)
@@ -310,7 +311,11 @@ struct MoneyTodayChart: View {
         let color = ink(operation.kind)
         let isActive = activeOperation == operation.id
         let isFocused = focusedAmount == operation.id
-        let fillOpacity = isFocused ? (highContrast ? 0.34 : 0.25) : (highContrast ? 0.22 : 0.13)
+        let fillOpacity = palette.opacity(
+            isFocused ? "money.today_chart.focus_fill_opacity" : "money.today_chart.hover_fill_opacity",
+            for: colorScheme, highContrast: highContrast,
+            fallback: isFocused ? (highContrast ? 0.34 : 0.25) : (highContrast ? 0.22 : 0.13)
+        )
         return Button {
             select(operation.id)
         } label: {
@@ -395,8 +400,12 @@ struct MoneyTodayChart: View {
     }
 
     private func ink(_ kind: MoneyOperation.Kind) -> Color {
-        if kind == .expense { return AuroraInstrument.accentInk(for: colorScheme, highContrast: highContrast) }
-        return MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast)
+        if kind == .expense {
+            return palette.color("money.today_chart.expense", for: colorScheme, highContrast: highContrast,
+                                 fallback: palette.accentInk(for: colorScheme, highContrast: highContrast))
+        }
+        return palette.color("money.today_chart.income", for: colorScheme, highContrast: highContrast,
+                             fallback: palette.incomeInk(for: colorScheme, highContrast: highContrast))
     }
 
     private func signed(_ cents: Int64, kind: MoneyOperation.Kind) -> String {

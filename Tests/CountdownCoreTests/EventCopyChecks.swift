@@ -3,7 +3,7 @@ import CountdownCore
 
 func testEventCopyValidationAndInheritedAllowances() throws {
     let today = Day(Date(timeIntervalSince1970: 1_800_000_000))
-    let attachments = try (0..<17).map { try EventAttachment(name: "File \($0).txt", byteCount: 1) }
+    let attachments = try (0..<(EventAttachment.maximumCount + 2)).map { try EventAttachment(name: "File \($0).txt", byteCount: 1) }
     let source = Countdown(title: "Source", note: " \n" + String(repeating: "я", count: 180) + "\n ",
                            date: today, emoji: "🚀", subtasks: [try Subtask(text: "Done", isCompleted: true)],
                            showsWeather: true, keepsAfterDate: true, attachments: attachments,
@@ -44,9 +44,70 @@ func testEventCopyValidationAndInheritedAllowances() throws {
         preconditionFailure("A legacy over-limit copy cannot gain a new file")
     } catch EventAttachmentError.limitExceeded {}
     precondition(fresh.items == [source] && fresh.primaryID == source.id)
-    copy.attachments = Array(attachments.prefix(14)) + [try EventAttachment(name: "New.txt", byteCount: 0)]
+    copy.attachments = Array(attachments.prefix(EventAttachment.maximumCount - 1)) + [try EventAttachment(name: "New.txt", byteCount: 0)]
     try fresh.saveCopy(copy, sourceID: source.id, primary: true, today: today)
     precondition(fresh.items[0] == source && fresh.items[1] == copy && fresh.primaryID == copy.id)
+    try testCopyInheritedRowsUseCurrentSource()
+}
+
+private func testCopyInheritedRowsUseCurrentSource() throws {
+    let today = Day(Date(timeIntervalSince1970: 1_800_000_000))
+    let limits = ContentLimits(subtaskTextCharacters: 3, subtasksPerItem: 1, linksPerItem: 1)
+    let source = Countdown(title: "Copy source", date: today, emoji: "",
+                           subtasks: [try Subtask(text: "ABCDE"), try Subtask(text: "Second")],
+                           links: [EventLink(address: "https://a.test"), EventLink(address: "https://b.test")])
+    let inheritance = EventCopyInheritance(source: source)
+    var draft = Countdown(title: "Copy", date: today, emoji: "", subtasks: inheritance.subtasks, links: inheritance.links)
+    draft.subtasks[0].text = "ABCD"
+    draft.subtasks[1].text = "New"
+    draft.links[0].name = "Renamed link"
+    var before = CountdownData()
+    before.items = [source]
+    var after = before
+    try after.saveCopy(draft, sourceID: source.id, primary: false, today: today, limits: limits, inheritance: inheritance)
+    precondition(after.items == [source, draft], "Existing copied rows can be edited while their collection remains above the quota")
+
+    var newChild = draft
+    newChild.subtasks[1] = try Subtask(text: "New", limits: limits)
+    var addedChild = draft
+    addedChild.subtasks.append(try Subtask(text: "Add", limits: limits))
+    var reusedChild = draft
+    reusedChild.subtasks[1] = Subtask(copying: draft.subtasks[0])
+    var newAddress = draft
+    newAddress.links[0].address = "https://replacement.test"
+    for rejected in [newChild, addedChild, reusedChild, newAddress] {
+        var unchanged = before
+        do {
+            try unchanged.saveCopy(rejected, sourceID: source.id, primary: false, today: today,
+                                   limits: limits, inheritance: inheritance)
+            preconditionFailure("A copied collection cannot replace inherited material above quota")
+        } catch {
+            precondition(unchanged == before)
+        }
+    }
+
+    var changedSource = before
+    changedSource.items[0].subtasks[0].text = "ABC"
+    let unchangedSource = changedSource
+    do {
+        try changedSource.saveCopy(draft, sourceID: source.id, primary: false, today: today,
+                                   limits: limits, inheritance: inheritance)
+        preconditionFailure("An old draft cannot use an allowance from a stale source value")
+    } catch CountdownError.subtaskLength {
+        precondition(changedSource == unchangedSource)
+    }
+    var duplicatedOrigin = source
+    duplicatedOrigin.subtasks[1] = duplicatedOrigin.subtasks[0]
+    let forged = EventCopyInheritance(source: duplicatedOrigin)
+    var forgedCopy = draft
+    forgedCopy.subtasks = forged.subtasks
+    forgedCopy.links = forged.links
+    do {
+        try before.saveCopy(forgedCopy, sourceID: source.id, primary: false, today: today, limits: limits, inheritance: forged)
+        preconditionFailure("One original row cannot grant two inherited exceptions")
+    } catch CountdownError.copyIdentity {
+        precondition(before.items == [source])
+    }
 }
 
 func testEventCopyRequiresAvailableSourceAndFutureDate() throws {

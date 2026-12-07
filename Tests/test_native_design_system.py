@@ -163,7 +163,8 @@ def validate_sources(root: Path) -> list[str]:
     for name, body, style in (("primary", primary, "borderedProminent"), ("secondary", secondary, "bordered")):
         required = [r"\.buttonStyle\s*\(\s*\." + style + r"\s*\)",
                     r"\.controlSize\s*\(\s*\.large\s*\)", r"\.font\s*\(\s*\.system\s*\(\s*size:\s*12\s*\)",
-                    r"\.tint\s*\(\s*AuroraInstrument\.accent", r"highContrast:\s*accessibilitySettings\.prefersHighContrast"]
+                    r'\.tint\s*\(\s*palette\.color\(\s*"buttons\.' + name + r'\.(?:background|tint)"',
+                    r"highContrast:\s*accessibilitySettings\.prefersHighContrast"]
         if not all(re.search(pattern, body) for pattern in required):
             failures.append("native action token contract drift: " + name)
         if re.search(r"\.(?:overlay|background|border)\s*\(", body):
@@ -172,7 +173,7 @@ def validate_sources(root: Path) -> list[str]:
                for method in ("buttonStyle", "controlSize", "tint", "font")):
             failures.append("duplicate/missing action token owner: " + name)
 
-    if "AuroraInstrument.canvas" not in primary or ".white" not in primary:
+    if not re.search(r'\.foregroundStyle\s*\(\s*palette\.color\(\s*"buttons\.primary\.text"', primary):
         failures.append("primary foreground roles missing")
     if len(re.findall(r"\.foregroundStyle\s*\(", code_mask(primary))) != 1:
         failures.append("primary foreground has competing owners")
@@ -256,7 +257,7 @@ def validate_sources(root: Path) -> list[str]:
     toolbar_required = [r"\.buttonStyle\s*\(\s*\.bordered\s*\)",
                         r"\.controlSize\s*\(\s*\.regular\s*\)",
                         r"\.font\s*\(\s*\.system\s*\(\s*size:\s*13\s*\)",
-                        r"\.foregroundStyle\s*\(\s*AuroraInstrument\.ink"]
+                        r'\.foregroundStyle\s*\(\s*palette\.color\(\s*"buttons\.toolbar\.text"']
     if not all(re.search(pattern, toolbar_style) for pattern in toolbar_required):
         failures.append("shared native toolbar token contract drift")
     if any(len(re.findall(r"\." + method + r"\s*\(", code_mask(toolbar_style))) != 1

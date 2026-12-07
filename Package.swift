@@ -6,12 +6,15 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.macOS(.v13)],
     products: [.executable(name: "CountdownManager", targets: ["CountdownManager"])],
-    dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0")],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
+        .package(url: "https://github.com/jpsim/Yams.git", exact: "6.2.2")
+    ],
     targets: [
         .target(name: "CountdownCore", resources: [.process("Resources")]),
         .target(
             name: "CountdownManagerUI",
-            dependencies: ["CountdownCore", .product(name: "Sparkle", package: "Sparkle")],
+            dependencies: ["CountdownCore", .product(name: "Sparkle", package: "Sparkle"), "Yams"],
             path: "Sources/CountdownManager",
             linkerSettings: [
                 .linkedFramework("IOKit"),

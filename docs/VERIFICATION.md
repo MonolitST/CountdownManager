@@ -94,7 +94,9 @@ this rule. Its fixtures cover rejected second outlines and allowed native fields
 controls and container borders. This source guard covers the known composition error; the
 focused/unfocused visual matrix below remains necessary for native drawing and other compositions.
 
-Codex hooks run SwiftLint only on changed Swift files after an edit. Before a Swift task completes, they run full SwiftLint and `./verify.sh fast`. Real UI Smoke and XCUITest remain evidence selected for the actual runtime risk; they are not automatic gates for unrelated Swift work.
+Codex hooks run SwiftLint only on changed Swift files after an edit. Before Swift or shipped
+`Resources/config.yaml` changes complete, they run full SwiftLint and `./verify.sh fast`.
+Real UI Smoke and XCUITest remain evidence selected for the actual runtime risk.
 
 SessionStart establishes the verification baseline for each session in its current checkout. If
 PostToolUse or Stop first encounters missing state, it saves the current Swift snapshot and marks
@@ -107,12 +109,12 @@ A successful gate is cached against Swift contents
 (including `Package.swift`) and the explicit verification dependencies: the hook implementation,
 `.swiftlint.yml`, `verify.sh`, `Package.resolved`, the native-design and localization Python tests,
 the Xcode project checked for source target membership, both languages' `Localizable.strings` and `InfoPlist.strings`,
-`scripts/native_design_contract.py`, `Resources/NativeDesignContract.json`, and the native component
+`scripts/native_design_contract.py`, `Resources/NativeDesignContract.json`, `Resources/config.yaml`, and the native component
 inventory JSON. Changing, adding or removing one invalidates the cached result. An unreadable
 dependency blocks the gate. The list in `gate_fingerprint` must grow
 when the fast route gains another non-Swift dependency.
 Unchanged inputs reuse the successful gate. Ordinary prose changes, including README, DESIGN
-and PRODUCT, do not invalidate it. Sessions with no Swift edits still skip application checks;
+and PRODUCT, do not invalidate it. Sessions with no Swift or shipped configuration edits still skip application checks;
 harness-only work uses its focused Python tests. In a session that has already changed Swift,
 a verifier change requires a fresh successful completion gate even if Swift bytes are unchanged.
 This cache does not track every toolchain or environment change; rerun affected checks when those
@@ -147,6 +149,37 @@ The eval judge recognizes every listed `verify.sh` UI mode as a build/UI operati
 requires an unambiguous exit (standalone or in the final AND-only chain); complex shell scripts
 should run it separately so skipped or masked checks cannot be credited.
 Verbose lint may instead provide its real final zero-violation `Done linting!` summary.
+
+## Local configuration
+
+`Resources/config.yaml` is a runtime dependency. `fast` reads the actual template, exercises first
+launch, existing profiles and malformed settings, and checks content and appearance resolution.
+The hook includes YAML-only edits in its completion gate. The native package verifier compares
+the packaged configuration to the reviewed source template. Check package resource membership
+in both SwiftPM's application build wrapper and the Xcode application target.
+
+Use only marked isolated profiles for native configuration scenarios. Prepare a local YAML next
+to the isolated `countdowns.json`. Record the effective config, build, and relevant starting
+window state. Verify these distinct paths when they are affected:
+
+- First run copies the full template even when the support directory is missing. Reopen and
+  update with a pre-existing file and confirm that custom settings still apply, missing keys use
+  the bundled defaults, and both the existing bytes and modification date are unchanged.
+- A broken document preserves its original bytes and uses defaults. A broken section keeps
+  valid sibling settings. A second launch after correction applies the new values and clears
+  the Settings warning.
+- Check 19/20/21 for configured default counts, plus a markedly lower limit with existing
+  events, records and operations. Check opening, unrelated editing, removal, copy, transfer,
+  mixed intake, relaunch and persistence. Use the shared mini and desktop entry points.
+- Inspect the full window with its normal initial selection and neighbors, then inspect it again
+  after changing a mini-only or desktop-only color, opening and dismissing an editor, and
+  changing appearance. Standard and Increase Contrast, in both Light and Dark, follow the native
+  review matrix. The chart, timer, Settings and attachment reader have their own color bindings.
+- Check a changed timer row with a different initial selection, keyboard movement, and Play;
+  remove the active preset from YAML across relaunch and confirm that the deadline survives.
+
+Record physical interaction and focused native captures separately from source or simulated
+assertions. Existing broad native scenarios are useful for established neighboring behavior.
 
 ## Code acceptance
 
@@ -1263,7 +1296,8 @@ The historical matrix covered:
   plain left-chevron `Назад` control matching Settings, with its accessible Back label;
 - 36-point shared editor previews before Save and after reopening, including native-preview
   success and fallback without changing import/edit/Cancel behavior;
-- the editor's `N/15` counter, visible reason for disabled Add, removal/re-enable at 14, and
+- the editor's counter for the active limit, visible reason for disabled Add, re-enable after
+  removal below the limit, and
   Cancel preserving the saved collection; expiry explanations only in editor/delete confirmation.
 
 Inspect Light/Dark library/all/search/empty, editor limit/order and mixed-type alignment renders.
@@ -1897,6 +1931,11 @@ integration or all city/date coverage.
 
 ## XCUITest
 
+For a flow that starts inside a visible mini-panel, the test can establish that starting state
+through the desktop handoff. When XCTest's scroll-to-hit fails on the floating panel, use the
+current accessibility frame, check that the target is inside the window or scroll viewport,
+then send the native mouse click or wheel event. Assert the action's observable result.
+
 ### Input-source ownership during external checks
 
 When system file-picker path entry or Cyrillic/Latin typing needs a particular enabled input
@@ -1905,6 +1944,10 @@ user to switch it. Record the original active source, verify the selected source
 TIS query, run the ordinary keyboard interaction, and restore/verify the original source when
 finished (also after a failed check). Do not add/remove configured input sources or change their
 preferences. If the required source is unavailable, report that concrete limitation.
+
+The native file-dialog XCUITests select an already enabled ABC or U.S. layout through macOS
+Text Input Source Services when needed. They type the path through the real dialog, assert the
+entire field value and restore the previous source after navigation or during teardown.
 
 The 1.18.0 preflight selected existing ABC through system keyboard shortcuts and restored Russian.
 System Go to Folder uses actual current-layout Command-A, Delete, an empty-field assertion,

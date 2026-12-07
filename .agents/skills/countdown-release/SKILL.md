@@ -64,6 +64,9 @@ Freeze the candidate before capturing exact-package evidence. Changing source du
 invalidates that build. Rebuilding, reconfiguring or signing can change the executable hash;
 match the final bundle to its receipts and rerun only evidence invalidated by the change.
 Retain the useful screenshots/manifests and results, not every temporary duplicate.
+Verify the bundled `config.yaml` against `Resources/config.yaml`. If local configuration or
+startup has changed, use an isolated signed update fixture to check that the existing user
+configuration survives byte-for-byte and the relaunched package still applies its overrides.
 
 Use the existing production identity, feed and **named** Keychain signing account from UPDATES,
 not Sparkle's default account. Never discover GitHub credentials by probing Keychain services.

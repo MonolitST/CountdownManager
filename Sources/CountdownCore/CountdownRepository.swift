@@ -54,7 +54,7 @@ public actor CountdownRepository {
     @discardableResult
     public func save(_ data: CountdownData, revision: Int) throws -> Bool {
         guard revision >= highestWrittenRevision else { return false }
-        try data.validateSubtasksForPersistence()
+        try data.validateContentForPersistence()
         try write(data, at: fileURL, attachments: data.attachmentMetadata(), in: .events)
         highestWrittenRevision = revision
         return true

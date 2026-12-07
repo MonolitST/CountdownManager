@@ -17,6 +17,7 @@ enum UIChecks {
             .appendingPathComponent("CountdownManagerUIChecks-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: directory) }
 
+        try testApplicationConfiguration(in: directory.appendingPathComponent("configuration"))
         try testOnboardingProfiles(in: directory.appendingPathComponent("onboarding"))
         testOnboardingActionsAndHints()
         testOnboardingHelpPaddingPoint()
@@ -80,6 +81,8 @@ enum UIChecks {
         try await testCurrentDayHeaderDate()
         testKeepAwakeLifecycle()
         testApplicationAppearancePreferences()
+        try testConfiguredWindowPalette()
+        try testNativePaletteDrawingAppearance()
         try testPlannerCalendarPresentation()
         try testOptionalIconDrafts()
         try testOptionalFavoritePresentation()
@@ -93,10 +96,10 @@ enum UIChecks {
         testEditorSubtaskLimitsAndIdentity()
         try testSubtaskCompletionIndicator(today: today)
 
-        // The timer exposes only bounded presets and cannot overflow display seconds.
-        precondition(countdownTimerPresetMinutes == [5, 10, 15, 30, 40, 60, 120])
+        try testTimerConfiguration()
+        precondition([1, 3, 11].map(timerPresetAccessibilityLabel) == ["1 минута", "3 минуты", "11 минут"])
+        // Saved deadlines and display seconds have a fixed bound independent of user presets.
         precondition(countdownTimerMaximumMinutes == 120)
-        precondition(timerCompletionAlertDisplayDuration == 5)
         testCompletionIconMotion()
         testMarsOpeningTurn()
         testMarsOpeningLifecycle()
@@ -275,13 +278,13 @@ enum UIChecks {
         try quickData.deleteSubtask(eventID: futureItem.id, subtaskID: quickID, today: today)
         quickRow = CountdownRowPresentation(item: quickData.items[0], today: today, primaryID: quickData.primaryID)
         precondition(quickRow.completionLabel == nil) // Last deletion removes the disclosure state.
-        for number in 1...10 {
+        for number in 1...Subtask.maximumCount {
             _ = try quickData.addSubtask(to: futureItem.id, text: "Task \(number)", today: today)
         }
-        precondition(quickData.items[0].subtasks.count == 10)
+        precondition(quickData.items[0].subtasks.count == Subtask.maximumCount)
         do {
-            _ = try quickData.addSubtask(to: futureItem.id, text: "Eleventh", today: today)
-            fatalError("The eleventh quick subtask must be rejected")
+            _ = try quickData.addSubtask(to: futureItem.id, text: "Overflow", today: today)
+            fatalError("A quick subtask over the limit must be rejected")
         } catch {}
 
         // Collapse state is separate from countdown JSON and survives a new persistence instance.
@@ -410,7 +413,7 @@ enum UIChecks {
             )
         }
 
-        print("PASS UI state: Event terminology, human date/countdown, empty state, no 0/0, disclosure 2/5, grouping and completed state, editor focus/active-subtask/emoji isolation, quick CRUD/toggle/10-limit, collapse persistence, Today editor/save and midnight rejection, stable event order, menu-bar presentation and overlapping persistence outcomes; missing-event edit cannot recreate data; isolated mode cannot manage login items; today/tomorrow day defaults, seven Russian weekdays, civil-date boundaries and title override")
+        print("PASS UI state: Event terminology, human date/countdown, empty state, no 0/0, disclosure 2/5, grouping and completed state, editor focus/active-subtask/emoji isolation, quick CRUD/toggle/configured limit, collapse persistence, Today editor/save and midnight rejection, stable event order, menu-bar presentation and overlapping persistence outcomes; missing-event edit cannot recreate data; isolated mode cannot manage login items; today/tomorrow day defaults, seven Russian weekdays, civil-date boundaries and title override")
     }
 
     @MainActor
@@ -647,6 +650,43 @@ enum UIChecks {
         precondition(draft.addSubtask() == nil && draft == unchanged)
     }
 
+    private static func testTimerConfiguration() throws {
+        func decode(_ source: String) throws -> TimerConfiguration {
+            try JSONDecoder().decode(TimerConfiguration.self, from: Data(source.utf8))
+        }
+
+        let standard = try decode("{}")
+        precondition(standard == .standard && standard.presetsMinutes == [3, 10, 15, 30, 40, 60, 120])
+        precondition(standard.defaultMinutes == 30 && standard.completionAlertSeconds == 5)
+
+        let custom = try decode(#"{"presets_minutes":[120,1,3,20,50,40,4,37,119],"default_minutes":4,"completion_alert_seconds":2.5}"#)
+        precondition(custom.presetsMinutes == [120, 1, 3, 20, 50, 40, 4, 37, 119])
+        precondition(custom.defaultMinutes == 4 && custom.completionAlertSeconds == 2.5)
+
+        let onlyPreset = try decode(#"{"presets_minutes":[22]}"#)
+        precondition(onlyPreset.defaultMinutes == 22)
+        let reordered = try decode(#"{"presets_minutes":[11,30]}"#)
+        precondition(reordered.defaultMinutes == 30)
+
+        for (source, key) in [
+            (#"{"presets_minutes":[]}"#, "presets_minutes"),
+            (#"{"presets_minutes":[3,3]}"#, "presets_minutes"),
+            (#"{"presets_minutes":[0,30]}"#, "presets_minutes"),
+            (#"{"presets_minutes":[121,30]}"#, "presets_minutes"),
+            (#"{"presets_minutes":[1,2,3,4,5,6,7,8,9,10]}"#, "presets_minutes"),
+            (#"{"default_minutes":5}"#, "default_minutes"),
+            (#"{"completion_alert_seconds":0}"#, "completion_alert_seconds"),
+            (#"{"completion_alert_seconds":61}"#, "completion_alert_seconds"),
+        ] {
+            do {
+                _ = try decode(source)
+                preconditionFailure("timer configuration accepted invalid \(key)")
+            } catch DecodingError.dataCorrupted(let context) {
+                precondition(context.codingPath.last?.stringValue == key, "timer configuration reported the wrong key")
+            }
+        }
+    }
+
     private static func testCompletionIconMotion() {
         precondition(makeTimerCompletionIconAnimation(reduceMotion: true, isGeometryFlipped: false) == nil)
         precondition(makeTimerCompletionIconAnimation(reduceMotion: true, isGeometryFlipped: true) == nil)
@@ -656,7 +696,7 @@ enum UIChecks {
                 preconditionFailure("completion icon must have native transform keyframes")
             }
             precondition(animation.keyPath == "transform" && animation.repeatCount == Float.greatestFiniteMagnitude)
-            precondition(animation.duration > 0 && animation.duration < timerCompletionAlertDisplayDuration)
+            precondition(animation.duration > 0 && animation.duration < TimerConfiguration.standard.completionAlertSeconds)
             precondition(values.count == times.count && times.first?.doubleValue == 0 && times.last?.doubleValue == 1)
             let transforms = values.map(\.caTransform3DValue)
             precondition(CATransform3DIsIdentity(transforms[0]) && CATransform3DIsIdentity(transforms[transforms.count - 1]))

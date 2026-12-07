@@ -305,6 +305,12 @@ Forced unwraps are acceptable only when the invariant is local, obvious, and gen
 
 Treat persisted Countdown Manager data as a compatibility contract.
 
+The shipped defaults and editable schema live in `Resources/config.yaml`.
+`ApplicationConfiguration` resolves it and the local profile override once, before constructing
+domain and UI owners. Apply content quotas at mutations, preserve saved values across config
+changes, and never rewrite an existing user YAML during startup or update. Follow the source
+contract and configuration checks in `docs/VERIFICATION.md`.
+
 Do not change encoding, decoding, defaults, migration behaviour, identifiers, ordering semantics, or revision handling accidentally during refactoring.
 
 When changing a persisted representation, understand backward and forward compatibility implications before implementation.

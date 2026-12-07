@@ -28,10 +28,14 @@ package final class ApplicationPreferences: ObservableObject {
     package static let preferenceKey = "appearance.selection"
     @Published package private(set) var selection: ApplicationAppearanceSelection
     @Published package private(set) var language: AppLanguage
+    let configurationURL: URL?
+    let configurationIssues: [ConfigurationIssue]
     private let defaults: UserDefaults
 
-    package init(defaults: UserDefaults) {
+    package init(defaults: UserDefaults, configurationURL: URL? = nil, configurationIssues: [ConfigurationIssue] = []) {
         self.defaults = defaults
+        self.configurationURL = configurationURL
+        self.configurationIssues = configurationIssues
         selection = defaults.string(forKey: Self.preferenceKey)
             .flatMap(ApplicationAppearanceSelection.init(rawValue:)) ?? .system
         language = AppText.language
@@ -62,6 +66,7 @@ package final class ApplicationPreferences: ObservableObject {
 }
 
 struct SettingsView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: Store
     @ObservedObject var updates: ApplicationUpdates
     @ObservedObject var keepAwake: KeepAwakeController
@@ -129,6 +134,7 @@ struct SettingsView: View {
                     separator
                     settingsGroup(AppText.string("settings.service")) {
                         updateAction
+                        configurationAction
                         Button(action: saveDiagnostics) {
                             HStack(spacing: 8) {
                                 actionLabel(AppText.string("settings.saveDiagnostics"), symbol: "doc.text")
@@ -148,7 +154,7 @@ struct SettingsView: View {
                     if let version = applicationVersionLabel() {
                         Text(version)
                             .font(.system(size: 11))
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                             .padding(.top, 3)
                             .accessibilityIdentifier("settings.version")
                             .uiSmokeControl(id: "settings.version", value: { version })
@@ -243,7 +249,7 @@ struct SettingsView: View {
             hint(AppText.string("settings.keepAwakeRestores"))
             if let error = keepAwake.error {
                 Text(error).font(.system(size: 12))
-                    .foregroundStyle(.red).textSelection(.enabled)
+                    .foregroundStyle(palette.error(for: colorScheme, highContrast: palette.highContrast)).textSelection(.enabled)
                     .accessibilityIdentifier("settings.keep-awake.error")
             }
             if keepAwake.canDisableRestoration {
@@ -277,8 +283,23 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
             content()
+        }
+    }
+
+    @ViewBuilder private var configurationAction: some View {
+        if let file = appPreferences.configurationURL {
+            Button {
+                NSWorkspace.shared.activateFileViewerSelecting([file])
+            } label: {
+                actionLabel(AppText.string("settings.configuration.reveal"), symbol: "doc.text")
+            }
+            .accessibilityIdentifier("settings.configuration.reveal")
+            if !appPreferences.configurationIssues.isEmpty {
+                let issues = appPreferences.configurationIssues.map(\.description).joined(separator: "\n")
+                hint(issues).accessibilityIdentifier("settings.configuration.issue")
+            }
         }
     }
 
@@ -292,14 +313,14 @@ struct SettingsView: View {
 
     private var separator: some View {
         Rectangle()
-            .fill(AuroraInstrument.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+            .fill(palette.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
             .frame(height: 1)
             .accessibilityHidden(true)
     }
 
     private func hint(_ text: String) -> some View {
         Text(text).font(.system(size: 11))
-            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .foregroundStyle(palette.secondaryInk(for: colorScheme))
             .fixedSize(horizontal: false, vertical: true)
             .padding(.leading, 20)
     }

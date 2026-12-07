@@ -11,10 +11,34 @@ Countdown Manager is not a task manager or calendar replacement. Outside the sin
 The application does not require an account or internet connection for event and timer use.
 Optional weather forecasts require a network connection.
 
+## Local configuration
+
+`~/Library/Application Support/CountdownManager/config.yaml` configures content quotas, timer
+presets and the colors the application controls in its mini-panel and desktop window. Settings
+offers **Show config.yaml in Finder**. The app uses one resolved snapshot per launch. The first
+launch seeds a documented template when the file is absent. Updating or launching does not rewrite
+an existing file. Missing settings inherit the shipped values. An unreadable file, syntax error
+or unsupported version uses shipped values and leaves the original file available for repair.
+A bad known section uses its default while valid sibling sections still apply. Settings reports
+the affected section, parameter or file location.
+
+The default is 20 subtasks, 20 attachments and 20 links per event or record. Character limits
+are 150 for subtask text, 150 for an event note, 500 for a record description and 80 for a Money
+label. They count user-perceived characters. A lower quota never prevents loading saved data.
+An already saved text can be kept or edited within its existing length allowance. After a shorter
+save the allowance follows that shorter text. An over-limit collection can retain, reorder and
+remove its saved items. Addition or replacement of items above the active quota is unavailable.
+Copying can inherit existing material above the quota, without adding material beyond that allowance.
+A moved subtask retains its saved text and needs a free slot at the destination. File size and
+format restrictions for preview continue to apply independently of the number of attachments.
+
+The app resolves appearance, Increase Contrast and the applicable window overrides together.
+Native system controls and the content of attached files retain their own rendering.
+
 ## What's new
 
-Release 1.37.0 uses the read-only `What’s New` / `Что нового` screen to describe
-desktop Money search and date focus when selecting a day on the chart.
+Release 1.38.0 uses the read-only `What’s New` / `Что нового` screen to describe
+local YAML configuration, the higher content quotas, and the new 3-minute timer preset.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
@@ -137,16 +161,17 @@ form one visually separate block on a subtle surface, with space between events.
 
 Opening the internal editor or settings must not reset the list underneath it. The inactive list must not receive input or remain exposed as interactive content to accessibility. Use simple native state-change animation for primary selection and subtask completion; avoid custom panel motion and forced focus transitions, and respect system accessibility and Reduce Motion settings.
 
-New notes can save at most 150 Swift String graphemes, including emoji and newlines. Typing,
+New notes default to at most 150 Swift String graphemes, including emoji and newlines. Typing,
 paste, replacement and committed IME input remain whole in the draft even above this limit;
-there is no rejection or prefix clipping. The counter shows the actual N/150 in red when the
+there is no rejection or prefix clipping. The counter shows the actual count and configured limit in red when the
 current saved-note allowance is exceeded, and Save is disabled until the draft is shortened.
 Selection and Undo retain native text behavior. The same limit is enforced at Save, not just in the editor.
-Existing stored notes longer than 150 remain fully visible and load without truncation or migration.
-For an active existing event or a copy of an available source, the permitted length is max(150, the corresponding saved note length).
+Existing stored notes longer than the active limit remain fully visible and load without truncation or migration.
+For an active existing event or a copy of an available source, the permitted length is the greater
+of the configured note limit and the corresponding saved note length.
 The note can stay that length or shrink while other fields, subtasks and primary selection remain
 saveable. A successful shorter Save reduces this allowance; draft deletion/Undo does not. Deleted or
-expired identities grant no allowance. Legacy counters show the real N/150 and a short explanation,
+expired identities grant no allowance. Legacy counters show the real count and configured limit with a short explanation,
 without treating permitted legacy content as invalid. The counter/input limit count raw graphemes;
 Save retains existing outer-whitespace normalization for changed/new notes. An unchanged stored
 note is preserved exactly. Internal newlines remain unchanged.
@@ -325,10 +350,10 @@ mini-panel shows the record count and a single create button in the list header.
 section exposes its list to accessibility and each section retains its browsing position.
 
 A record has a required name, an optional description, subtasks, links and attached files. The
-description accepts up to 500 user-perceived characters in both editors. The counter starts at
-`0/500`. Longer input stays whole in the draft, the counter turns red, and Save becomes
-available after the description is shortened. Each subtask accepts up to 150 user-perceived
-characters, as in events.
+description accepts up to 500 user-perceived characters by default in both editors. The counter
+shows the active limit. Longer input stays whole in the draft, the counter turns red, and Save
+becomes available after a new description is shortened. Each subtask uses the same configured
+character limit as an event.
 Saved records use the shared
 [drag and paste material intake](#adding-materials-by-drag-and-paste). Editing uses the existing shared editor
 reservation and explicit Save/Cancel behavior. Record details omit calendar, countdown, weather,
@@ -351,7 +376,7 @@ the menu-bar countdown, or event expiry.
 
 Both surfaces offer a **Money** section. It shares one local journal and uses Russian rubles.
 An operation is an expense or income with a positive amount to two decimal places, a civil
-date no later than today and an optional label of up to 80 characters. A comma or period is
+date no later than today and an optional label of up to 80 characters by default. A comma or period is
 accepted as the decimal separator. Letters and invalid pasted amounts do not replace the
 current field value. Explicit Save applies the operation and Cancel preserves the journal.
 
@@ -526,7 +551,10 @@ Countdown Manager exposes exactly one timer.
 The timer has no user-editable name or task text. Its visual identity is simply `⏰`.
 
 When idle, the selected duration uses a quiet tinted selection surface; the filled Play action
-remains the stronger accent. The user chooses one of seven fixed durations: `5`, `10`, `15`, `30`, `40`, `60`, or `120` minutes, then starts the timer. There is no custom-duration input.
+remains the stronger accent. The default presets are `3`, `10`, `15`, `30`, `40`, `60` and
+`120` minutes. The config accepts one to nine distinct durations from 1 to 120 minutes in button
+order. The default selection is 30 minutes when present, otherwise the first preset, unless the
+config selects another listed duration. The alert duration can be set from 1 to 60 seconds. The launch-time preset list does not change a saved deadline.
 
 While running:
 
@@ -539,7 +567,7 @@ Deleting the timer clears it immediately and dismisses any visible completion al
 
 The timer uses an absolute deadline rather than decrementing persisted seconds. Closing or hiding the panel, quitting and relaunching the app, system sleep, and ordinary clock ticking do not reset the timer. Time elapsed while the app is not visible still counts.
 
-When the deadline is reached while Countdown Manager is running, the timer enters a finished state that shows `⏰ Время вышло` until the user deletes it. The application also plays its bundled completion sound and presents its own non-activating completion alert above other windows for five seconds. The alert uses the application's shared palette: an ivory surface and terracotta alarm accent in Light appearance, with a neutral graphite surface and coral accent in Dark appearance. It follows the application's selected appearance even when macOS uses a different one. Text, border and accent adapt to Increase Contrast; a reused alert follows appearance changes. Clicking anywhere on the alert dismisses it immediately without activating Countdown Manager or changing the finished timer state; without a click, it hides automatically after five seconds. While the timer runs, its menu-bar representation breathes with a gentle pulse. The finished menu-bar alarm keeps rocking from foot to foot, like a ringing mechanical alarm clock hopping on the surface it stands on, until the user deletes the finished timer; with Reduce Motion enabled, it pulses instead. This alert does not depend on macOS notification permission.
+When the deadline is reached while Countdown Manager is running, the timer enters a finished state that shows `⏰ Время вышло` until the user deletes it. The application also plays its bundled completion sound and presents its own non-activating completion alert above other windows for the configured duration, five seconds by default. The alert uses the application's shared palette: an ivory surface and terracotta alarm accent in Light appearance, with a neutral graphite surface and coral accent in Dark appearance. It follows the application's selected appearance even when macOS uses a different one. Text, border and accent adapt to Increase Contrast; a reused alert follows appearance changes. Clicking anywhere on the alert dismisses it immediately without activating Countdown Manager or changing the finished timer state; without a click, it hides automatically when that duration elapses. While the timer runs, its menu-bar representation breathes with a gentle pulse. The finished menu-bar alarm keeps rocking from foot to foot, like a ringing mechanical alarm clock hopping on the surface it stands on, until the user deletes the finished timer; with Reduce Motion enabled, it pulses instead. This alert does not depend on macOS notification permission.
 
 Countdown Manager does not schedule a system notification. If the application is not running when the deadline passes, relaunching it restores the finished state without replaying the sound or completion alert.
 
@@ -548,7 +576,7 @@ quick tilts and small lifts, separated by a brief pause. The card and text remai
 presentation starts a fresh cycle; every dismissal stops the symbol's animation and restores its
 resting transform. Hidden alerts never animate. With Reduce Motion enabled, the symbol is static,
 including when the setting changes while the alert is visible. This does not change the alert's
-five-second lifetime, click dismissal, sound or finished timer state.
+configured lifetime, click dismissal, sound or finished timer state.
 
 The timer is separate from events and subtasks. It does not create an event, a subtask, an archive item, or any other durable task record.
 
@@ -561,7 +589,7 @@ An event contains:
 - an optional note;
 - a calendar date;
 - an optional additional emoji;
-- zero to ten subtasks, with up to 150 user-perceived characters each;
+- up to the configured number of subtasks, with at most the configured user-perceived length each;
 - optional local file attachments;
 - an optional weather-display choice;
 - an optional retain-after-date choice, off by default and independent of the favorite.
@@ -685,9 +713,9 @@ keeps the draft visible and blocks Save. Source availability, inherited file met
 attachment draft are revalidated after asynchronous file work. Removing either saved event affects
 only that event's owned copies.
 
-An inherited note longer than 150 graphemes can be preserved in full or shortened within the source's
+An inherited note longer than the configured note limit can be preserved in full or shortened within the source's
 saved-note allowance. Once the copy is saved, subsequent editing uses its own saved-note allowance.
-An inherited file collection above 15 is copied completely or reduced. While above the limit it can
+An inherited file collection above the configured limit is copied completely or reduced. While above the limit it can
 contain only inherited references. Adding new files follows the ordinary remaining-capacity rule.
 Copying shares the existing single cross-surface editor reservation, explicit Save/Cancel, mini-panel
 hide/show continuity and desktop native-sheet protections.
@@ -781,7 +809,7 @@ meaning. Clipboard text is read only in response to an explicit paste/menu/butto
 text drop opens the same composer. It previews the complete editable text and proposes a filename
 from its first nonempty line. The user may change both. `Создать вложение` writes a UTF-8 `.txt`
 without trimming or truncating its content; paragraphs and trailing newlines survive. Rich text
-formatting is not preserved. This uses one of the 15 attachment slots and the existing preview,
+formatting is not preserved. This uses one attachment slot and the existing preview,
 expiry and owned-file cleanup rules. Empty text and unsafe/overlong names cannot be submitted.
 
 The shared editor accepts drops into its retained draft and offers the text action beside its
@@ -801,7 +829,7 @@ accept a drop. Ordinary status-item clicks and panel hide/Space rules retain the
 
 ### Links
 
-An event may contain up to ten web links. Each has stable identity, an optional name and a required
+An event or record may contain up to 20 web links by default. Each has stable identity, an optional name and a required
 full HTTP/HTTPS address. Outer whitespace is removed on Save. Other schemes, missing hosts,
 embedded whitespace and URL credentials are rejected. A missing name displays the domain.
 No network request, preview, favicon or page download occurs merely by saving or rendering a link.
@@ -809,7 +837,7 @@ No network request, preview, favicon or page download occurs merely by saving or
 The shared event editor adds, changes and removes link rows after attachments. Each row contains
 name and address fields and the same native trash symbol used for subtasks. Invalid or incomplete
 rows block Save and show an inline address explanation after leaving a field. Removing the row
-allows Save again. The count is N/10; Add is disabled at ten and explains how to make room.
+allows Save again. The counter shows the active limit; Add is disabled at that limit and explains how to make room.
 All link edits remain in the event draft until Save; Cancel preserves saved links. Failed writes
 retain the draft for retry. New event and day drafts start without links.
 
@@ -852,16 +880,16 @@ semibold weight and primary ink; desktop no longer calls its checklist `Подг
 Empty saved attachment sections are absent. The editor retains its attachment controls at zero
 so files can still be added.
 
-The shared event editor adds and removes attachments in its draft. New attachment collections
-have a maximum of 15 files per event. The editor shows `N/15`, disables Add when its current
-draft contains 15 or more files, and explains the limit visibly. Removing a draft entry from
-15 to 14 immediately permits one new file before Save. If a native picker selection exceeds
+The shared editor adds and removes attachments in its draft. New attachment collections
+have a maximum of 20 files by default per event or record. The editor shows the active
+limit, disables Add at that limit, and explains it visibly. Removing a draft entry so the count
+falls below the limit immediately permits another file before Save. If a native picker selection exceeds
 the remaining capacity, reject the entire selected batch before copying any of it; explain
 how many slots remain and preserve the prior draft. This count rejection is distinct from an
 I/O failure during an otherwise admissible import, which preserves already completed copies.
-Legacy events with more than 15 stored files remain readable without truncation or a load error.
+Events and records with more stored files than the active limit remain readable without truncation or a load error.
 They can keep their existing files, save unrelated fields and remove files. New files are
-unavailable until the current draft is below 15; no automatic pruning or migration applies.
+unavailable until the current draft is below the active limit; no automatic pruning or migration applies.
 Save commits the draft; Cancel preserves previously saved attachments and discards newly imported copies. Hiding the
 mini-panel retains the draft. Import or Save failure reports the problem and preserves completed
 imports for retry or explicit cancellation. While file selection or copying is active, duplicate
@@ -1067,7 +1095,7 @@ Their order must not change merely because titles or other content change.
 
 ## Subtasks
 
-An event may contain between zero and ten subtasks.
+An event or record can contain up to the configured number of subtasks, 20 by default.
 
 A subtask contains:
 
@@ -1086,7 +1114,7 @@ In the event editor, adding and removing subtask rows uses a 100-millisecond non
 of layout height and opacity. Existing rows move smoothly; typing text and its character count do
 not animate. With Reduce Motion enabled, rows change immediately, including when the setting
 changes during a transition. Stable subtask identifiers preserve other rows' text, completion state
-and order. Rapid actions respect the ten-subtask limit and never focus a row that has been removed.
+and order. Rapid actions respect the configured subtask limit and never focus a row that has been removed.
 Adding retains the existing autofocus and scroll-to-row behavior. Removing a row remains a draft
 change until Save, and removed row controls do not accept input or remain interactive accessibility
 content.
@@ -1158,7 +1186,7 @@ its new owner; the subtask still has no independent date. Event dates, favorite 
 links, files and retention choices keep their ordinary meanings. The source remains available
 under its existing expiry/retention rule even when its checklist becomes empty.
 
-The recipient may contain at most ten subtasks, counting completed and incomplete entries.
+The recipient may contain at most the configured number of subtasks, counting completed and incomplete entries.
 A full recipient blocks confirmation with an explanation and leaves date/recipient selection
 available. Confirmation revalidates the current civil day, source and subtask availability,
 incomplete state, selected recipient/date and capacity. If an occupied destination date needs a

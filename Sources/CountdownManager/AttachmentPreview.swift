@@ -170,6 +170,7 @@ package final class AttachmentPreviewSession: ObservableObject {
 }
 
 struct AttachmentPreviewView: View {
+    @Environment(\.countdownPalette) private var palette
     let owner: SavedMaterialOwner
     let compact: Bool
     @ObservedObject var session: AttachmentPreviewSession
@@ -206,7 +207,7 @@ struct AttachmentPreviewView: View {
                     Spacer(minLength: 0)
                     Button(AppText.string("common.ok"), action: dismissError)
                 }
-                .padding(12).background(Color.red.opacity(0.1))
+                .padding(12).background(palette.materialErrorBackground(for: colorScheme))
                 .uiSmokeControl(id: prefix + ".error", value: { error })
             }
             HStack(alignment: .top, spacing: 12) {
@@ -216,7 +217,7 @@ struct AttachmentPreviewView: View {
                     .help(attachment?.name ?? AppText.string("attachment.title"))
                     .uiSmokeControl(id: prefix + ".name", value: { attachment?.name })
                 Text(index.map { AppText.string("attachment.preview.position", "\($0 + 1)", "\(owner.attachments.count)") } ?? "")
-                    .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize()
+                    .font(.system(size: 11)).foregroundStyle(palette.nativeSecondary(for: colorScheme)).fixedSize()
                     .uiSmokeControl(id: prefix + ".position", value: {
                         index.map { "\($0 + 1)/\(owner.attachments.count)" }
                     })
@@ -239,8 +240,8 @@ struct AttachmentPreviewView: View {
             }
             .padding(16)
         }
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
-        .tint(AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+        .foregroundStyle(palette.ink(for: colorScheme))
+        .tint(palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
         .background(AuroraPanelCanvas())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(prefix)
@@ -249,7 +250,7 @@ struct AttachmentPreviewView: View {
 
     private var previewCanvas: some View {
         ZStack {
-            AuroraInstrument.surface(for: colorScheme, elevated: false,
+            palette.surface(for: colorScheme, elevated: false,
                                      highContrast: accessibilitySettings.prefersHighContrast)
             if let url = session.url, session.selection != nil {
                 AttachmentNativePreview(url: url)
@@ -260,7 +261,7 @@ struct AttachmentPreviewView: View {
                 VStack(spacing: 10) {
                     Image(systemName: "doc").font(.system(size: 28)).accessibilityHidden(true)
                     Text(AppText.string("attachment.preview.unavailable")).font(.system(size: 13, weight: .medium))
-                    Text(AppText.string("attachment.preview.originalPreserved")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(AppText.string("attachment.preview.originalPreserved")).font(.system(size: 12)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 }
                 .padding(20)
             }

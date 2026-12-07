@@ -21,7 +21,8 @@ extension CountdownData {
         subtaskID: UUID,
         to targetEventID: UUID?,
         on targetDay: Day,
-        today: Day
+        today: Day,
+        limits: ContentLimits = .standard
     ) throws -> Countdown {
         guard targetDay >= today else { throw CountdownError.date }
         guard let sourceIndex = items.firstIndex(where: { $0.id == sourceEventID && $0.isAvailable(on: today) }) else {
@@ -32,6 +33,7 @@ extension CountdownData {
         }
         let subtask = items[sourceIndex].subtasks[subtaskIndex]
         guard !subtask.isCompleted else { throw SubtaskTransferError.completedSubtask }
+        guard limits.subtasksPerItem > 0 else { throw CountdownError.subtaskCount(limit: limits.subtasksPerItem) }
         var updated = self
         let destination: Countdown
         if let targetEventID {
@@ -40,7 +42,9 @@ extension CountdownData {
                 throw CountdownError.eventNotFound
             }
             guard items[targetIndex].date == targetDay else { throw SubtaskTransferError.destinationChanged }
-            guard items[targetIndex].subtasks.count < Subtask.maximumCount else { throw CountdownError.subtaskCount }
+            guard items[targetIndex].subtasks.count < limits.subtasksPerItem else {
+                throw CountdownError.subtaskCount(limit: limits.subtasksPerItem)
+            }
             guard !items[targetIndex].subtasks.contains(where: { $0.id == subtaskID }) else {
                 throw SubtaskTransferError.destinationContainsSubtask
             }

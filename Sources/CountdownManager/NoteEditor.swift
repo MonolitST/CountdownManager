@@ -8,9 +8,12 @@ struct NoteEditor: NSViewRepresentable {
     let placeholder: String
     let label: String
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
 
     final class Coordinator {
         var lastFocusRequest = 0
+        var standardScrollBackground: NSColor?
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -22,10 +25,9 @@ struct NoteEditor: NSViewRepresentable {
         scroll.hasVerticalScroller = true
         scroll.autohidesScrollers = true
         scroll.drawsBackground = true
+        context.coordinator.standardScrollBackground = scroll.backgroundColor
         let editor = NoteTextView(frame: NSRect(origin: .zero, size: scroll.contentSize))
         editor.font = .systemFont(ofSize: 13)
-        editor.textColor = .textColor
-        editor.backgroundColor = .textBackgroundColor
         editor.isRichText = false
         editor.importsGraphics = false
         editor.allowsUndo = true
@@ -43,6 +45,18 @@ struct NoteEditor: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let editor = scroll.documentView as? NoteTextView else { return }
+        let contrast = palette.highContrast
+        let color = palette.native("note_editor.text", for: colorScheme, highContrast: contrast, fallback: .textColor)
+        if editor.textColor != color { editor.textColor = color }
+        let background = palette.native("note_editor.background", for: colorScheme, highContrast: contrast,
+                                        fallback: .textBackgroundColor)
+        if editor.backgroundColor != background { editor.backgroundColor = background }
+        scroll.backgroundColor = background == .textBackgroundColor
+            ? context.coordinator.standardScrollBackground ?? background : background
+        let placeholderColor = palette.native(
+            "note_editor.placeholder", for: colorScheme, highContrast: contrast, fallback: .placeholderTextColor
+        )
+        if editor.placeholderColor != placeholderColor { editor.placeholderColor = placeholderColor }
         editor.setAccessibilityLabel(label)
         if editor.placeholder != placeholder {
             editor.placeholder = placeholder
@@ -79,6 +93,9 @@ struct NoteEditor: NSViewRepresentable {
 
 final class NoteTextView: NSTextView {
     var placeholder = ""
+    var placeholderColor: NSColor = .placeholderTextColor {
+        didSet { needsDisplay = true }
+    }
     var onChange: ((String) -> Void)?
     private var marking = false
 
@@ -87,7 +104,7 @@ final class NoteTextView: NSTextView {
         if string.isEmpty {
             (placeholder as NSString).draw(
                 at: NSPoint(x: textContainerInset.width + 5, y: textContainerInset.height),
-                withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.placeholderTextColor]
+                withAttributes: [.font: font ?? NSFont.systemFont(ofSize: 13), .foregroundColor: placeholderColor]
             )
         }
     }

@@ -72,6 +72,7 @@ enum MoneyOperationPresentation {
 }
 
 struct MoneyPanelView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: MoneyStore
     let today: Day
     let canMutate: Bool
@@ -122,7 +123,7 @@ struct MoneyPanelView: View {
 
     private func summary(_ totals: MoneyTotals) -> some View {
         let highContrast = accessibilitySettings.prefersHighContrast
-        let accent = AuroraInstrument.accent(for: colorScheme, highContrast: highContrast)
+        let accent = palette.accent(for: colorScheme, highContrast: highContrast)
         let label = AppText.string("money.add")
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 4) {
@@ -131,7 +132,7 @@ struct MoneyPanelView: View {
                 Button(action: add) {
                     Image(systemName: "plus")
                         .frame(width: 31, height: 31)
-                        .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
+                        .foregroundStyle(palette.onAccent(for: colorScheme, highContrast: palette.highContrast))
                         .background(accent, in: RoundedRectangle(cornerRadius: AuroraInstrument.controlCornerRadius))
                         .frame(width: 44, height: 44)
                         .contentShape(Rectangle())
@@ -151,17 +152,17 @@ struct MoneyPanelView: View {
                             identifier: "panel.money.spent", flexible: true)
                 MoneyMetric(label: AppText.string("money.receivedToday"), amount: totals.income,
                             color: totals.income > 0
-                                ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast) : nil,
+                                ? palette.incomeInk(for: colorScheme, highContrast: highContrast) : nil,
                             identifier: "panel.money.received", flexible: true)
             }
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast),
+        .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast),
                     in: RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius)
-                .strokeBorder(AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast))
+                .strokeBorder(palette.stroke(for: colorScheme, highContrast: highContrast))
                 .allowsHitTesting(false)
         }
     }
@@ -176,7 +177,7 @@ struct MoneyPanelView: View {
                 Spacer(minLength: 0)
                 Button(AppText.string("money.openHistorical")) { openHistoricalDay(operation.day) }
                     .buttonStyle(.plain)
-                    .foregroundStyle(AuroraInstrument.accentInk(
+                    .foregroundStyle(palette.accentInk(
                         for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
                     ))
                     .accessibilityIdentifier("panel.money.historical.open")
@@ -185,7 +186,7 @@ struct MoneyPanelView: View {
             }
             .font(.system(size: 11))
             .padding(8)
-            .background(AuroraInstrument.accentSurface(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast),
+            .background(palette.accentSurface(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast),
                         in: RoundedRectangle(cornerRadius: 6))
         }
     }
@@ -250,6 +251,7 @@ enum MoneySearchScope: String, CaseIterable, Identifiable {
 }
 
 struct MoneyDesktopView<Guidance: View>: View {
+    @Environment(\.countdownPalette) private var palette
     private enum ChartMode: String, CaseIterable, Identifiable {
         case expenses, history
 
@@ -297,7 +299,7 @@ struct MoneyDesktopView<Guidance: View>: View {
     private var chartIsMonthly: Bool { period == .twelveMonths && chartMonth == nil }
     private var journalNeedsAttention: Bool { store.isLoading || store.isUnavailable }
     private var segmentedPickerTint: Color {
-        AuroraInstrument.accentInk(for: .light, highContrast: colorScheme == .light || accessibilitySettings.prefersHighContrast)
+        palette.selectedSegment(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
     }
 
     var body: some View {
@@ -311,7 +313,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                                             isEditing: editingBalance, focusPending: $balanceFocusPending, edit: editBalance)
                             .padding(.horizontal, 23)
                             .padding(.vertical, 10)
-                            .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+                            .background(palette.surface(for: colorScheme, elevated: false,
                                                                 highContrast: accessibilitySettings.prefersHighContrast))
                         Divider()
                     }
@@ -433,7 +435,7 @@ struct MoneyDesktopView<Guidance: View>: View {
             }
             Text(periodRange)
                 .font(.system(size: 12))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
         }
         let operations = store.operations.filter { start <= $0.day && $0.day <= today }
         periodTotals(MoneyTotals(operations))
@@ -487,7 +489,7 @@ struct MoneyDesktopView<Guidance: View>: View {
     }
 
     private func periodTotals(_ totals: MoneyTotals) -> some View {
-        let accent = AuroraInstrument.accentInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        let accent = palette.accentInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
         return ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 13) {
                 MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses, color: accent, large: true,
@@ -511,7 +513,7 @@ struct MoneyDesktopView<Guidance: View>: View {
 
     private func receivedMetric(_ amount: Int64, identifier: String, large: Bool = false) -> some View {
         let highContrast = accessibilitySettings.prefersHighContrast
-        let ink = amount > 0 ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast) : nil
+        let ink = amount > 0 ? palette.incomeInk(for: colorScheme, highContrast: highContrast) : nil
         return MoneyMetric(label: AppText.string("money.received"), amount: amount, color: ink, large: large,
                            identifier: identifier)
     }
@@ -534,13 +536,13 @@ struct MoneyDesktopView<Guidance: View>: View {
                         .accessibilityAddTraits(.isHeader)
                     Text(MoneyOperationPresentation.date(day, locale: locale))
                         .font(.caption)
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .accessibilityIdentifier("desktop.money.day.date")
                         .uiSmokeControl(id: "desktop.money.day.date", value: { MoneyOperationPresentation.date(day, locale: locale) })
                     if chartMode == .expenses && day < start {
                         Text(AppText.string("money.outsidePeriod"))
                             .font(.caption)
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     }
                 }
                 ViewThatFits(in: .horizontal) {
@@ -565,7 +567,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                         let count = rows.count.formatted(.number.locale(locale))
                         Text(count)
                             .font(.caption)
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                             .accessibilityLabel(MoneyOperationPresentation.countLabel(rows.count, locale: locale))
                             .accessibilityIdentifier("desktop.money.day.operation-count")
                             .uiSmokeControl(id: "desktop.money.day.operation-count", value: { count })
@@ -578,7 +580,7 @@ struct MoneyDesktopView<Guidance: View>: View {
             .padding(17)
             .frame(maxHeight: .infinity, alignment: .topLeading)
         }
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast))
+        .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast))
     }
 
     private var searchInspector: some View {
@@ -591,7 +593,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                     .accessibilityAddTraits(.isHeader)
                 Text(AppText.string("money.search.entireJournal"))
                     .font(.caption)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             searchScopePicker
             Divider()
@@ -600,7 +602,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         }
         .padding(17)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+        .background(palette.surface(for: colorScheme, elevated: false,
                                             highContrast: accessibilitySettings.prefersHighContrast))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.money.search.results")
@@ -646,14 +648,14 @@ struct MoneyDesktopView<Guidance: View>: View {
                     .uiSmokeControl(id: "desktop.money.history.inspector.title", value: { title })
                 Text(historyInspectorRange(month))
                     .font(.caption)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             Divider()
             MoneyHistorySummaryView(rows: rows)
         }
         .padding(17)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+        .background(palette.surface(for: colorScheme, elevated: false,
                                              highContrast: accessibilitySettings.prefersHighContrast))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.money.history.inspector")
@@ -675,7 +677,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         return HStack(spacing: 3) {
             Text(AppText.string("money.day"))
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
             Spacer(minLength: 3)
             moveDay(by: -1, label: AppText.string("money.previousDay"), id: "desktop.money.day.previous", symbol: "chevron.left")
             DatePicker(AppText.string("money.day"), selection: Binding(
@@ -804,6 +806,7 @@ struct MoneyDesktopView<Guidance: View>: View {
 }
 
 private struct MoneyBalanceHeading: View {
+    @Environment(\.countdownPalette) private var palette
     let amount: Decimal?
     let surface: AuroraSymbolAction.Surface
     let canEdit: Bool
@@ -822,7 +825,7 @@ private struct MoneyBalanceHeading: View {
         MoneyBalanceLayout {
             Text(AppText.string("money.balance.current"))
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .accessibilityAddTraits(.isHeader)
             if let amount {
                 let label = MoneyAmount.formatBalance(amount, locale: locale)
@@ -931,6 +934,7 @@ private struct MoneyBalanceLayout: Layout {
 }
 
 private struct MoneyBalanceActionStyle: ButtonStyle {
+    @Environment(\.countdownPalette) private var palette
     let isPrimary: Bool
     let isFocused: Bool
 
@@ -940,17 +944,23 @@ private struct MoneyBalanceActionStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         let highContrast = accessibilitySettings.prefersHighContrast
-        let accent = AuroraInstrument.accent(for: colorScheme, highContrast: highContrast)
-        let foreground = isPrimary ? (colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
-            : AuroraInstrument.secondaryInk(for: colorScheme)
+        let accent = palette.color("money.balance_button.background", for: colorScheme, highContrast: highContrast,
+                                   fallback: palette.accent(for: colorScheme, highContrast: highContrast))
+        let foreground = isPrimary ? palette.color(
+            "money.balance_button.text", for: colorScheme, highContrast: highContrast,
+            fallback: palette.onAccent(for: colorScheme, highContrast: highContrast)
+        )
+            : palette.secondaryInk(for: colorScheme)
         let background = if isPrimary {
-            if configuration.isPressed && colorScheme == .light {
-                AuroraInstrument.accentInk(for: colorScheme, highContrast: highContrast)
+            if configuration.isPressed {
+                palette.color("money.balance_button.pressed_background", for: colorScheme, highContrast: highContrast,
+                              fallback: colorScheme == .light ? palette.accentInk(for: colorScheme, highContrast: highContrast)
+                                                              : accent.opacity(0.78))
             } else {
-                accent.opacity(configuration.isPressed ? 0.78 : 1)
+                accent
             }
         } else if configuration.isPressed {
-            AuroraInstrument.accentSurface(for: colorScheme, highContrast: highContrast)
+            palette.accentSurface(for: colorScheme, highContrast: highContrast)
         } else {
             Color.clear
         }
@@ -962,7 +972,7 @@ private struct MoneyBalanceActionStyle: ButtonStyle {
             .background(background, in: shape)
             .overlay {
                 if isFocused && isEnabled {
-                    let color = isPrimary ? foreground : AuroraInstrument.accentInk(for: colorScheme, highContrast: highContrast)
+                    let color = isPrimary ? foreground : palette.accentInk(for: colorScheme, highContrast: highContrast)
                     shape.strokeBorder(color, lineWidth: highContrast ? 2 : 1)
                         .padding(isPrimary ? 2 : 0)
                         .allowsHitTesting(false)
@@ -970,11 +980,13 @@ private struct MoneyBalanceActionStyle: ButtonStyle {
             }
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
-            .opacity(isEnabled ? 1 : 0.55)
+            .opacity(isEnabled ? 1 : palette.opacity("money.balance_button.disabled_opacity", for: colorScheme,
+                                                    highContrast: highContrast, fallback: 0.55))
     }
 }
 
 private struct MoneyMetric: View {
+    @Environment(\.countdownPalette) private var palette
     let label: String
     let amount: Int64
     var color: Color?
@@ -990,11 +1002,11 @@ private struct MoneyMetric: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
             Text(text)
                 .font(large ? .custom("Georgia", size: 26) : .system(size: 16, weight: .semibold))
                 .monospacedDigit()
-                .foregroundStyle(color ?? AuroraInstrument.ink(for: colorScheme))
+                .foregroundStyle(color ?? palette.ink(for: colorScheme))
                 .lineLimit(flexible ? 1 : nil)
                 .minimumScaleFactor(flexible ? 0.65 : 1)
                 .fixedSize(horizontal: !flexible, vertical: true)
@@ -1021,6 +1033,7 @@ private struct MoneyHistoryDaySummary: Identifiable {
 }
 
 private struct MoneyHistorySummaryView: View {
+    @Environment(\.countdownPalette) private var palette
     let rows: [MoneyHistoryDaySummary]
 
     @Environment(\.locale) private var locale
@@ -1032,7 +1045,7 @@ private struct MoneyHistorySummaryView: View {
             if rows.isEmpty {
                 Text(AppText.string("money.history.emptyMonth"))
                     .font(.caption)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
@@ -1059,8 +1072,8 @@ private struct MoneyHistorySummaryView: View {
         let id = "desktop.money.history.day.\(MoneyChartPoint.key(row.day))"
         let date = MoneyOperationPresentation.date(row.day, locale: locale, includeYear: false)
         let highContrast = accessibilitySettings.prefersHighContrast
-        let expense = AuroraInstrument.accentInk(for: colorScheme, highContrast: highContrast)
-        let income = MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast)
+        let expense = palette.accentInk(for: colorScheme, highContrast: highContrast)
+        let income = palette.incomeInk(for: colorScheme, highContrast: highContrast)
         return columns {
             Text(date)
                 .font(.system(size: 12, weight: .semibold))
@@ -1085,7 +1098,7 @@ private struct MoneyHistorySummaryView: View {
     private func columnHeading(_ key: String, alignment: Alignment) -> some View {
         Text(AppText.string(key))
             .font(.system(size: 11, weight: .medium))
-            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .foregroundStyle(palette.secondaryInk(for: colorScheme))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: alignment)
             .accessibilityAddTraits(.isHeader)
@@ -1097,7 +1110,7 @@ private struct MoneyHistorySummaryView: View {
         return Text(wrapped)
             .font(.system(size: 12, weight: .semibold))
             .monospacedDigit()
-            .foregroundStyle(amount == 0 ? AuroraInstrument.secondaryInk(for: colorScheme) : color)
+            .foregroundStyle(amount == 0 ? palette.secondaryInk(for: colorScheme) : color)
             .multilineTextAlignment(.trailing)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(AppText.string(label))
@@ -1109,6 +1122,7 @@ private struct MoneyHistorySummaryView: View {
 }
 
 private struct MoneyOperationList: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: MoneyStore
     let operations: [MoneyOperation]
     let surface: AuroraSymbolAction.Surface
@@ -1176,7 +1190,7 @@ private struct MoneyOperationList: View {
         let id = "\(controlPrefix).empty"
         return Text(message)
             .font(.caption)
-            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .foregroundStyle(palette.secondaryInk(for: colorScheme))
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 4)
             .focusable()
@@ -1248,13 +1262,13 @@ private struct MoneyOperationList: View {
             if !operation.note.isEmpty {
                 Text(MoneyOperationPresentation.kind(operation.kind))
                     .font(.system(size: 11))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             if let date {
                 let dateID = "\(controlPrefix).date.\(operation.id.uuidString)"
                 Text(date)
                     .font(.caption)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(dateID)
                     .uiSmokeControl(id: dateID, value: { date })
@@ -1265,8 +1279,11 @@ private struct MoneyOperationList: View {
     }
 
     private func rowAmount(_ amount: String, kind: MoneyOperation.Kind) -> some View {
+        let contrast = accessibilitySettings.prefersHighContrast
         let ink = kind == .income
-            ? MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast) : .primary
+            ? palette.color("money.operation_text.income", for: colorScheme, highContrast: contrast,
+                            fallback: palette.incomeInk(for: colorScheme, highContrast: contrast))
+            : palette.color("money.operation_text.expense", for: colorScheme, highContrast: contrast, fallback: .primary)
         return Text(amount)
             .font(.system(size: 13, weight: .semibold))
             .monospacedDigit()
@@ -1357,6 +1374,7 @@ struct MoneyDeletionPrompt: View {
 }
 
 private struct MoneyJournalStatus: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: MoneyStore
     @Environment(\.colorScheme) private var colorScheme
 
@@ -1371,7 +1389,7 @@ private struct MoneyJournalStatus: View {
                     .font(.custom("Georgia", size: 22))
                     .accessibilityAddTraits(.isHeader)
                 Text(error)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(AppText.string("money.retry")) {
@@ -1386,6 +1404,8 @@ private struct MoneyJournalStatus: View {
 }
 
 private struct MoneyWriteError: View {
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var store: MoneyStore
 
     var body: some View {
@@ -1393,7 +1413,7 @@ private struct MoneyWriteError: View {
             HStack {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(Color(nsColor: .systemRed))
+                    .foregroundStyle(palette.destructive(for: colorScheme, highContrast: palette.highContrast))
                     .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 Button(AppText.string("common.ok"), action: store.clearError)

@@ -2,7 +2,7 @@ import Foundation
 
 /// A user-entered web address. Drafts may be incomplete; persistence validates the collection.
 public struct EventLink: Identifiable, Codable, Equatable {
-    public static let maximumCount = 10
+    public static let maximumCount = ContentLimits.standard.linksPerItem
     public let id: UUID
     public var name: String
     public var address: String
@@ -35,19 +35,23 @@ public struct EventLink: Identifiable, Codable, Equatable {
                   address: address.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
-    public static func validate(_ links: [EventLink]) throws {
-        guard links.count <= maximumCount else { throw EventLinkError.limit }
+    public static func validate(_ links: [EventLink], limits: ContentLimits = .standard) throws {
+        guard links.count <= limits.linksPerItem else { throw EventLinkError.limit(maximum: limits.linksPerItem) }
+        try validateStoredLinks(links)
+    }
+
+    package static func validateStoredLinks(_ links: [EventLink]) throws {
         guard Set(links.map(\.id)).count == links.count else { throw EventLinkError.duplicateIdentity }
         guard links.allSatisfy({ $0.url != nil }) else { throw EventLinkError.address }
     }
 }
 
 public enum EventLinkError: LocalizedError {
-    case limit, address, duplicateIdentity
+    case limit(maximum: Int), address, duplicateIdentity
 
     public var errorDescription: String? {
         switch self {
-        case .limit: AppText.string("link.error.limit")
+        case .limit(let maximum): AppText.string("link.error.limit", String(maximum))
         case .address: AppText.string("link.error.invalidAddress")
         case .duplicateIdentity: AppText.string("link.error.duplicateIdentity")
         }

@@ -56,6 +56,7 @@ package struct MoneyMonthlyReport: Sendable {
 
 @MainActor
 struct MoneyReportView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: MoneyStore
     let today: Day
     let close: () -> Void
@@ -99,17 +100,17 @@ struct MoneyReportView: View {
                 .disabled(isSaving)
                 Text(AppText.string("money.report.summary", report.rangeLabel(locale: locale),
                                     MoneyOperationPresentation.countLabel(report.operations.count, locale: locale)))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 if report.operations.isEmpty, !store.isLoading, !store.isUnavailable {
                     Text(AppText.string("money.report.empty"))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 }
                 if saveFailed {
                     Text(AppText.string("money.report.failed"))
-                        .foregroundStyle(.red)
+                        .foregroundStyle(palette.error(for: colorScheme, highContrast: palette.highContrast))
                         .accessibilityIdentifier("money.report.error")
                 } else if store.isUnavailable, let error = store.error {
-                    Text(error).foregroundStyle(.red)
+                    Text(error).foregroundStyle(palette.error(for: colorScheme, highContrast: palette.highContrast))
                 }
             }
             .padding(16)

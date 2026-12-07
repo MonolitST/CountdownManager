@@ -33,6 +33,7 @@ final class MoneyHandoff {
 }
 
 struct PlannerSectionPicker: View {
+    @Environment(\.countdownPalette) private var palette
     @Binding var selection: PlannerSection
     let surface: String
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -46,7 +47,7 @@ struct PlannerSectionPicker: View {
         }
         .pickerStyle(.segmented)
         // AppKit uses a white title on the selected tinted segment in both appearances.
-        .tint(AuroraInstrument.accentInk(for: .light, highContrast: colorScheme == .light || accessibilitySettings.prefersHighContrast))
+        .tint(palette.selectedSegment(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
         .labelsHidden()
         .frame(width: 236)
         .accessibilityLabel(AppText.string("record.section.label"))
@@ -69,6 +70,7 @@ func recordCountLabel(_ count: Int) -> String {
 }
 
 struct ManagerView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: Store
     @ObservedObject var updates: ApplicationUpdates
     @ObservedObject var editorSession: EventEditorSession
@@ -174,10 +176,10 @@ struct ManagerView: View {
                     Button(AppText.string("common.ok")) { store.error = nil }
                 }
                 .padding(10)
-                .background(Color.red.opacity(0.1), in: RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius))
+                .background(palette.materialErrorBackground(for: colorScheme), in: RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius))
                 .overlay(
                     RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius)
-                        .stroke(Color.red.opacity(0.45), lineWidth: 1)
+                        .stroke(palette.materialErrorBorder(for: colorScheme), lineWidth: 1)
                 )
                 .padding([.horizontal, .top], 10)
                 .accessibilityIdentifier("application.error")
@@ -273,7 +275,7 @@ struct ManagerView: View {
         .frame(width: 390)
         .frame(maxHeight: .infinity)
         .background(AuroraPanelCanvas())
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+        .foregroundStyle(palette.ink(for: colorScheme))
         .tint(plannerAccent)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("root.window")
@@ -319,7 +321,7 @@ struct ManagerView: View {
             HStack {
                 Text(todayLabel)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .lineLimit(1)
                     .accessibilityIdentifier("header.today")
                     .uiSmokeControl(id: "header.today", value: { todayLabel })
@@ -423,7 +425,7 @@ struct ManagerView: View {
         } else if store.records.isEmpty {
             Text(AppText.string("record.unavailable"))
                 .font(.system(size: 12))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
@@ -483,7 +485,7 @@ struct ManagerView: View {
                 .tracking(-0.5)
             Text(AppText.string("record.empty.message"))
                 .font(.system(size: 12))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             emptyPrimaryAction(AppText.string("record.create"), id: "panel.record.create", symbol: "plus", action: createRecord)
@@ -501,7 +503,7 @@ struct ManagerView: View {
         Button(action: action) {
             Image(systemName: "plus")
                 .frame(width: 31, height: 31)
-                .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
+                .foregroundStyle(palette.onAccent(for: colorScheme, highContrast: palette.highContrast))
                 .background(plannerAccent, in: RoundedRectangle(cornerRadius: 8))
         }
         .buttonStyle(.plain)
@@ -556,7 +558,7 @@ struct ManagerView: View {
             Text(EventUIStrings.emptyMessage)
                 .font(.system(size: 12))
                 .lineSpacing(3)
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .multilineTextAlignment(.center)
                 .padding(.bottom, 20)
             VStack(spacing: 8) {
@@ -594,7 +596,7 @@ struct ManagerView: View {
             .font(.system(size: 13, weight: .semibold))
             .frame(maxWidth: .infinity)
             .frame(height: 34)
-            .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
+            .foregroundStyle(palette.onAccent(for: colorScheme, highContrast: palette.highContrast))
             .background(plannerAccent, in: RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(.plain)
@@ -606,7 +608,7 @@ struct ManagerView: View {
         Button(action: action) {
             Text(title).font(.system(size: 12))
                 .frame(maxWidth: .infinity).frame(height: 32)
-                .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+                .background(palette.surface(for: colorScheme, elevated: false,
                                                     highContrast: accessibilitySettings.prefersHighContrast),
                             in: RoundedRectangle(cornerRadius: 6))
                 .overlay(RoundedRectangle(cornerRadius: 6).stroke(plannerRule, lineWidth: 1))
@@ -649,7 +651,7 @@ struct ManagerView: View {
     private var dayChoices: some View {
         VStack(spacing: 8) {
             HStack {
-                Text(EventUIStrings.createDay).font(.caption).foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                Text(EventUIStrings.createDay).font(.caption).foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .uiSmokeControl(id: "creation.day.label")
                 Spacer()
                 Button(AppText.string("calendar.today")) { createDay(preset: .today(store.today)) }
@@ -679,11 +681,11 @@ struct ManagerView: View {
     }
 
     private var plannerAccent: Color {
-        AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
     }
 
     private var plannerRule: Color {
-        AuroraInstrument.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        palette.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
     }
 
     private func row(_ item: Countdown, primaryID: UUID?) -> some View {
@@ -741,7 +743,7 @@ struct ManagerView: View {
                 Text(AppText.string("panel.mainEvent"))
                     .accessibilityIdentifier("event.featured.label.\(item.id.uuidString)")
                     .font(.system(size: 10.5))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 Spacer()
                 eventActions(item, presentation: presentation)
             }
@@ -763,11 +765,11 @@ struct ManagerView: View {
             Text(presentation.remainingLabel)
                 .font(.custom("Georgia", size: 21))
                 .foregroundStyle(presentation.isToday
-                    ? AuroraInstrument.todayColor(
+                    ? palette.todayColor(
                         for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
                     )
-                    : presentation.isPast ? AuroraInstrument.secondaryInk(for: colorScheme)
-                    : AuroraInstrument.accentInk(
+                    : presentation.isPast ? palette.secondaryInk(for: colorScheme)
+                    : palette.accentInk(
                         for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
                     ))
                 .accessibilityIdentifier(presentation.isToday ? "event.today" : "event.remaining")
@@ -804,10 +806,10 @@ struct ManagerView: View {
                                 Text("·").accessibilityHidden(true)
                                 Text(presentation.remainingLabel)
                                     .foregroundStyle(presentation.isToday
-                                        ? AuroraInstrument.todayColor(
+                                        ? palette.todayColor(
                                             for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
                                         )
-                                        : AuroraInstrument.secondaryInk(for: colorScheme))
+                                        : palette.secondaryInk(for: colorScheme))
                                     .accessibilityIdentifier(presentation.isToday ? "event.today" : "event.remaining")
                                     .uiSmokeControl(id: "event.relative.\(item.id.uuidString)", value: { presentation.remainingLabel })
                                 if wraps, item.showsWeather, weather.forecast(for: item.date) != nil {
@@ -816,7 +818,7 @@ struct ManagerView: View {
                                 }
                             }
                             .font(.system(size: 11))
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                             .lineLimit(1)
                             .frame(height: 14, alignment: .leading)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -855,7 +857,7 @@ struct ManagerView: View {
             }
         }
         .font(.system(size: 11))
-        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+        .foregroundStyle(palette.secondaryInk(for: colorScheme))
         .lineLimit(1)
     }
 
@@ -865,7 +867,7 @@ struct ManagerView: View {
             (Text(Image(systemName: forecast.symbolName)) + Text(" " + forecast.temperatureLabel))
             .monospacedDigit()
             .font(.system(size: 11))
-            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .foregroundStyle(palette.secondaryInk(for: colorScheme))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(forecast.accessibilityDescription)
             .accessibilityIdentifier("event.weather.\(item.id.uuidString)")
@@ -879,7 +881,7 @@ struct ManagerView: View {
         if let itemNote, !itemNote.isEmpty {
             Text(itemNote)
                 .font(.system(size: 12))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier(controlPrefix)
@@ -951,7 +953,7 @@ struct ManagerView: View {
         HStack(spacing: 8) {
             Label(AppText.string("panel.localStorage"), systemImage: "lock")
                 .font(.system(size: 10))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
             Spacer()
             if onboarding.isAvailable {
                 Button(action: openOnboardingHelp) {
@@ -1299,6 +1301,7 @@ private extension SavedMaterialOwnerID {
 }
 
 private struct PlannerCardSurface: ViewModifier {
+    @Environment(\.countdownPalette) private var palette
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -1307,10 +1310,10 @@ private struct PlannerCardSurface: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius)
         content
             .padding(12)
-            .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast), in: shape)
+            .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast), in: shape)
             .overlay {
                 if highContrast {
-                    shape.stroke(AuroraInstrument.stroke(for: colorScheme, highContrast: true), lineWidth: 1)
+                    shape.stroke(palette.stroke(for: colorScheme, highContrast: true), lineWidth: 1)
                         .allowsHitTesting(false)
                 }
             }
@@ -1318,6 +1321,7 @@ private struct PlannerCardSurface: ViewModifier {
 }
 
 struct PlannerCalendarDateTile: View {
+    @Environment(\.countdownPalette) private var palette
     let monthControlID: String
     let day: Day
     let isFeatured: Bool
@@ -1327,42 +1331,40 @@ struct PlannerCalendarDateTile: View {
     var body: some View {
         let presentation = CalendarDateTilePresentation(day: day)
         let shape = RoundedRectangle(cornerRadius: isFeatured ? 5 : 4)
+        let contrast = accessibilitySettings.prefersHighContrast
         VStack(spacing: 0) {
             Text(presentation.monthLabel)
                 .font(.system(size: isFeatured ? 10 : 9, weight: .semibold))
                 .tracking(isFeatured ? 0.7 : 0.5)
-                .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
+                .foregroundStyle(palette.color("calendar.month.text", for: colorScheme, highContrast: contrast,
+                                               fallback: palette.onAccent(for: colorScheme, highContrast: contrast)))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, isFeatured ? 3 : 2)
-                .background(AuroraInstrument.accent(
-                    for: colorScheme,
-                    highContrast: accessibilitySettings.prefersHighContrast
-                ))
+                .background(palette.color("calendar.month.background", for: colorScheme, highContrast: contrast,
+                                          fallback: palette.accent(for: colorScheme, highContrast: contrast)))
                 .uiSmokeControl(id: monthControlID)
             Text(presentation.dayLabel)
                 .font(.custom("Georgia", size: isFeatured ? 32 : 25))
                 .tracking(-0.5)
-                .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                .foregroundStyle(palette.color("calendar.day.text", for: colorScheme, highContrast: contrast,
+                                               fallback: palette.ink(for: colorScheme)))
                 .frame(maxWidth: .infinity)
                 .padding(.top, 2)
                 .padding(.bottom, isFeatured ? 4 : 3)
         }
         .frame(width: isFeatured ? 54 : 42, height: isFeatured ? 65 : 51, alignment: .top)
-        .background(AuroraInstrument.surface(
-            for: colorScheme,
-            elevated: false,
-            highContrast: accessibilitySettings.prefersHighContrast
-        ))
+        .background(palette.color("calendar.day.background", for: colorScheme, highContrast: contrast,
+                                  fallback: palette.surface(for: colorScheme, elevated: false, highContrast: contrast)))
         .clipShape(shape)
-        .overlay(shape.strokeBorder(AuroraInstrument.stroke(
-            for: colorScheme,
-            highContrast: accessibilitySettings.prefersHighContrast
-        ), lineWidth: 1))
+        .overlay(shape.strokeBorder(palette.color("calendar.day.border", for: colorScheme, highContrast: contrast,
+                                                 fallback: palette.stroke(for: colorScheme, highContrast: contrast)),
+                                    lineWidth: 1))
         .rotationEffect(.degrees(isFeatured ? 3 : 2))
     }
 }
 
 private struct SubtaskChecklistView: View {
+    @Environment(\.countdownPalette) private var palette
     enum Owner {
         case event(Countdown)
         case record(UndatedRecord)
@@ -1432,7 +1434,7 @@ private struct SubtaskChecklistView: View {
                         .accessibilityHidden(true)
                     Text(AppText.string("subtask.heading"))
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                        .foregroundStyle(palette.ink(for: colorScheme))
                         .uiSmokeControl(id: "panel.subtasks.heading.\(owner.id.uuidString)")
                     Spacer()
                     HStack(spacing: 4) {
@@ -1446,11 +1448,11 @@ private struct SubtaskChecklistView: View {
                             .monospacedDigit()
                     }
                     .foregroundStyle(allCompleted
-                        ? AuroraInstrument.todayColor(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
-                        : AuroraInstrument.secondaryInk(for: colorScheme))
+                        ? palette.todayColor(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+                        : palette.secondaryInk(for: colorScheme))
                     .uiSmokeControl(id: "subtasks.progress.\(owner.id.uuidString)", value: { completionLabel })
                 }
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .font(.system(size: 11))
                 .frame(minHeight: 22)
                 .contentShape(Rectangle())
@@ -1537,7 +1539,7 @@ private struct SubtaskChecklistView: View {
                         .truncationMode(.tail)
                         .strikethrough(subtask.isCompleted)
                         .foregroundStyle(subtask.isCompleted
-                            ? AuroraInstrument.secondaryInk(for: colorScheme) : AuroraInstrument.ink(for: colorScheme))
+                            ? palette.secondaryInk(for: colorScheme) : palette.ink(for: colorScheme))
                         .help(subtask.text)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.vertical, 6)
@@ -1547,8 +1549,8 @@ private struct SubtaskChecklistView: View {
                 .modifier(interaction ?? .disabled)
                 .disabled(!canToggleSubtask)
                 .tint(subtask.isCompleted
-                    ? AuroraInstrument.completedCheck(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
-                    : AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+                    ? palette.completedCheck(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+                    : palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
                 .accessibilityLabel("\(subtask.isCompleted ? AppText.string("subtask.markIncomplete") : AppText.string("subtask.markComplete")): \(subtask.text)")
                 .accessibilityIdentifier("subtask.toggle.\(subtask.id.uuidString)")
                 .accessibilityHint(tip == nil ? "" : OnboardingHintKind.checklist.message)
@@ -1628,6 +1630,7 @@ private struct SubtaskChecklistView: View {
 }
 
 struct EditorView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: Store
     private enum Mode {
         case event(didSave: (Countdown) -> Void)
@@ -1767,6 +1770,20 @@ struct EditorView: View {
     private var savedEvent: Countdown? {
         item.flatMap { original in store.active.first { $0.id == original.id } }
     }
+    private var savedCopySource: Countdown? {
+        copySource.flatMap { original in store.active.first { $0.id == original.id } }
+    }
+    private var savedRecord: UndatedRecord? {
+        originalRecord.flatMap { original in store.records.first { $0.id == original.id } }
+    }
+    private var savedContent: EditableItemContent? {
+        savedRecord?.editableContent ?? (savedCopySource ?? savedEvent)?.editableContent
+    }
+    private func savedSubtaskLength(_ subtask: Subtask) -> Int {
+        guard let savedContent else { return 0 }
+        let id = draft.copyInheritance == nil ? subtask.id : draft.copyInheritance?.originalSubtaskID(for: subtask.id)
+        return savedContent.subtasks.first { $0.id == id }?.text.count ?? 0
+    }
     private var retainedDate: Day? {
         savedEvent.flatMap { $0.keepsAfterDate ? $0.date : nil }
     }
@@ -1782,7 +1799,9 @@ struct EditorView: View {
         guard !isUnavailable else { return false }
         if isRecord {
             return editorContentCanSave(title: draft.title, noteIsAllowed: noteIsAllowed,
-                                        subtasks: draft.subtasks, links: draft.links)
+                                        content: EditableItemContent(subtasks: draft.subtasks, links: draft.links,
+                                                                     attachments: draft.attachments),
+                                        savedContent: savedContent, limits: store.limits)
         }
         return editorCanSave(
             title: draft.title,
@@ -1791,18 +1810,23 @@ struct EditorView: View {
             emoji: draft.emoji,
             subtasks: draft.subtasks,
             links: draft.links,
+            attachments: draft.attachments,
             today: store.today,
             savedNote: savedNote,
-            savedDate: retainedDate
+            savedDate: retainedDate,
+            savedContent: savedContent,
+            inheritance: draft.copyInheritance,
+            limits: store.limits
         )
     }
 
     private var savedNote: String? {
-        (copySource ?? item).flatMap { original in store.active.first(where: { $0.id == original.id })?.note }
+        savedRecord?.note ?? (savedCopySource ?? savedEvent)?.note
     }
 
     private var noteIsAllowed: Bool {
-        isRecord ? UndatedRecord.isNoteAllowed(draft.note) : CountdownNote.isAllowed(draft.note, savedNote: savedNote)
+        isRecord ? UndatedRecord.isNoteAllowed(draft.note, savedNote: savedNote, limits: store.limits)
+            : CountdownNote.isAllowed(draft.note, savedNote: savedNote, limits: store.limits)
     }
 
     var body: some View {
@@ -1835,7 +1859,7 @@ struct EditorView: View {
                             Text(copySource != nil ? AppText.string("editor.copyDatePrompt")
                                  : isNewDay ? AppText.string("editor.newDayDatePrompt") : AppText.string("editor.eventDatePrompt"))
                                 .font(.caption)
-                                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         }
                         titleField
                         noteControls
@@ -1855,6 +1879,7 @@ struct EditorView: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Divider().padding(.bottom, 13)
                             EditorAttachmentSection(attachments: $draft.attachments,
+                                                    limit: store.limits.attachmentsPerItem,
                                                     keepsAfterDate: draft.keepsAfterDate,
                                                     isImporting: isImportingAttachments, add: addAttachments,
                                                     thumbnailURL: editorAttachmentURL,
@@ -1862,13 +1887,15 @@ struct EditorView: View {
                             Button(AppText.string("material.pasteText")) { beginTextComposition() }
                                 .buttonStyle(.borderless)
                                 .padding(.top, 10)
-                                .disabled(draft.attachments.count >= EventAttachment.maximumCount)
+                                .disabled(draft.attachments.count >= store.limits.attachmentsPerItem)
                                 .accessibilityIdentifier("editor.materials.paste")
                                 .uiSmokeControl(id: "editor.materials.paste", action: beginTextComposition)
                         }
                         VStack(alignment: .leading, spacing: 0) {
                             Divider().padding(.bottom, 13)
-                            EditorLinkSection(links: $draft.links)
+                            EditorLinkSection(links: $draft.links, limit: store.limits.linksPerItem,
+                                              isCopy: draft.copyInheritance != nil,
+                                              isReceivingMaterials: isImportingAttachments)
                         }
                     }
                     .padding(.top, 12)
@@ -1884,8 +1911,8 @@ struct EditorView: View {
             editorActions
         }
         .font(.system(size: 13))
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
-        .tint(AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+        .foregroundStyle(palette.ink(for: colorScheme))
+        .tint(palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(editorID)
         .uiSmokeControl(id: editorID)
@@ -1931,7 +1958,7 @@ struct EditorView: View {
             if isRecord {
                 Text(AppText.string("editor.name"))
                     .font(.system(size: 11))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             } else {
                 eventTitleMode
             }
@@ -1951,7 +1978,7 @@ struct EditorView: View {
         HStack(alignment: .firstTextBaseline) {
             Text(AppText.string("editor.name"))
                 .font(.system(size: 11))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .accessibilityIdentifier("editor.title.mode")
                 .accessibilityValue(draft.usesAutomaticTitle ? AppText.string("editor.autoTitle") : AppText.string("editor.customTitle"))
                 .uiSmokeControl(id: "editor.title.mode", value: { draft.usesAutomaticTitle ? "auto" : "custom" })
@@ -1959,7 +1986,7 @@ struct EditorView: View {
             if draft.usesAutomaticTitle {
                 Text(AppText.string("editor.byDate"))
                     .font(.system(size: 11))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             } else {
                 Button(AppText.string("editor.autoTitle"), action: useAutomaticTitle)
                     .buttonStyle(.borderless)
@@ -1978,12 +2005,12 @@ struct EditorView: View {
     private var noteControls: some View {
         let label = isRecord ? AppText.string("record.editor.noteLabel") : AppText.string("note.optional")
         let placeholder = isRecord ? AppText.string("record.editor.notePrompt") : AppText.string("note.prompt")
-        let maximumLength = isRecord ? UndatedRecord.maximumNoteLength : CountdownNote.maximumLength
+        let maximumLength = isRecord ? store.limits.recordDescriptionCharacters : store.limits.eventNoteCharacters
         let characterCount = "\(draft.note.count)/\(maximumLength)"
         return VStack(alignment: .leading, spacing: 6) {
             Text(label)
                 .font(.caption)
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
             NoteEditor(text: $draft.note, focusRequest: noteFocusRequest,
                        placeholder: placeholder, label: label)
                 .fixedSize(horizontal: false, vertical: true)
@@ -1993,12 +2020,12 @@ struct EditorView: View {
                 if (savedNote?.count ?? 0) > maximumLength {
                     Text(AppText.string("editor.legacyNote"))
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 }
                 Spacer(minLength: 4)
                 Text(characterCount)
                     .font(.caption2)
-                    .foregroundStyle(noteIsAllowed ? AuroraInstrument.secondaryInk(for: colorScheme) : .red)
+                    .foregroundStyle(noteIsAllowed ? palette.secondaryInk(for: colorScheme) : palette.error(for: colorScheme, highContrast: palette.highContrast))
                     .accessibilityIdentifier("editor.note.count")
                     .uiSmokeControl(id: "editor.note.count", value: { characterCount })
             }
@@ -2010,7 +2037,7 @@ struct EditorView: View {
             if let copySource, copySource.date < store.today {
                 Text(AppText.string("editor.copyPastDate"))
                     .font(.system(size: 10.5))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .accessibilityIdentifier("editor.copy.past-source")
                     .uiSmokeControl(id: "editor.copy.past-source")
             }
@@ -2026,10 +2053,10 @@ struct EditorView: View {
                 Text(dateHelp)
                     .font(.system(size: 10.5))
                     .foregroundStyle(validDate
-                        ? AuroraInstrument.warningInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast) : .red)
+                        ? palette.warningInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast) : palette.error(for: colorScheme, highContrast: palette.highContrast))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(8)
-                    .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+                    .background(palette.surface(for: colorScheme, elevated: false,
                                                         highContrast: accessibilitySettings.prefersHighContrast),
                                 in: RoundedRectangle(cornerRadius: 5))
                     .accessibilityIdentifier("editor.date.help")
@@ -2060,7 +2087,7 @@ struct EditorView: View {
                      ? AppText.string("editor.retainedNotice")
                      : AppText.string("editor.expiryNotice"))
                     .font(.system(size: 10.5))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 18)
             }
@@ -2075,7 +2102,7 @@ struct EditorView: View {
             if isUnavailable {
                 Text(unavailableMessage)
                     .font(.caption)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .padding(.horizontal, 16)
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("editor.unavailable")
@@ -2096,7 +2123,7 @@ struct EditorView: View {
                             .frame(minHeight: 28)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .deletionConfirmationFocus(
                         $deletionFocus, equals: .trigger, showsEffect: $showsDeletionFocusEffect, activate: requestDeletion
                     )
@@ -2208,18 +2235,22 @@ struct EditorView: View {
 
     private func editorSubtasks(scrollProxy: ScrollViewProxy) -> some View {
         let displayedSubtasks = checklistDisplayOrder(draft.subtasks)
+        let limit = store.limits.subtasksPerItem
+        let canAdd = draft.subtasks.count < limit
         return VStack(alignment: .leading, spacing: 7) {
             HStack {
                 Text(AppText.string("subtask.heading")).font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                    .foregroundStyle(palette.ink(for: colorScheme))
                     .uiSmokeControl(id: "editor.subtasks.heading")
                 Spacer()
-                Text("\(draft.subtasks.count)/\(Subtask.maximumCount)").font(.caption2).foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                Text("\(draft.subtasks.count)/\(limit)").font(.caption2).foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             ForEach(displayedSubtasks) { subtask in
                 EditorSubtaskRow(
                     draft: $draft,
                     subtask: subtask,
+                    characterLimit: store.limits.subtaskTextCharacters,
+                    savedLength: savedSubtaskLength(subtask),
                     focusedField: $focusedField,
                     focusField: focus,
                     deleteRow: removeSubtask
@@ -2228,14 +2259,14 @@ struct EditorView: View {
                 .transition(accessibilitySettings.prefersReducedMotion ? .identity : .opacity)
             }
             Group {
-                if draft.subtasks.count < Subtask.maximumCount {
+                if canAdd {
                     Button { addSubtask(scrollProxy: scrollProxy) } label: {
                         Label(AppText.string("subtask.add"), systemImage: "plus")
                             .font(.system(size: 12))
                             .frame(minHeight: 26)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(AuroraInstrument.accentInk(
+                    .foregroundStyle(palette.accentInk(
                         for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
                     ))
                     .accessibilityLabel(AppText.string("subtask.add"))
@@ -2246,9 +2277,9 @@ struct EditorView: View {
                     )
                 }
             }
-            .disabled(draft.subtasks.count >= Subtask.maximumCount)
-            .allowsHitTesting(draft.subtasks.count < Subtask.maximumCount)
-            .accessibilityHidden(draft.subtasks.count >= Subtask.maximumCount)
+            .disabled(!canAdd)
+            .allowsHitTesting(canAdd)
+            .accessibilityHidden(!canAdd)
         }
         .animation(editorSubtaskAnimation, value: displayedSubtasks.map(\.id))
         .transaction { transaction in
@@ -2284,7 +2315,7 @@ struct EditorView: View {
                     Text(draft.emoji.isEmpty ? AppText.string("icon.none") : draft.emoji)
                         .font(.system(size: draft.emoji.isEmpty ? 11 : 22))
                         .foregroundStyle(draft.emoji.isEmpty
-                            ? AuroraInstrument.secondaryInk(for: colorScheme) : AuroraInstrument.ink(for: colorScheme))
+                            ? palette.secondaryInk(for: colorScheme) : palette.ink(for: colorScheme))
                         .frame(height: 28, alignment: .leading)
                         .id(draft.emoji)
                         .transition(.opacity)
@@ -2300,7 +2331,7 @@ struct EditorView: View {
                 .overlay(alignment: .trailing) {
                     Image(systemName: "chevron.down")
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .rotationEffect(.degrees(emojiPicker.isOpen ? 180 : 0))
                         .animation(emojiPickerAnimation, value: emojiPicker.isOpen)
                         .padding(.trailing, 10)
@@ -2325,7 +2356,7 @@ struct EditorView: View {
                 Button(action: clearEmoji) {
                     Image(systemName: "xmark")
                         .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
@@ -2337,14 +2368,14 @@ struct EditorView: View {
                 .uiSmokeControl(id: "editor.emoji.none", action: clearEmoji)
             }
         }
-        .background(AuroraInstrument.canvas(for: colorScheme),
+        .background(palette.canvas(for: colorScheme),
                     in: RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius)
                 .stroke(
                     focusedField == .emoji
-                        ? AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
-                        : AuroraInstrument.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast),
+                        ? palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+                        : palette.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast),
                     lineWidth: focusedField == .emoji ? 2 : 1
                 )
                 .allowsHitTesting(false)
@@ -2374,7 +2405,7 @@ struct EditorView: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .accessibilityLabel(AppText.string("icon.all"))
                         .accessibilityIdentifier("editor.emoji.more")
                         .uiSmokeControl(id: "editor.emoji.more", action: showEmojiCatalog, value: { "collapsed" })
@@ -2396,10 +2427,10 @@ struct EditorView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AuroraInstrument.canvas(for: colorScheme),
+        .background(palette.canvas(for: colorScheme),
                     in: RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius))
         .overlay(RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius)
-            .stroke(AuroraInstrument.stroke(
+            .stroke(palette.stroke(
                 for: colorScheme,
                 highContrast: accessibilitySettings.prefersHighContrast
             ), lineWidth: 1)
@@ -2449,7 +2480,7 @@ struct EditorView: View {
             Text(Self.emojiPageTitles[emojiPage])
                 .font(.caption)
                 .fontWeight(.medium)
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .frame(width: Self.emojiPageWidth, alignment: .center)
                 .accessibilityIdentifier("editor.emoji.category")
                 .uiSmokeControl(
@@ -2506,7 +2537,11 @@ struct EditorView: View {
                         setEmojiPage(page)
                     } label: {
                         Circle()
-                            .fill(page == emojiPage ? Color.primary : Color.secondary.opacity(0.35))
+                            .fill(page == emojiPage
+                                  ? palette.color("emoji.page_selected", for: colorScheme, highContrast: palette.highContrast,
+                                                  fallback: palette.nativePrimary(for: colorScheme))
+                                  : palette.color("emoji.page_unselected", for: colorScheme, highContrast: palette.highContrast,
+                                                  fallback: palette.nativeSecondary(for: colorScheme).opacity(0.35)))
                             .frame(width: 6, height: 6)
                             .frame(width: 28, height: 28)
                             .contentShape(Rectangle())
@@ -2572,7 +2607,7 @@ struct EditorView: View {
             if draft.emoji == symbol {
                 RoundedRectangle(cornerRadius: AuroraInstrument.emojiCornerRadius)
                     .stroke(
-                        AuroraInstrument.accentBorder(
+                        palette.accentBorder(
                             for: colorScheme,
                             highContrast: accessibilitySettings.prefersHighContrast
                         ),
@@ -2592,10 +2627,10 @@ struct EditorView: View {
 
     private func emojiSelectionBackground(isSelected: Bool) -> some View {
         RoundedRectangle(cornerRadius: AuroraInstrument.emojiCornerRadius)
-            .fill(isSelected ? AuroraInstrument.accentSurface(
+            .fill(isSelected ? palette.accentSurface(
                 for: colorScheme,
                 highContrast: accessibilitySettings.prefersHighContrast
-            ) : AuroraInstrument.stroke(for: colorScheme, highContrast: false).opacity(0.2))
+            ) : palette.stroke(for: colorScheme, highContrast: false).opacity(0.2))
     }
 
     private func emojiPageIdentifier(page: Int, row: Int, column: Int, symbol: String) -> String {
@@ -2669,7 +2704,7 @@ struct EditorView: View {
     }
 
     private func addSubtask(scrollProxy: ScrollViewProxy) {
-        let result = withAnimation(editorSubtaskAnimation) { draft.addSubtask() }
+        let result = withAnimation(editorSubtaskAnimation) { draft.addSubtask(limits: store.limits) }
         guard let target = result, case let .subtask(id) = target else { return }
         Task { @MainActor in
             await Task.yield()
@@ -2724,13 +2759,13 @@ struct EditorView: View {
 
     private func beginTextComposition() {
         guard !isSaving, !isImportingAttachments, !isUnavailable, composingText == nil,
-              draft.attachments.count < EventAttachment.maximumCount else { return }
+              draft.attachments.count < store.limits.attachmentsPerItem else { return }
         composingText = NSPasteboard.general.string(forType: .string) ?? ""
     }
 
     private func addTextToDraft(_ text: TextAttachment) async -> Bool {
         guard !isSaving, !isImportingAttachments, !isUnavailable,
-              draft.attachments.count < EventAttachment.maximumCount else { return false }
+              draft.attachments.count < store.limits.attachmentsPerItem else { return false }
         isImportingAttachments = true
         defer { isImportingAttachments = false }
         guard await attachmentSession.prepare(in: store),
@@ -2743,8 +2778,15 @@ struct EditorView: View {
 
     private func receiveMaterials(_ materials: EventMaterials) {
         guard !isSaving, !isImportingAttachments, !isUnavailable, !confirmingDeletion, composingText == nil else { return }
-        if let text = materials.text { composingText = text; return }
-        do { try materials.validateCapacity(attachments: draft.attachments, existingLinks: draft.links) }
+        if let text = materials.text {
+            guard draft.attachments.count < store.limits.attachmentsPerItem else {
+                store.error = AppText.string("store.attachmentLimit", String(store.limits.attachmentsPerItem))
+                return
+            }
+            composingText = text
+            return
+        }
+        do { try materials.validateCapacity(attachments: draft.attachments, existingLinks: draft.links, limits: store.limits) }
         catch { store.error = error.localizedDescription; return }
         if materials.files.isEmpty { draft.links += materials.links; return }
         isImportingAttachments = true
@@ -2758,7 +2800,7 @@ struct EditorView: View {
 
     private func addAttachments() {
         guard !isSaving, !isImportingAttachments, !isUnavailable, !confirmingDeletion,
-              draft.attachments.count < EventAttachment.maximumCount else { return }
+              draft.attachments.count < store.limits.attachmentsPerItem else { return }
         isImportingAttachments = true
         let draftBinding = $draft
         let importingBinding = $isImportingAttachments
@@ -2784,13 +2826,14 @@ struct EditorView: View {
             return
         }
         let countdown = draft.countdown(id: item?.id ?? UUID(), date: selectedDay)
+        let inheritance = draft.copyInheritance
         isSaving = true
         Task {
             let saved: Countdown?
             if let copySource {
                 if await attachmentSession.prepare(in: store) {
                     saved = await store.saveCopy(countdown, sourceID: copySource.id,
-                                                 draftID: attachmentSession.id, primary: primary)
+                                                 draftID: attachmentSession.id, primary: primary, inheritance: inheritance)
                 } else {
                     saved = nil
                 }
@@ -2826,8 +2869,11 @@ struct EditorView: View {
 }
 
 private struct EditorSubtaskRow: View {
+    @Environment(\.countdownPalette) private var palette
     @Binding var draft: EventEditorDraft
     let subtask: Subtask
+    let characterLimit: Int
+    let savedLength: Int
     @FocusState.Binding var focusedField: EditorFocusTarget?
     let focusField: (EditorFocusTarget, String) -> Void
     let deleteRow: (UUID) -> Void
@@ -2856,7 +2902,7 @@ private struct EditorSubtaskRow: View {
         HStack(spacing: 7) {
             if currentSubtask.isCompleted {
                 Image(systemName: "checkmark.circle.fill")
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .accessibilityLabel(AppText.string("subtask.completed"))
             }
             TextField(AppText.string("subtask.title"), text: text)
@@ -2873,13 +2919,14 @@ private struct EditorSubtaskRow: View {
                     },
                     value: { currentSubtask.text }
                 )
-            if focusedField == .subtask(subtask.id) || currentSubtask.text.count > Subtask.maximumTextLength {
-                let characterCount = "\(currentSubtask.text.count)/\(Subtask.maximumTextLength)"
+            if focusedField == .subtask(subtask.id) || currentSubtask.text.count > characterLimit {
+                let characterCount = "\(currentSubtask.text.count)/\(characterLimit)"
+                let trimmedCount = currentSubtask.text.trimmingCharacters(in: .whitespacesAndNewlines).count
                 Text(characterCount)
                     .font(.system(size: 10))
                     .monospacedDigit()
-                    .foregroundStyle(currentSubtask.text.count <= Subtask.maximumTextLength
-                        ? AuroraInstrument.secondaryInk(for: colorScheme) : .red)
+                    .foregroundStyle(trimmedCount <= max(characterLimit, savedLength)
+                        ? palette.secondaryInk(for: colorScheme) : palette.error(for: colorScheme, highContrast: palette.highContrast))
                     .fixedSize(horizontal: true, vertical: false)
                     .frame(minWidth: 42, alignment: .trailing)
                     .uiSmokeControl(id: "editor.subtask.count.\(subtask.id.uuidString)", value: { characterCount })

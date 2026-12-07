@@ -29,13 +29,18 @@ package struct MoneyOperation: Identifiable, Codable, Equatable, Sendable {
     package let amount: Int64
     package let note: String
 
-    package static let maximumNoteLength = 80
+    package static let maximumNoteLength = ContentLimits.standard.moneyOperationNoteCharacters
 
-    package init(id: UUID = UUID(), kind: Kind, day: Day, amount: Int64, note: String = "") throws {
+    package init(id: UUID = UUID(), kind: Kind, day: Day, amount: Int64, note: String = "",
+                 maximumNoteLength: Int = Self.maximumNoteLength) throws {
+        try self.init(id: id, kind: kind, day: day, amount: amount, note: note, writeNoteLimit: maximumNoteLength)
+    }
+
+    private init(id: UUID, kind: Kind, day: Day, amount: Int64, note: String, writeNoteLimit: Int?) throws {
         guard (1...MoneyAmount.maximum).contains(amount) else { throw MoneyLedgerError.amount }
         guard (1...9999).contains(day.year) else { throw MoneyLedgerError.date }
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmedNote.count <= Self.maximumNoteLength else { throw MoneyLedgerError.note }
+        if let writeNoteLimit, trimmedNote.count > writeNoteLimit { throw MoneyLedgerError.note }
         self.id = id
         self.kind = kind
         self.day = day
@@ -54,7 +59,7 @@ package struct MoneyOperation: Identifiable, Codable, Equatable, Sendable {
             kind: fields.decode(Kind.self, forKey: .kind),
             day: fields.decode(Day.self, forKey: .day),
             amount: fields.decode(Int64.self, forKey: .amount),
-            note: fields.decode(String.self, forKey: .note)
+            note: fields.decode(String.self, forKey: .note), writeNoteLimit: nil
         )
     }
 }

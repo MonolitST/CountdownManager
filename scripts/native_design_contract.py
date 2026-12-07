@@ -55,7 +55,9 @@ def load_contract(path):
     require(version(contract["nativeLinkedCompatibility"]) >= version(contract["deploymentTarget"]),
             "Linked compatibility cannot precede deployment target")
     authorities = contract["sourceAuthority"]
-    require(isinstance(authorities, dict) and set(authorities) == {"behavior", "visual", "tokensAndComponents"},
+    require(isinstance(authorities, dict) and set(authorities) == {
+        "behavior", "visual", "tokensAndComponents", "configurationResolver", "defaultConfiguration"
+    },
             "Invalid source authority fields")
     for path_value in authorities.values():
         require(isinstance(path_value, str) and path_value and not Path(path_value).is_absolute()
@@ -201,6 +203,7 @@ def record_build(app, contract_path, context_path, project_root=ROOT, command=ru
                       linkedMachO=linked, renderedAppearanceVerified=False)
     resources = Path(app) / "Contents/Resources"
     resources.mkdir(parents=True, exist_ok=True)
+    verify_configuration(resources, contract, project_root)
     shutil.copyfile(contract_path, resources / CONTRACT_RESOURCE)
     (resources / PROVENANCE_RESOURCE).write_text(json.dumps(provenance, ensure_ascii=False, indent=2) + "\n")
     return provenance
@@ -211,6 +214,7 @@ def verify_build(app, contract_path, project_root=ROOT, command=run_command):
     provenance = read_json(resources / PROVENANCE_RESOURCE)
     contract = validate_context(provenance, contract_path, project_root)
     require(digest(resources / CONTRACT_RESOURCE) == digest(contract_path), "Bundled native design contract drift")
+    verify_configuration(resources, contract, project_root)
     info, binary = app_metadata(app)
     expected_app = {"identifier": info["CFBundleIdentifier"], "version": info.get("CFBundleShortVersionString"),
                     "build": info.get("CFBundleVersion"), "executable": info["CFBundleExecutable"]}
@@ -226,6 +230,12 @@ def verify_build(app, contract_path, project_root=ROOT, command=run_command):
     return {"styleVersion": contract["styleVersion"], "compilerSDK": provenance["compilerSDK"],
             "linkedCompatibility": contract["nativeLinkedCompatibility"], "signatureIdentifier": identifier.group(1),
             "renderedAppearanceVerified": False}
+
+
+def verify_configuration(resources, contract, project_root):
+    source = Path(project_root) / contract["sourceAuthority"]["defaultConfiguration"]
+    packaged = resources / source.name
+    require(packaged.is_file() and digest(packaged) == digest(source), "Bundled default configuration drift")
 
 
 def main():

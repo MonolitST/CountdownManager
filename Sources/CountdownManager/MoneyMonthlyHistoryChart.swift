@@ -3,6 +3,7 @@ import CountdownCore
 import SwiftUI
 
 struct MoneyMonthlyHistoryChart: View {
+    @Environment(\.countdownPalette) private var palette
     let points: [MoneyMonthlyHistory.Point]
     let selectedMonth: MoneyMonth
     let today: Day
@@ -23,12 +24,18 @@ struct MoneyMonthlyHistoryChart: View {
 
     private var gridHeight: CGFloat { plotHeight - markerInset * 2 }
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
-    private var expenseInk: Color { AuroraInstrument.accentInk(for: colorScheme, highContrast: highContrast) }
-    private var incomeInk: Color { MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast) }
-    private var secondary: Color { AuroraInstrument.secondaryInk(for: colorScheme) }
-    private var stroke: Color { AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast) }
-    private var surface: Color { AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast) }
-    private var controlSurface: Color { AuroraInstrument.timerSurface(for: colorScheme) }
+    private var expenseInk: Color {
+        palette.color("money.history_chart.expense", for: colorScheme, highContrast: highContrast,
+                      fallback: palette.accentInk(for: colorScheme, highContrast: highContrast))
+    }
+    private var incomeInk: Color {
+        palette.color("money.history_chart.income", for: colorScheme, highContrast: highContrast,
+                      fallback: palette.incomeInk(for: colorScheme, highContrast: highContrast))
+    }
+    private var secondary: Color { palette.secondaryInk(for: colorScheme) }
+    private var stroke: Color { palette.stroke(for: colorScheme, highContrast: highContrast) }
+    private var surface: Color { palette.surface(for: colorScheme, elevated: false, highContrast: highContrast) }
+    private var controlSurface: Color { palette.timerSurface(for: colorScheme) }
     private var showsLines: Bool { showsExpenses || showsIncome }
     private var selectedIndex: Int? { points.firstIndex { $0.month == selectedMonth } }
 
@@ -99,11 +106,15 @@ struct MoneyMonthlyHistoryChart: View {
                 .font(.caption)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
-                .foregroundStyle(isSelected ? Color.white : Color.primary)
+                .foregroundStyle(isSelected ? palette.color("money.history_chart.range_selected_text", for: colorScheme,
+                                                            highContrast: highContrast, fallback: .white)
+                                            : palette.nativePrimary(for: colorScheme))
                 .background {
                     if isSelected {
                         RoundedRectangle(cornerRadius: 5)
-                            .fill(AuroraInstrument.accentInk(for: .light, highContrast: highContrast))
+                            .fill(palette.color("money.history_chart.range_selected_background", for: colorScheme,
+                                                highContrast: highContrast,
+                                                fallback: palette.accentInk(for: .light, highContrast: highContrast)))
                     }
                 }
                 .contentShape(Rectangle())
@@ -298,14 +309,18 @@ struct MoneyMonthlyHistoryChart: View {
             grid.move(to: CGPoint(x: 0, y: y))
             grid.addLine(to: CGPoint(x: width, y: y))
         }
-        context.stroke(grid, with: .color(stroke))
+        let gridColor = palette.color("money.history_chart.grid", for: colorScheme, highContrast: highContrast,
+                                      fallback: stroke)
+        context.stroke(grid, with: .color(gridColor))
         if let index {
             let x = columnCenter(index, columnWidth: columnWidth)
             let guide = Path { path in
                 path.move(to: CGPoint(x: x, y: markerInset))
                 path.addLine(to: CGPoint(x: x, y: plotHeight - markerInset))
             }
-            context.stroke(guide, with: .color(expenseInk.opacity(highContrast ? 0.85 : 0.65)),
+            let opacity = palette.opacity("money.history_chart.guide_opacity", for: colorScheme,
+                                          highContrast: highContrast, fallback: highContrast ? 0.85 : 0.65)
+            context.stroke(guide, with: .color(expenseInk.opacity(opacity)),
                            style: StrokeStyle(dash: [3, 4]))
         }
         if showsExpenses {

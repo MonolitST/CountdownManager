@@ -16,8 +16,9 @@ bundle_identifier="local.countdownmanager.ui-test"
 build_settings=(
     -project CountdownManager.xcodeproj \
     -scheme CountdownManager \
-    -destination 'platform=macOS' \
+    -destination "platform=macOS,arch=$(/usr/bin/uname -m)" \
     -derivedDataPath "$derived_data" \
+    ONLY_ACTIVE_ARCH=YES \
     COUNTDOWN_APP_BUNDLE_IDENTIFIER="$bundle_identifier"
 )
 xcodebuild "${build_settings[@]}" build-for-testing

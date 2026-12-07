@@ -9,6 +9,10 @@ enum DesktopPanelDestination {
 }
 
 struct DesktopRootView: View {
+    private var palette: WindowPalette {
+        accessibilitySettings.palette.desktop.withContrast(accessibilitySettings.prefersHighContrast)
+    }
+
     private enum DesktopSheet: Equatable {
         case editor
         case recordEditor
@@ -205,9 +209,9 @@ struct DesktopRootView: View {
         }
         .frame(minWidth: DesktopWindowController.minimumContentSize.width,
                minHeight: DesktopWindowController.minimumContentSize.height)
-        .background(AuroraInstrument.canvas(for: colorScheme))
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
-        .tint(AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+        .background(palette.canvas(for: colorScheme))
+        .foregroundStyle(palette.ink(for: colorScheme))
+        .tint(palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
         // Leave the split mounted at its original size to preserve both browsing positions.
         .opacity(showingAttachmentReader ? 0 : 1)
         .disabled(presentedSheet != nil || showingAttachmentReader)
@@ -230,8 +234,8 @@ struct DesktopRootView: View {
         }
         .sheet(isPresented: sheetPresentation, onDismiss: finishSheetDismissal) {
             sheetContent
-                .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
-                .tint(AuroraInstrument.accent(for: colorScheme,
+                .foregroundStyle(palette.ink(for: colorScheme))
+                .tint(palette.accent(for: colorScheme,
                                              highContrast: accessibilitySettings.prefersHighContrast))
                 .background(AuroraPanelCanvas())
                 .background(DesktopSheetTerminationPolicy(preventsTermination: showingEditor))
@@ -241,6 +245,7 @@ struct DesktopRootView: View {
                 .accessibilityHidden(sheetIsClosing)
         }
         .environmentObject(accessibilitySettings)
+        .environment(\.countdownPalette, palette)
         .environmentObject(appPreferences)
         .environment(\.locale, appPreferences.language.locale)
         .environment(\.colorScheme, colorScheme)
@@ -626,7 +631,7 @@ struct DesktopRootView: View {
         return HStack(spacing: 16) {
             Label(storage, systemImage: "internaldrive")
                 .font(.system(size: 11))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
             Spacer(minLength: 0)
             if onboarding.isAvailable {
                 Button(action: openOnboardingHelp) {
@@ -647,7 +652,7 @@ struct DesktopRootView: View {
         }
         .padding(.horizontal, 18)
         .frame(height: 44)
-        .background(AuroraInstrument.timerSurface(for: colorScheme))
+        .background(palette.timerSurface(for: colorScheme))
     }
 
     private var panelEditorBanner: some View {
@@ -661,7 +666,7 @@ struct DesktopRootView: View {
             Button(editorSession.subtaskTransfer?.surface == .panel ? AppText.string("desktop.returnToTransfer") : AppText.string("desktop.returnToEditor"), action: showPanel)
         }
         .padding(12)
-        .background(AuroraInstrument.accentSurface(for: colorScheme,
+        .background(palette.accentSurface(for: colorScheme,
                                                   highContrast: accessibilitySettings.prefersHighContrast))
         .accessibilityIdentifier("desktop.editor-busy")
         .uiSmokeControl(id: "desktop.editor-busy")
@@ -676,11 +681,11 @@ struct DesktopRootView: View {
             }
             Text(section == .events ? AppText.string("desktop.noSelection") : AppText.string("desktop.record.noSelection"))
                 .font(.system(size: 13)).multilineTextAlignment(.center)
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+        .background(palette.surface(for: colorScheme, elevated: false,
                                             highContrast: accessibilitySettings.prefersHighContrast))
     }
 
@@ -693,7 +698,7 @@ struct DesktopRootView: View {
                 .uiSmokeControl(id: "desktop.error.dismiss", action: dismiss)
         }
         .padding(12)
-        .background(Color.red.opacity(0.1))
+        .background(palette.materialErrorBackground(for: colorScheme))
         .accessibilityIdentifier("desktop.error")
         .uiSmokeControl(id: "desktop.error", value: { error })
     }
@@ -942,8 +947,12 @@ struct DesktopRootView: View {
     private func presentTextAttachment(ownerID: SavedMaterialOwnerID, text: String) {
         guard canMutate, !isProcessingActions,
               ownerID.plannerSection == section,
-              let owner = store.savedMaterialOwner(ownerID),
-              editorSession.beginDesktopEditor() else { return }
+              let owner = store.savedMaterialOwner(ownerID) else { return }
+        guard owner.attachments.count < store.limits.attachmentsPerItem else {
+            store.error = AppText.string("store.attachmentLimit", String(store.limits.attachmentsPerItem))
+            return
+        }
+        guard editorSession.beginDesktopEditor() else { return }
         selectedID = owner.id
         textAttachmentRequest = TextAttachmentRequest(ownerID: ownerID, text: text)
         presentedSheet = .textAttachment

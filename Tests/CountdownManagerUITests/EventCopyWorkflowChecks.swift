@@ -266,7 +266,7 @@ private func testEventCopySourceAndDateRevalidation(in directory: URL) async thr
 @MainActor
 private func testEventCopyLegacyContent(in directory: URL) async throws {
     let note = " \n" + String(repeating: "👨‍👩‍👧‍👦", count: 180) + "\n "
-    let fixture = try await EventCopyFixture(directory: directory, fileCount: 17, note: note)
+    let fixture = try await EventCopyFixture(directory: directory, fileCount: EventAttachment.maximumCount + 2, note: note)
     defer { fixture.close() }
     let draftID = UUID()
     let prepared = await fixture.store.beginAttachmentDraft(draftID)
@@ -285,7 +285,7 @@ private func testEventCopyLegacyContent(in directory: URL) async throws {
         preconditionFailure("A copy must preserve the full inherited note and historical attachment set")
     }
     await fixture.store.discardAttachmentDraft(draftID)
-    precondition(copy.note == note && copy.attachments.count == 17)
+    precondition(copy.note == note && copy.attachments.count == EventAttachment.maximumCount + 2)
     precondition(Set(copy.attachments.map(\.id)).isDisjoint(with: fixture.source.attachments.map(\.id)))
     precondition(fixture.store.data.items.first { $0.id == fixture.source.id } == fixture.source)
     try fixture.requireBytes(for: copy.attachments + fixture.source.attachments)

@@ -32,7 +32,7 @@ extension CountdownCoreTests {
         edited.subtasks[1].text = String(repeating: "é", count: 151)
         invalidEdits.append(edited)
         edited = event
-        edited.subtasks = try (1...11).map { try Subtask(text: "Task \($0)") }
+        edited.subtasks = try (1...(Subtask.maximumCount + 1)).map { try Subtask(text: "Task \($0)") }
         invalidEdits.append(edited)
 
         for draft in invalidEdits {
@@ -92,7 +92,7 @@ extension CountdownCoreTests {
 
     func testFullChecklistDeleteReplaceAndReopenRoundTrip() throws {
         let today = day(2026, 9, 5)
-        let tasks = try (1...10).map { try Subtask(text: "Task \($0)", isCompleted: $0.isMultiple(of: 2)) }
+        let tasks = try (1...Subtask.maximumCount).map { try Subtask(text: "Task \($0)", isCompleted: $0.isMultiple(of: 2)) }
         let event = Countdown(title: "Checklist", date: day(2026, 9, 7), emoji: "", subtasks: tasks)
         var data = CountdownData()
         try data.save(event, primary: true, today: today)
@@ -103,7 +103,7 @@ extension CountdownCoreTests {
         expectCoreRegression(Array(data.items[0].subtasks.dropLast()) == expected)
         expectCoreRegression(data.items[0].subtasks.last?.id == newID && data.items[0].subtasks.last?.isCompleted == false)
         let beforeRejection = data
-        try expectCoreValidationFailure { _ = try data.addSubtask(to: event.id, text: "Eleventh", today: today) }
+        try expectCoreValidationFailure { _ = try data.addSubtask(to: event.id, text: "Overflow", today: today) }
         expectCoreRegression(data == beforeRejection)
 
         data = try JSONDecoder().decode(CountdownData.self, from: JSONEncoder().encode(data))

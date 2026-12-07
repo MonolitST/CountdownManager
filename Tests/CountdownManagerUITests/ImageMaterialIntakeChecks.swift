@@ -191,13 +191,15 @@ private func testImageMaterialPersistence(in directory: URL) async throws {
     precondition(beforeCancel == afterCancel, "Cancelling an image draft must not change saved event data")
     let ownedFolders = try FileManager.default.contentsOfDirectory(atPath: directory.appendingPathComponent("Attachments").path)
     precondition(ownedFolders.count == 1, "Only the committed screenshot should remain after draft Cancel")
-    let filled = await store.appendMaterials(EventMaterials(files: Array(repeating: attachmentURL, count: 13)), to: event.id)
-    precondition(filled && store.data.items[0].attachments.count == 14)
+    let lastSlot = store.limits.attachmentsPerItem - 1
+    let files = Array(repeating: attachmentURL, count: lastSlot - 1)
+    let filled = await store.appendMaterials(EventMaterials(files: files), to: event.id)
+    precondition(filled && store.data.items[0].attachments.count == lastSlot)
     let beforeOverflow = try Data(contentsOf: fileURL)
     var overflow: EventMaterials? = try await resolveEventMaterials([materialImageProvider(), materialImageProvider()])
     let overflowSources = overflow!.files
     let rejected = await store.appendMaterials(overflow!, to: event.id)
-    precondition(!rejected && store.data.items[0].attachments.count == 14)
+    precondition(!rejected && store.data.items[0].attachments.count == lastSlot)
     overflow = nil
     precondition(overflowSources.allSatisfy { !FileManager.default.fileExists(atPath: $0.path) })
     let afterOverflow = try Data(contentsOf: fileURL)

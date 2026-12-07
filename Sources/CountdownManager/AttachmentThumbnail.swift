@@ -98,6 +98,8 @@ private actor AttachmentPDFThumbnailRenderer {
 }
 
 struct AttachmentThumbnail: View {
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     private struct RequestIdentity: Hashable {
         let attachmentID: UUID
         let pixels: Int
@@ -142,11 +144,14 @@ struct AttachmentThumbnail: View {
                             .lineLimit(2)
                     }
                 }
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.color("attachment_thumbnail.fallback_icon", for: colorScheme,
+                                               highContrast: palette.highContrast, fallback: .secondary))
             }
         }
         .frame(width: canvasSize?.width ?? pointSize, height: canvasSize?.height ?? pointSize)
-        .background(.secondary.opacity(0.07), in: RoundedRectangle(cornerRadius: 6))
+        .background(palette.color("attachment_thumbnail.background", for: colorScheme,
+                                  highContrast: palette.highContrast, fallback: Color.secondary.opacity(0.07)),
+                    in: RoundedRectangle(cornerRadius: 6))
         .clipShape(RoundedRectangle(cornerRadius: 6))
         .overlay(alignment: .bottomTrailing) {
             if image != nil, isMovie {

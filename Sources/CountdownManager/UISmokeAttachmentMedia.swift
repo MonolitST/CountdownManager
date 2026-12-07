@@ -7,12 +7,12 @@ import UniformTypeIdentifiers
 
 /// Media generated only by explicit isolated regression/smoke fixtures.
 package enum UISmokeAttachmentMedia {
-    package static func make(in directory: URL, realisticPreview: Bool = false) throws -> [URL] {
+    package static func make(in directory: URL, realisticPreview: Bool = false, minimumCount: Int = 15) throws -> [URL] {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let imageName = realisticPreview ? "Письмо с правками.png" : "Фото к встрече.png"
         let pdfName = realisticPreview ? "Условия печати.pdf" : "Документ с двумя страницами.pdf"
         let names = [imageName, pdfName, "Короткое видео.mp4", "Повреждённый пример.png", "Переписка.txt"]
-            + (6...15).map { "Материал \($0) — длинное имя с подробностями встречи и дополнительными пояснениями.txt" }
+            + (6...max(6, minimumCount)).map { "Материал \($0) — длинное имя с подробностями встречи и дополнительными пояснениями.txt" }
         let urls = names.map { directory.appendingPathComponent($0) }
         guard urls.allSatisfy({ !FileManager.default.fileExists(atPath: $0.path) }) else {
             throw CocoaError(.fileWriteFileExists)

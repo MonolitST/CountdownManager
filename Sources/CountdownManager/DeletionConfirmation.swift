@@ -51,6 +51,7 @@ enum DeletionConfirmationPhase: Equatable {
 }
 
 struct DeletionConfirmation: View {
+    @Environment(\.countdownPalette) private var palette
     enum Kind {
         case event, record, money
     }
@@ -71,7 +72,10 @@ struct DeletionConfirmation: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
 
-    private var destructiveColor: Color { Color(nsColor: .systemRed) }
+    private var destructiveColor: Color {
+        palette.color("deletion.color", for: colorScheme, highContrast: palette.highContrast,
+                      fallback: palette.destructive(for: colorScheme, highContrast: palette.highContrast))
+    }
 
     private var title: String {
         switch kind {
@@ -111,7 +115,7 @@ struct DeletionConfirmation: View {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                        .foregroundStyle(palette.ink(for: colorScheme))
                         .lineLimit(3)
                         .fixedSize(horizontal: false, vertical: true)
                         .help(title)
@@ -120,7 +124,7 @@ struct DeletionConfirmation: View {
                         .uiSmokeControl(id: "\(controlPrefix).title", value: { title })
                     Text(message)
                         .font(.system(size: 12))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("\(controlPrefix).explanation")
                         .uiSmokeControl(id: "\(controlPrefix).explanation", value: { explanationValue ?? message })
@@ -130,9 +134,14 @@ struct DeletionConfirmation: View {
         }
         .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(destructiveColor.opacity(0.08), in: shape)
+        .background(destructiveColor.opacity(palette.opacity(
+            "deletion.background_opacity", for: colorScheme, highContrast: highContrast, fallback: 0.08
+        )), in: shape)
         .overlay {
-            shape.strokeBorder(destructiveColor.opacity(highContrast ? 1 : 0.52), lineWidth: 1)
+            let alpha = palette.opacity(
+                "deletion.border_opacity", for: colorScheme, highContrast: highContrast, fallback: highContrast ? 1 : 0.52
+            )
+            shape.strokeBorder(destructiveColor.opacity(alpha), lineWidth: 1)
                 .allowsHitTesting(false)
         }
         .task(id: isEnabled ? requestID : nil) {
@@ -151,7 +160,7 @@ struct DeletionConfirmation: View {
                 .uiSmokeControl(id: "\(controlPrefix).cancel", action: cancelPrompt)
             Button(role: .destructive, action: confirmPrompt) {
                 Text(confirmTitle)
-                    .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                    .foregroundStyle(palette.ink(for: colorScheme))
             }
             .overlay {
                 RoundedRectangle(cornerRadius: 6)

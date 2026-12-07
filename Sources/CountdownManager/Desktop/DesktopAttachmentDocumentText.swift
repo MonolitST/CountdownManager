@@ -3,6 +3,8 @@ import CountdownCore
 import SwiftUI
 
 struct DesktopAttachmentTextReader: View {
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     let text: String
     @Environment(\.locale) private var locale
     @State private var fontSize = 16
@@ -79,7 +81,7 @@ struct DesktopAttachmentTextReader: View {
                                matches.count.formatted(.number.locale(locale)))
             Text(status)
                 .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.secondary)
+                .foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 .accessibilityIdentifier(prefix + ".match-status")
                 .uiSmokeControl(id: prefix + ".match-status", value: {
                     matches.isEmpty ? "0" : "\(position)/\(matches.count)"
@@ -193,13 +195,21 @@ private struct DesktopAttachmentTextHost: NSViewRepresentable {
     let text: String
     let fontSize: Int
     let match: NSRange?
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
 
     func makeNSView(context: Context) -> DesktopAttachmentTextScrollView {
         DesktopAttachmentTextScrollView(text: text, fontSize: fontSize)
     }
 
     func updateNSView(_ view: DesktopAttachmentTextScrollView, context: Context) {
-        view.update(fontSize: fontSize, match: match)
+        let contrast = palette.highContrast
+        view.update(fontSize: fontSize, match: match,
+                    textColor: palette.native("text_attachment_reader.text", for: colorScheme,
+                                              highContrast: contrast, fallback: .labelColor),
+                    selectionColor: palette.native("text_attachment_reader.search_match", for: colorScheme,
+                                                   highContrast: contrast,
+                                                   fallback: NSColor.systemOrange.withAlphaComponent(0.35)))
     }
 }
 
@@ -207,6 +217,7 @@ private final class DesktopAttachmentTextScrollView: NSScrollView {
     private let storage: NSTextStorage
     private let reader: NSTextView
     private var highlightedRange: NSRange?
+    private var highlightColor: NSColor?
     private var fontSize: Int
 
     init(text: String, fontSize: Int) {
@@ -243,7 +254,8 @@ private final class DesktopAttachmentTextScrollView: NSScrollView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    func update(fontSize: Int, match: NSRange?) {
+    func update(fontSize: Int, match: NSRange?, textColor: NSColor, selectionColor: NSColor) {
+        if reader.textColor != textColor { reader.textColor = textColor }
         if self.fontSize != fontSize {
             // Retain a character near the current viewport when a type-size change rewraps the text.
             let anchor = reader.characterIndexForInsertion(
@@ -255,15 +267,17 @@ private final class DesktopAttachmentTextScrollView: NSScrollView {
                 reader.scrollRangeToVisible(NSRange(location: anchor, length: 0))
             }
         }
-        guard highlightedRange != match, let layoutManager = reader.layoutManager else { return }
+        guard highlightedRange != match || highlightColor != selectionColor,
+              let layoutManager = reader.layoutManager else { return }
+        let didMoveMatch = highlightedRange != match
         if let highlightedRange {
             layoutManager.removeTemporaryAttribute(.backgroundColor, forCharacterRange: highlightedRange)
         }
         highlightedRange = match
+        highlightColor = selectionColor
         if let match {
-            layoutManager.addTemporaryAttribute(.backgroundColor, value: NSColor.systemOrange.withAlphaComponent(0.35),
-                                                forCharacterRange: match)
-            reader.scrollRangeToVisible(match)
+            layoutManager.addTemporaryAttribute(.backgroundColor, value: selectionColor, forCharacterRange: match)
+            if didMoveMatch { reader.scrollRangeToVisible(match) }
         }
     }
 }

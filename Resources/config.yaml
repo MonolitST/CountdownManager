@@ -1,0 +1,176 @@
+# Countdown Manager. Локальная конфигурация / Local configuration.
+# Edit this file in Application Support and restart the app.
+# Путь: ~/Library/Application Support/CountdownManager/config.yaml
+# Изменения применяются при следующем запуске приложения.
+version: 1
+
+limits:
+  # Символы считаются так, как их видит пользователь.
+  subtask_text_characters: 150
+  event_note_characters: 150
+  record_description_characters: 500
+  money_operation_note_characters: 80
+
+  # Максимум на одно событие или запись.
+  subtasks_per_item: 20
+  attachments_per_item: 20
+  links_per_item: 20
+
+timer:
+  # Порядок в списке — порядок кнопок. / Buttons follow the list order.
+  presets_minutes: [3, 10, 15, 30, 40, 60, 120]
+  default_minutes: 30
+  completion_alert_seconds: 5
+
+palette:
+  # Цвет — HEX в кавычках или точный sRGB, как в штатной палитре.
+  # Имя без HEX/RGB ссылается на цвет из colors. Для акцентной заливки
+  # и рамки можно также сослаться на компоненты accent_fill и accent_outline.
+  # system:* использует соответствующий цвет macOS или SwiftUI.
+  # Если значение *_high_contrast опущено, применяется обычный цвет той же темы.
+  colors:
+    window_background: { light: "rgb(98% 96% 93%)", dark: "#1C1D1F" }
+    card_background:
+      light: "rgb(100% 98% 95%)"
+      dark: "#242527"
+      light_high_contrast: "#FFFFFF"
+    selected_card_background: { light: card_background, dark: "#2D2E31" }
+    text: { light: "rgb(19% 15% 13%)", dark: "#ECECEE" }
+    secondary_text: { light: "rgb(45% 36% 29%)", dark: "#B1B2B7" }
+    native_primary_text: "system:primary"
+    native_secondary_text: "system:secondary"
+    border:
+      light: "rgb(68% 55% 36% / 30%)"
+      dark: "rgb(139 141 149 / 38%)"
+      light_high_contrast: "rgb(36% 28% 22%)"
+      dark_high_contrast: "#B1B2B7"
+    accent:
+      light: "rgb(71.8% 27.8% 17.3%)"
+      dark: "rgb(96% 61% 50%)"
+      light_high_contrast: "rgb(63% 17% 10%)"
+      dark_high_contrast: "rgb(100% 75% 63%)"
+    accent_text:
+      light: "rgb(70% 20% 12%)"
+      dark: accent
+      light_high_contrast: "rgb(57% 20% 12%)"
+    text_on_accent: { light: "#FFFFFF", dark: window_background }
+    today:
+      light: "rgb(0% 39% 23%)"
+      dark: "rgb(40% 85% 65%)"
+      light_high_contrast: "rgb(0% 32% 23%)"
+      dark_high_contrast: "rgb(55% 94% 75%)"
+    completed_subtask:
+      light: "rgb(48% 44% 40%)"
+      dark: "#7E8087"
+      light_high_contrast: "rgb(38% 35% 32%)"
+      dark_high_contrast: "#989AA1"
+    warning:
+      light: "rgb(50.6% 33.3% 11%)"
+      dark: "rgb(88.2% 71.4% 47.8%)"
+      light_high_contrast: "rgb(40% 23% 5%)"
+      dark_high_contrast: "rgb(100% 84% 63%)"
+    validation_error: "system:swiftui_red"
+    destructive: "system:appkit_red"
+    timer_running_background: { light: "rgb(95% 92% 87%)", dark: "#292A2D" }
+    timer_finished:
+      light: "rgb(64% 32% 0%)"
+      dark: "rgb(100% 70% 36%)"
+      light_high_contrast: "rgb(51% 24% 0%)"
+      dark_high_contrast: "rgb(100% 82% 54%)"
+    money_income:
+      light: "#326349"
+      dark: "#9ED0AA"
+      light_high_contrast: "#234A35"
+      dark_high_contrast: "#B5E7BF"
+    selected_segment_tint:
+      light: "rgb(57% 20% 12%)"
+      dark: "rgb(70% 20% 12%)"
+      dark_high_contrast: "rgb(57% 20% 12%)"
+
+  # Компоненты ссылаются на цвета выше. Можно задать для них отдельный HEX.
+  # Цвет с прозрачностью задаётся парой color/opacity. Вариант темы задаёт
+  # весь цвет для этой темы, например { dark: "#CC6633" }.
+  components:
+    accent_fill: { color: accent, opacity: { normal: 0.10, high_contrast: 0.22 } }
+    accent_outline: { color: accent, opacity: { normal: 0.50, high_contrast: 1.0 } }
+
+    buttons:
+      primary: { background: accent, text: text_on_accent }
+      secondary: { tint: accent }
+      toolbar: { text: text }
+      selected_segment: { tint: selected_segment_tint }
+      favorite_selected: { icon: accent }
+
+    calendar:
+      month: { background: accent, text: text_on_accent }
+      day: { background: card_background, text: text, border: border }
+
+    event_search: { match_text: accent }
+    emoji:
+      page_selected: native_primary_text
+      page_unselected: { color: native_secondary_text, opacity: 0.35 }
+    selected_card: { background: selected_card_background, border: accent }
+    subtask: { completed_checkmark: completed_subtask }
+
+    timer:
+      idle_background: card_background
+      running_background: timer_running_background
+      finished_overlay: { color: timer_finished, opacity: 0.10 }
+      start_button: { background: accent, text: text_on_accent }
+      selected_preset: { text: accent_text, background: accent_fill, border: border }
+      completion_alert:
+        background: window_background
+        title: text
+        detail: { normal: secondary_text, high_contrast: text }
+        border: border
+        icon: accent
+
+    money:
+      operation_text: { income: money_income, expense: "system:primary" }
+      today_chart:
+        income: money_income
+        expense: accent_text
+        hover_fill_opacity: { normal: 0.13, high_contrast: 0.22 }
+        focus_fill_opacity: { normal: 0.25, high_contrast: 0.34 }
+      period_chart: { income: money_income, expense: accent }
+      history_chart:
+        income: money_income
+        expense: accent_text
+        grid: border
+        guide_opacity: { normal: 0.65, high_contrast: 0.85 }
+        range_selected_background: { normal: "rgb(70% 20% 12%)", high_contrast: "rgb(57% 20% 12%)" }
+        range_selected_text: "#FFFFFF"
+      balance_button:
+        background: accent
+        text: text_on_accent
+        pressed_background:
+          light: accent_text
+          dark: { color: accent, opacity: 0.78 }
+        disabled_opacity: 0.55
+
+    deletion:
+      color: destructive
+      background_opacity: 0.08
+      border_opacity: { normal: 0.52, high_contrast: 1.0 }
+    material_error: { color: validation_error, background_opacity: 0.10, border_opacity: 0.45 }
+
+    note_editor:
+      background: "system:text_background"
+      text: "system:text"
+      placeholder: "system:placeholder_text"
+    attachment_thumbnail:
+      fallback_icon: "system:secondary"
+      background: { color: "system:secondary", opacity: 0.07 }
+    text_attachment_reader:
+      text: "system:label"
+      search_match: { color: "system:orange", opacity: 0.35 }
+    attachment_pdf:
+      background: "system:under_page_background"
+
+  # Оба окна наследуют colors и components. Добавляй только отличия.
+  # Чтобы перекрасить фон только мини-панели, замени mini: {} на:
+  # mini:
+  #   colors:
+  #     window_background: { dark: "#222428" }
+  mini: {}
+  desktop: {}

@@ -217,8 +217,8 @@ copy_capture_evidence() {
         07-light-list \
         08-light-high-contrast \
         09-reduce-motion-running \
-        10-timer-preset-120-static \
-        11-timer-preset-reduced-motion-5-static \
+        10-timer-preset-last-static \
+        11-timer-preset-reduced-motion-first-static \
         12-today-badge \
         13-day-choices \
         14-day-editor \

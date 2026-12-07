@@ -169,6 +169,12 @@ selected appearance through their native appearance source, including when it di
 
 ## Colors
 
+The shipped `Resources/config.yaml` defines default color and component-role bindings. An isolated
+or user profile may supply overrides for both windows or for each surface. Retain the existing
+native controls, role semantics and appearance/contrast selection when editing a binding. The
+values in this document describe the accepted default appearance. `ApplicationPalette` resolves
+role references and appearance variants before rendering.
+
 A warm ivory and terracotta palette is paired with neutral graphite dark surfaces; green and ochre carry specific time states rather than a second decorative identity. Frontmatter preserves the sRGB values used in Swift as CSS percentages or exact 8-bit HEX values, including stroke alpha. The light/dark and Increase Contrast branches are paired semantic roles, not a generated tonal scale.
 
 ### Primary
@@ -430,9 +436,13 @@ An empty query removes snippets and highlighting. The existing empty-search comp
 
 ### Timer Presets
 
-Seven fixed durations share a 32-point high row with 2-point gaps. The selected 5-point-corner surface carries accent tint, a one-point rule, and semibold text. A tinted surface indicates keyboard focus. Left/right commands move selection. The selection background slides with ease-in-out over 180 ms; labels update immediately. Reduce Motion makes selection immediate.
+One to nine configured durations share a 32-point high row with 2-point gaps and at least
+30-point targets. The selected 5-point-corner surface carries accent tint, a one-point rule,
+and semibold text. A tinted surface indicates keyboard focus. Left/right commands move
+selection. The selection background slides with ease-in-out over 180 ms; labels update
+immediately. Reduce Motion makes selection immediate.
 
-On ordinary first opening the idle timer shows the 30-minute selection without a preset focus
+On ordinary first opening the idle timer shows the configured initial selection without a preset focus
 outline. Choosing the timer lesson explicitly moves focus to the selected preset.
 
 ### Cards / Containers
@@ -443,7 +453,7 @@ In the mini-panel, each dated event and its checklist share one card. Only the s
 
 Title, note and subtask text fields use the native rounded-border bezel and native focus ring only. Do not overlay a second border or accent focus outline on these controls. The separate emoji selection control owns its custom outline. Date selection stays a native field-style DatePicker; weather/favorite and settings toggles stay native checkboxes. Native focus, selection, accessibility, validation, and disabled presentation remain authoritative.
 
-The optional note field is always visible, including when empty. Its label is `Заметка · необязательно`, its placeholder is `Пара слов о событии`, and its counter starts at `0/150`. The label and counter use native caption and caption2 roles; the multiline native text field inherits the editor’s 13-point body text, reserves three lines, grows to six, then scrolls vertically. New notes save up to 150 graphemes. Longer input stays whole in the draft; the actual N/150 counter turns red and Save is disabled until shortened. Existing longer notes remain fully visible and may be preserved or shortened under the [saved-note allowance in PRODUCT.md](docs/PRODUCT.md#primary-interface). There is no note disclosure action.
+The optional note field is always visible, including when empty. Its label is `Заметка · необязательно` and its placeholder is `Пара слов о событии`. The label and count relative to the configured limit use native caption and caption2 roles. The multiline native text field inherits the editor’s 13-point body text, reserves three lines, grows to six, then scrolls vertically. Longer input stays whole in the draft. The counter turns red and Save is disabled if the draft exceeds its allowance. Existing longer notes remain fully visible and may be preserved or shortened under the [saved-note allowance in PRODUCT.md](docs/PRODUCT.md#primary-interface). There is no note disclosure action.
 
 The `Значок` field is an outlined selection control with label, selected emoji or `Без значка`, disclosure chevron, and a separate clear target when selected. Clearing does not disclose the picker. Its inline picker uses eight compact presets followed by the larger catalog. Disclosure uses height and opacity over 200 ms; selected-value opacity takes 120 ms. Reduce Motion makes both immediate. The inline catalog uses the same paper surface and border language rather than a separate window.
 
@@ -554,9 +564,9 @@ The third event option `Сохранять после даты события` e
 until explicit deletion. Turning it off on a past event invokes the existing inline deletion
 confirmation at Save. Saved summaries and file libraries
 do not include that warning. Import progress and errors use native, readable controls.
-The editor counter is `N/15`: Add is disabled at 15 or above with a visible explanation,
-and removing to 14 enables one new file immediately. Oversized picker batches report remaining
-capacity and add nothing. Legacy collections above 15 are displayed in full, preserve their
+The editor counter shows the active limit: Add is disabled at or above it with a visible explanation,
+and removing a file enables Add when the count is below the limit. Oversized picker batches report remaining
+capacity and add nothing. Collections above the active limit are displayed in full, preserve their
 files and allow removal/unrelated edits; their counter must not imply corruption or force truncation.
 
 Desktop browser cards also show a neutral 11-point paperclip/count summary only when attachments
@@ -660,7 +670,8 @@ Documentation boundary: extracted from `AuroraInstrument.swift`, `Views.swift`, 
 
 The accepted app identity is `native-calendar-graphite-v2`, independent of the application's release
 number. `Resources/NativeDesignContract.json` records deployment and linked compatibility plus the
-required native appearance matrix. `AuroraInstrument.swift` owns the actual colors/tokens and shared
+required native appearance matrix. `Resources/config.yaml` owns the shipped palette and bindings.
+`ApplicationPalette.swift` resolves overrides. `AuroraInstrument.swift` retains the fallback recipe and shared
 primary, secondary and symbol-action components. Use `auroraPrimaryAction()` for editor Save and
 text-attachment Create, `auroraSecondaryAction()` for their Cancel actions, and `AuroraSymbolAction`
 for the existing event star/pencil/copy/trash family. Toolbar Event and Create-day use

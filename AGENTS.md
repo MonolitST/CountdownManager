@@ -6,6 +6,7 @@ Countdown Manager is a native macOS menu-bar application. Keep context and chang
 
 - Countdown Manager release preparation, publication, public verification and post-release handoff: read `.agents/skills/countdown-release/SKILL.md`. Use the established in-app browser publication workflow; authority still follows this file and the current chat.
 - Native macOS interface design, UX review, or desktop window/panel mockups: read `.agents/skills/macos-desktop-design/SKILL.md`. A concept alone does not change the accepted product contract or authorize implementation.
+- Colors, component styling, content limits, and timer presets: read `Resources/config.yaml` and the relevant product contract before changing Swift. The shipped YAML provides defaults; an existing profile's `config.yaml` overrides them at launch. Follow the [configuration verification route](docs/VERIFICATION.md#local-configuration), including for YAML-only changes.
 - Reviewing whether a UI mockup or proposed interaction was accepted is also UX review, including read-only scope/consent reviews. Read that design skill, `DESIGN.md`, and `docs/PRODUCT.md` before concluding; a general request to implement does not accept an unsubmitted prototype option. This route does not apply to ordinary documentation or harness-only work.
 - Swift, SwiftUI, or AppKit implementation and non-trivial code review: read `.agents/skills/swift-code-quality/SKILL.md`.
   - Consult [SwiftUI Pro](https://github.com/twostraws/SwiftUI-Agent-Skill) for SwiftUI state, accessibility, and performance work.
@@ -23,6 +24,7 @@ Countdown Manager is a native macOS menu-bar application. Keep context and chang
 
 - User-visible behaviour and invariants: `docs/PRODUCT.md`
 - Established native visual language and per-surface UI families: `DESIGN.md`; product behaviour still belongs to `docs/PRODUCT.md`
+- Default configurable colors, component bindings, limits and timer presets: `Resources/config.yaml`; resolution and validation belong to `ApplicationConfiguration` and its typed settings
 - Current implementation and ownership: `docs/ARCHITECTURE.md`
 - Verification commands, capabilities, and limitations: `docs/VERIFICATION.md`
 - Durable technical rationale: `docs/decisions/`

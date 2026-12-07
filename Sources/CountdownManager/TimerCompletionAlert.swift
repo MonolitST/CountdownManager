@@ -4,8 +4,6 @@ import QuartzCore
 import SwiftUI
 import CountdownCore
 
-package let timerCompletionAlertDisplayDuration: TimeInterval = 5
-
 package let timerCompletionIconAnimationKey = "countdown.timer.completion-icon"
 
 package func makeTimerCompletionIconAnimation(
@@ -138,13 +136,25 @@ private final class TimerCompletionAlertView: NSView {
 
     private func updatePalette(highContrast: Bool) {
         let scheme: ColorScheme = effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .dark : .light
-        layer?.backgroundColor = NSColor(AuroraInstrument.canvas(for: scheme)).cgColor
-        layer?.borderColor = NSColor(AuroraInstrument.stroke(for: scheme, highContrast: highContrast)).cgColor
+        let palette = accessibilitySettings.palette.mini.withContrast(highContrast)
+        layer?.backgroundColor = palette.nativeLayerColor(
+            "timer.completion_alert.background", for: scheme, highContrast: highContrast,
+            drawingIn: effectiveAppearance,
+            fallback: NSColor(palette.canvas(for: scheme))
+        )
+        layer?.borderColor = palette.nativeLayerColor(
+            "timer.completion_alert.border", for: scheme, highContrast: highContrast,
+            drawingIn: effectiveAppearance,
+            fallback: NSColor(palette.stroke(for: scheme, highContrast: highContrast))
+        )
         layer?.borderWidth = highContrast ? 1 : 0
-        title.textColor = NSColor(AuroraInstrument.ink(for: scheme))
-        detail.textColor = NSColor(highContrast
-            ? AuroraInstrument.ink(for: scheme) : AuroraInstrument.secondaryInk(for: scheme))
-        icon.contentTintColor = NSColor(AuroraInstrument.accent(for: scheme, highContrast: highContrast))
+        title.textColor = palette.native("timer.completion_alert.title", for: scheme, highContrast: highContrast,
+                                         fallback: NSColor(palette.ink(for: scheme)))
+        detail.textColor = palette.native("timer.completion_alert.detail", for: scheme, highContrast: highContrast,
+                                          fallback: NSColor(highContrast ? palette.ink(for: scheme)
+                                                                         : palette.secondaryInk(for: scheme)))
+        icon.contentTintColor = palette.native("timer.completion_alert.icon", for: scheme, highContrast: highContrast,
+                                               fallback: NSColor(palette.accent(for: scheme, highContrast: highContrast)))
     }
 
     func startIconAttention() {
@@ -202,15 +212,20 @@ private final class TimerCompletionAlertView: NSView {
 @MainActor
 final class TimerCompletionAlertPresenter {
     private let accessibilitySettings: AuroraAccessibilitySettings
+    private let displayDuration: TimeInterval
     private weak var appearanceSource: NSWindow?
     private var panel: NSPanel?
     private var sound: NSSound?
     private var dismissWorkItem: DispatchWorkItem?
     private var presentationGeneration = 0
 
-    init(accessibilitySettings: AuroraAccessibilitySettings, appearanceSource: NSWindow? = nil) {
+    init(
+        accessibilitySettings: AuroraAccessibilitySettings, appearanceSource: NSWindow? = nil,
+        displayDuration: TimeInterval = TimerConfiguration.standard.completionAlertSeconds
+    ) {
         self.accessibilitySettings = accessibilitySettings
         self.appearanceSource = appearanceSource
+        self.displayDuration = displayDuration
     }
 
     func present() {
@@ -238,7 +253,7 @@ final class TimerCompletionAlertPresenter {
         }
         dismissWorkItem = workItem
         DispatchQueue.main.asyncAfter(
-            deadline: .now() + timerCompletionAlertDisplayDuration,
+            deadline: .now() + displayDuration,
             execute: workItem
         )
         DiagnosticLog.shared.record("timer.completion-alert presented")

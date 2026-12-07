@@ -211,8 +211,8 @@
 "event.error.invalidIcon" = "Choose one emoji or leave the icon blank.";
 "event.error.missingEvent" = "This event is no longer available.";
 "event.error.missingSubtask" = "This subtask is no longer available.";
-"event.error.noteTooLong" = "New notes can have up to 150 characters. You can keep or shorten an existing longer note.";
-"event.error.subtaskLimit" = "An event can have up to ten subtasks.";
+"event.error.noteTooLong" = "New notes can have up to %1$@ characters. You can keep or shorten an existing longer note.";
+"event.error.subtaskLimit" = "Maximum number of subtasks: %1$@.";
 "event.error.subtaskOrderChanged" = "The subtasks have changed. Try reordering them again.";
 "event.error.subtaskTextRequired" = "Enter text for the subtask.";
 "event.error.subtaskTooLong" = "A subtask can have up to %1$@ characters.";
@@ -262,8 +262,9 @@
 "link.editorHint" = "The name is optional. Start the address with https:// or http://.";
 "link.error.duplicateIdentity" = "The link list contains duplicate IDs.";
 "link.error.invalidAddress" = "Enter a full http:// or https:// address without spaces or login details.";
-"link.error.limit" = "You can add up to ten links.";
-"link.limitHint" = "You’ve added 10 links. Remove one to add another.";
+"link.error.limit" = "Maximum number of links: %1$@.";
+"link.limitHint" = "Link limit: %1$@. Remove links to make room.";
+"link.copyAddressLimitHint" = "Remove links until the copy is within the limit to edit their addresses.";
 "link.missingAddress" = "no address";
 "link.name" = "Link Name";
 "link.namePrompt" = "For example, Directions to the hotel";
@@ -320,6 +321,8 @@
 "settings.loginItem" = "Open at Login";
 "settings.loginPermission" = "Allow in macOS Settings…";
 "settings.saveDiagnostics" = "Save Diagnostics…";
+"settings.configuration.reveal" = "Show config.yaml in Finder";
+"settings.configuration.issue" = "The app is using defaults for the affected settings. Check “%1$@”.";
 "settings.service" = "Maintenance";
 "settings.showWeather" = "Show weather for events";
 "settings.theme" = "Appearance";
@@ -365,7 +368,6 @@
 "subtask.heading" = "Subtasks";
 "subtask.markComplete" = "Mark Complete";
 "subtask.markIncomplete" = "Mark Incomplete";
-"subtask.new" = "New Subtask";
 "subtask.progressSeparator" = " of ";
 "subtask.reorderDown" = "Move Down";
 "subtask.reorderUp" = "Move Up";
@@ -386,6 +388,8 @@
 "timer.finished" = "Time’s Up";
 "timer.oneHour" = "1 hr";
 "timer.presetLabel" = "Timer Duration";
+"timer.presetMinuteOne" = "%1$@ minute";
+"timer.presetMinuteFew" = "%1$@ minutes";
 "timer.presetMinutes" = "%1$@ minutes";
 "timer.remove" = "Remove Timer";
 "timer.start" = "Start";
@@ -407,7 +411,7 @@
 "transfer.namedAction" = "Move subtask: %1$@";
 "transfer.opened" = "Date picker open";
 "transfer.recipient" = "To Event";
-"transfer.recipientFull" = "This event already has 10 subtasks. Choose a different event or date.";
+"transfer.recipientFull" = "This event has reached the subtask limit (%1$@). Choose a different event or date.";
 "transfer.recipientUnavailable" = "The selected event is unavailable. Choose another event.";
 "transfer.sameEventOnly" = "The original event is the only event on this date. Choose another date.";
 
@@ -457,10 +461,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneySearchHeading" = "Search transactions in Money";
-"whatsNew.moneySearchText" = "In the main window, search the entire journal by description or exact amount. Filter by expenses or income and edit transactions from the results.";
-"whatsNew.moneyChartHeading" = "First click selects the chart day";
-"whatsNew.moneyChartText" = "After editing a date, click a day on the chart once to open that day and leave the date field.";
+"whatsNew.configurationHeading" = "Customize both windows";
+"whatsNew.configurationText" = "Open Settings, then choose Show config.yaml in Finder. Edit the colors, limits, or timer presets and relaunch. Updates preserve your file.";
+"whatsNew.limitsHeading" = "More room for subtasks and materials";
+"whatsNew.limitsText" = "Each event or record can now hold up to 20 subtasks, 20 files, and 20 links by default. Lowering a limit preserves saved content.";
+"whatsNew.timerHeading" = "A 3-minute timer preset";
+"whatsNew.timerText" = "The first preset is now 3 minutes. Customize the button order, initial selection, and alert duration in config.yaml.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
@@ -649,7 +655,7 @@
 "money.amountPlaceholder" = "0.00";
 "money.note" = "Label · optional";
 "money.notePlaceholder" = "For example, fuel";
-"money.noteTooLong" = "Use up to 80 characters.";
+"money.noteTooLong" = "Use up to %1$@ characters.";
 "money.kind" = "Transaction type";
 "money.range" = "%1$@ – %2$@";
 "money.unavailableTitle" = "Journal unavailable";

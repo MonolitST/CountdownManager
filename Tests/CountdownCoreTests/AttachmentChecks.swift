@@ -3,8 +3,9 @@ import CountdownCore
 
 func testAttachmentCountLimitAndLegacyPreservation() throws {
     let today = Day(Date(timeIntervalSince1970: 1_800_000_000))
-    let files = try (1...17).map { try EventAttachment(name: "File \($0).txt", byteCount: Int64($0)) }
-    for count in [0, 14, 15] {
+    let limit = EventAttachment.maximumCount
+    let files = try (1...(limit + 2)).map { try EventAttachment(name: "File \($0).txt", byteCount: Int64($0)) }
+    for count in [0, limit - 1, limit] {
         var data = CountdownData()
         let event = Countdown(title: "Within limit", date: today, emoji: "", attachments: Array(files.prefix(count)))
         try data.save(event, primary: false, today: today)
@@ -12,9 +13,9 @@ func testAttachmentCountLimitAndLegacyPreservation() throws {
     }
     var empty = CountdownData()
     do {
-        try empty.save(Countdown(title: "Too many", date: today, emoji: "", attachments: Array(files.prefix(16))),
+        try empty.save(Countdown(title: "Too many", date: today, emoji: "", attachments: Array(files.prefix(limit + 1))),
                        primary: false, today: today)
-        preconditionFailure("A new event must not exceed fifteen attachments")
+        preconditionFailure("A new event must not exceed the attachment limit")
     } catch EventAttachmentError.limitExceeded {}
     try attachmentCheck(empty.items.isEmpty && empty.primaryID == nil)
 
@@ -40,10 +41,10 @@ func testAttachmentCountLimitAndLegacyPreservation() throws {
     try attachmentCheck(data == beforeRejection, "Rejected edits preserve data and favorite")
     legacy.attachments.removeLast()
     try data.save(legacy, primary: true, today: today)
-    try attachmentCheck(data.items[0].attachments.count == 16, "Legacy files can be reduced without a forced batch removal")
-    legacy.attachments = Array(legacy.attachments.prefix(14)) + [additional]
+    try attachmentCheck(data.items[0].attachments.count == limit + 1, "Legacy files can be reduced without a forced batch removal")
+    legacy.attachments = Array(legacy.attachments.prefix(limit - 1)) + [additional]
     try data.save(legacy, primary: true, today: today)
-    try attachmentCheck(data.items[0].attachments.count == 15 && data.items[0].attachments.last == additional)
+    try attachmentCheck(data.items[0].attachments.count == limit && data.items[0].attachments.last == additional)
 
     var expired = beforeRejection
     expired.items[0].date = Day(today.date().addingTimeInterval(-86_400))

@@ -11,6 +11,7 @@ private extension VerticalAlignment {
 }
 
 struct DesktopEventDetail: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: Store
     @ObservedObject var editorSession: EventEditorSession
     let item: Countdown
@@ -44,7 +45,7 @@ struct DesktopEventDetail: View {
     }
 
     private var searchColor: Color {
-        AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
     }
 
     var body: some View {
@@ -133,7 +134,7 @@ struct DesktopEventDetail: View {
                 if item.showsWeather, let forecast = weather.forecast(for: item.date) {
                     DesktopForecastLabel(forecast: forecast)
                         .fixedSize()
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .uiSmokeControl(id: "desktop.weather.detail.\(item.id)", value: { "available" })
                 }
             }
@@ -142,10 +143,10 @@ struct DesktopEventDetail: View {
             Text(presentation.remainingLabel)
                 .font(.custom("Georgia", size: 23))
                 .foregroundStyle(presentation.isToday
-                    ? AuroraInstrument.todayColor(for: colorScheme,
+                    ? palette.todayColor(for: colorScheme,
                                                   highContrast: accessibilitySettings.prefersHighContrast)
-                    : presentation.isPast ? AuroraInstrument.secondaryInk(for: colorScheme)
-                    : AuroraInstrument.accent(for: colorScheme,
+                    : presentation.isPast ? palette.secondaryInk(for: colorScheme)
+                    : palette.accent(for: colorScheme,
                                               highContrast: accessibilitySettings.prefersHighContrast))
         }
         .uiSmokeControl(id: "desktop.detail.identity")
@@ -171,6 +172,7 @@ struct DesktopEventDetail: View {
 }
 
 struct DesktopRecordDetail: View {
+    @Environment(\.countdownPalette) private var palette
     let record: UndatedRecord
     let search: DesktopEventSearch
     let canMutate: Bool
@@ -236,7 +238,7 @@ struct DesktopRecordDetail: View {
     }
 
     private var recordIdentity: some View {
-        let color = AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        let color = palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
         return Text(desktopSearchAttributedText(record.title, search: search, color: color))
             .font(.custom("Georgia", size: 27)).tracking(-0.5)
             .fixedSize(horizontal: false, vertical: true)
@@ -246,6 +248,7 @@ struct DesktopRecordDetail: View {
 }
 
 private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View>: View {
+    @Environment(\.countdownPalette) private var palette
     let owner: SavedMaterialOwner
     let note: String?
     let search: DesktopEventSearch
@@ -303,7 +306,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+        .background(palette.surface(for: colorScheme, elevated: false,
                                             highContrast: accessibilitySettings.prefersHighContrast))
         .background {
             if let requestID = deletionPhase.requestID, isEnabled && canMutate {
@@ -327,7 +330,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
         HStack(spacing: 8) {
             Text(heading)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 0)
@@ -341,11 +344,11 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
 
     @ViewBuilder private var description: some View {
         if let note, !note.isEmpty {
-            let color = AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+            let color = palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
             VStack(alignment: .leading, spacing: 8) {
                 Text(isEvent ? AppText.string("event.note") : AppText.string("record.note"))
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                    .foregroundStyle(palette.ink(for: colorScheme))
                 Text(desktopSearchAttributedText(note, search: search, color: color))
                     .font(.system(size: 13)).lineSpacing(5)
                     .fixedSize(horizontal: false, vertical: true)
@@ -405,6 +408,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
 }
 
 private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
+    @Environment(\.countdownPalette) private var palette
     let ownerID: SavedMaterialOwnerID
     let subtasks: [Subtask]
     let search: DesktopEventSearch
@@ -421,7 +425,7 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
 
     private var controlPrefix: String { ownerID.collection == .events ? "desktop" : "desktop.record" }
     private var searchColor: Color {
-        AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
     }
 
     var body: some View {
@@ -431,7 +435,7 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
             HStack {
                 Text(AppText.string("subtask.heading"))
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                    .foregroundStyle(palette.ink(for: colorScheme))
                     .uiSmokeControl(id: "\(controlPrefix).subtasks.heading.\(ownerID.id)")
                 Spacer()
                 DesktopCompletionLabel(tasks: subtasks)
@@ -441,7 +445,7 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
             if subtasks.isEmpty {
                 Text(AppText.string("desktop.detail.noSubtasks"))
                     .font(.system(size: 13))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             } else {
                 SubtaskReorderRows(subtasks: subtasks, spacing: 13, isEnabled: canReorder,
                                    save: saveSubtaskOrder, row: subtaskRow)
@@ -457,7 +461,7 @@ private struct DesktopSavedChecklist<Trailing: View, Inline: View>: View {
             if completed > 0 && completed == subtasks.count {
                 Label(AppText.string("subtask.finished"), systemImage: "checkmark.circle.fill")
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(AuroraInstrument.todayColor(for: colorScheme,
+                    .foregroundStyle(palette.todayColor(for: colorScheme,
                                                                 highContrast: accessibilitySettings.prefersHighContrast))
                     .accessibilityIdentifier("\(controlPrefix).checklist.complete")
                     .uiSmokeControl(id: "\(controlPrefix).checklist.complete")

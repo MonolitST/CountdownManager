@@ -3,6 +3,7 @@ import CountdownCore
 import SwiftUI
 
 struct MoneyEditorView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: MoneyStore
     let operation: MoneyOperation?
     let today: Day
@@ -53,7 +54,7 @@ struct MoneyEditorView: View {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(error)
                         .font(.caption)
-                        .foregroundStyle(Color(nsColor: .systemRed))
+                        .foregroundStyle(palette.destructive(for: colorScheme, highContrast: palette.highContrast))
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("money.editor.error")
@@ -88,8 +89,7 @@ struct MoneyEditorView: View {
                 }
             }
             .pickerStyle(.segmented)
-            .tint(AuroraInstrument.accentInk(for: .light,
-                highContrast: colorScheme == .light || accessibilitySettings.prefersHighContrast))
+            .tint(palette.selectedSegment(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
             .labelsHidden()
             .accessibilityIdentifier("money.editor.kind")
             .uiSmokeControl(id: "money.editor.kind.income", action: { kind = .income }, value: { kind == .income ? "on" : "off" })
@@ -101,13 +101,13 @@ struct MoneyEditorView: View {
                         .uiSmokeControl(id: "money.editor.amount", value: { amount })
                     Text("₽")
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .accessibilityHidden(true)
                 }
                 if let amountError {
                     Text(amountError)
                         .font(.caption)
-                        .foregroundStyle(Color(nsColor: .systemRed))
+                        .foregroundStyle(palette.destructive(for: colorScheme, highContrast: palette.highContrast))
                         .accessibilityIdentifier("money.editor.amount-error")
                 }
             }
@@ -131,10 +131,10 @@ struct MoneyEditorView: View {
                     .focused($noteFocused)
                     .accessibilityIdentifier("money.editor.note")
                     .uiSmokeControl(id: "money.editor.note", action: { noteFocused = true }, value: { note })
-                if note.count > MoneyOperation.maximumNoteLength {
-                    Text(AppText.string("money.noteTooLong"))
+                if !noteIsAllowed {
+                    Text(AppText.string("money.noteTooLong", String(store.noteLimit)))
                         .font(.caption)
-                        .foregroundStyle(Color(nsColor: .systemRed))
+                        .foregroundStyle(palette.destructive(for: colorScheme, highContrast: palette.highContrast))
                 }
             }
         }
@@ -170,7 +170,7 @@ struct MoneyEditorView: View {
                         .frame(minHeight: 28)
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .deletionConfirmationFocus($deletionFocus, equals: .trigger, showsEffect: $showsDeletionFocus,
                                            activate: { requestDeletion(operation.id) })
                 .accessibilityIdentifier("money.editor.delete")
@@ -197,8 +197,12 @@ struct MoneyEditorView: View {
 
     private var canSave: Bool {
         store.canMutate && !performingAction && deletionPhase == .closed
-            && MoneyAmount.parse(amount) != nil && note.count <= MoneyOperation.maximumNoteLength && Day(date, calendar: MoneyLedger.civilCalendar) <= today
+            && MoneyAmount.parse(amount) != nil && noteIsAllowed && Day(date, calendar: MoneyLedger.civilCalendar) <= today
     }
+
+    private var allowedNoteLength: Int { max(store.noteLimit, operation?.note.count ?? 0) }
+
+    private var noteIsAllowed: Bool { note.count <= allowedNoteLength }
 
     private var amountError: String? {
         if rejectedPaste { return AppText.string("money.amount.paste") }
@@ -215,7 +219,7 @@ struct MoneyEditorView: View {
     private func save() {
         guard canSave, let cents = MoneyAmount.parse(amount),
               let entry = try? MoneyOperation(id: operation?.id ?? UUID(), kind: kind, day: Day(date, calendar: MoneyLedger.civilCalendar),
-                                              amount: cents, note: note) else { return }
+                                              amount: cents, note: note, maximumNoteLength: allowedNoteLength) else { return }
         let write = if let operation { store.update(entry, replacing: operation) } else { store.insert(entry) }
         guard let write else { return }
         performingAction = true
@@ -258,6 +262,7 @@ struct MoneyEditorView: View {
 }
 
 struct MoneyBalanceEditorView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: MoneyStore
     let close: () -> Void
     private let isAdjustment: Bool
@@ -328,7 +333,7 @@ struct MoneyBalanceEditorView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(isAdjustment ? AppText.string("money.balance.adjustMessage") : AppText.string("money.balance.setMessage"))
                 .font(.system(size: 13))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 5) {
                 Text(AppText.string("money.balance.amount"))
@@ -341,7 +346,7 @@ struct MoneyBalanceEditorView: View {
                         .uiSmokeControl(id: "money.balance.editor.amount", value: { amount })
                     Text("₽")
                         .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .accessibilityHidden(true)
                 }
                 .disabled(performingAction || !store.canMutate)
@@ -349,7 +354,7 @@ struct MoneyBalanceEditorView: View {
             if let error = errorMessage {
                 Text(error)
                     .font(.caption)
-                    .foregroundStyle(Color(nsColor: .systemRed))
+                    .foregroundStyle(palette.destructive(for: colorScheme, highContrast: palette.highContrast))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("money.balance.editor.error")
                     .uiSmokeControl(id: "money.balance.editor.error", value: { error })

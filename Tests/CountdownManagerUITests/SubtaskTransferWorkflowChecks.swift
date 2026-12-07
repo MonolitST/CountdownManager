@@ -323,7 +323,7 @@ private func testTransferRevalidatesEditedDestination(in directory: URL, default
                                                     to: target.id, on: fixture.tomorrow)
     precondition(dateRejected == nil && writes == 1 && store.data == afterDateEdit)
     changed.date = fixture.tomorrow
-    changed.subtasks = try (1...10).map { try Subtask(text: "Completed \($0)", isCompleted: true) }
+    changed.subtasks = try (1...store.limits.subtasksPerItem).map { try Subtask(text: "Completed \($0)", isCompleted: true) }
     let savedCapacityEdit = await store.save(changed, primary: false, requireExisting: true)
     precondition(savedCapacityEdit)
     let afterCapacityEdit = store.data

@@ -11,6 +11,7 @@ final class CountdownManagerXCUITests: XCTestCase {
     private var app: XCUIApplication!
     private var testHome: URL!
     private var defaultsSuiteName: String!
+    private var originalPathInputSource: String?
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -35,6 +36,7 @@ final class CountdownManagerXCUITests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        try restorePathInputSourceIfNeeded()
         if let app, app.state != .notRunning {
             if testRun?.hasSucceeded == false {
                 let snapshot = XCTAttachment(screenshot: app.screenshot())
@@ -126,7 +128,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         desktop.radioButtons["Записи"].click()
         let record = desktop.buttons["desktop.record.\(recordID)"]
         XCTAssertTrue(record.waitForExistence(timeout: 3))
-        record.click()
+        XCTAssertTrue(record.isSelected, "The desktop should select the sole synchronized record")
         let desktopEdit = desktop.buttons["Редактировать запись"]
         XCTAssertTrue(desktopEdit.waitForExistence(timeout: 3))
         desktopEdit.click()
@@ -141,8 +143,7 @@ final class CountdownManagerXCUITests: XCTestCase {
 
         desktop.buttons["desktop.panel"].click()
         XCTAssertTrue(panel.waitForExistence(timeout: 4))
-        XCTAssertTrue(miniEdit.waitForExistence(timeout: 3))
-        miniEdit.click()
+        clickVisibleMiniControl(miniEdit)
         XCTAssertTrue(title.waitForExistence(timeout: 3))
         XCTAssertEqual(title.value as? String, updatedTitle)
         XCTAssertEqual(note.value as? String, savedNote)
@@ -298,7 +299,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         try writeMoneyFixture(id: neighborID, note: "701", amount: 2_500)
         try writeItems(persistedItems(), primaryID: nil)
         let eventBytes = try Data(contentsOf: dataURL)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let panel = launchMoneyMonkeyPanel()
         panel.buttons["panel.money.add"].click()
 
@@ -367,7 +368,7 @@ final class CountdownManagerXCUITests: XCTestCase {
                                          day: expense.day, amount: 31_000, note: "Введённая подпись")
         let bytes = try JSONEncoder().encode([expense, income])
         try bytes.write(to: moneyURL, options: .atomic)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let today = desktop.radioButtons["Сегодня"]
         let scale = desktop.descendants(matching: .any)["desktop.money.today.chart"].firstMatch
@@ -418,7 +419,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         try originalBytes.write(to: moneyURL, options: .atomic)
         try writeItems(persistedItems(), primaryID: nil)
         let eventBytes = try Data(contentsOf: dataURL)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let prefix = "desktop.money.search"
         let search = desktop.textFields[prefix]
@@ -524,7 +525,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         ]
         let bytes = try JSONEncoder().encode(journal)
         try bytes.write(to: moneyURL, options: .atomic)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let date = desktop.staticTexts["desktop.money.day.date"]
         let dateFormat = Date.FormatStyle(locale: Locale(identifier: "ru_RU")).year().month(.wide).day()
@@ -657,7 +658,7 @@ final class CountdownManagerXCUITests: XCTestCase {
                                             day: fields, amount: 240_000, note: "Native chart click")]
         let original = try JSONEncoder().encode(journal)
         try original.write(to: moneyURL, options: .atomic)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let picker = desktop.datePickers["desktop.money.day.picker"]
         let selectedDate = desktop.staticTexts["desktop.money.day.date"]
@@ -719,7 +720,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         }
         let original = [existing, current] + laterOperations
         try JSONEncoder().encode(original).write(to: moneyURL, options: .atomic)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let panel = app.windows["main.panel"]
         let history = desktop.radioButtons["История"]
@@ -806,7 +807,7 @@ final class CountdownManagerXCUITests: XCTestCase {
     }
 
     func testMoneyDesktopUnsetBalanceOpensNativeEditorAndCancels() throws {
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let setBalance = desktop.buttons["desktop.money.balance.edit"]
         let currentBalance = desktop.staticTexts["desktop.money.balance.current"]
@@ -935,7 +936,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         try writeMoneyFixture(id: id, note: "801", amount: 3_200)
         try writeItems(persistedItems(), primaryID: nil)
         let savedBytes = try Data(contentsOf: moneyURL)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let edit = desktop.buttons["desktop.money.edit.\(id)"]
         XCTAssertTrue(edit.waitForExistence(timeout: 3))
@@ -1047,7 +1048,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         try JSONSerialization.data(withJSONObject: fixture).write(to: moneyURL, options: .atomic)
         try writeItems(persistedItems(), primaryID: nil)
         let savedJournal = try Data(contentsOf: moneyURL)
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let trash = desktop.buttons["desktop.money.delete.\(removedID)"]
         XCTAssertTrue(trash.waitForExistence(timeout: 3))
@@ -1093,6 +1094,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         let destinationPath = directory.resolvingSymlinksInPath().path
         panel.textFields["saveAsNameTextField"].click()
         activateForKeyboardInput()
+        try beginNativePathTyping()
         app.typeKey(try currentLayoutShortcutKey("g"), modifierFlags: [.command, .shift])
         let goTo = app.sheets["GoToWindow"]
         XCTAssertTrue(goTo.waitForExistence(timeout: 3))
@@ -1106,6 +1108,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(path.value as? String, destinationPath)
         path.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(waitForAbsence(goTo))
+        try restorePathInputSourceIfNeeded()
         let displaysDestination = NSPredicate { _, _ in
             panel.popUpButtons.allElementsBoundByIndex.contains {
                 $0.value as? String == directory.lastPathComponent || $0.label == directory.lastPathComponent
@@ -1116,9 +1119,63 @@ final class CountdownManagerXCUITests: XCTestCase {
                       "Save is allowed only after the native dialog displays the isolated destination")
     }
 
-    private func configureMoneyDesktopPreview() throws {
+    private func configureDesktopPreview() throws {
         try Data().write(to: testHome.appendingPathComponent(".countdown-visual-preview-environment"))
         app.launchArguments = ["--visual-preview", "--desktop-preview", "-CountdownLaunchLanguage", "ru", "-AppleLanguages", "(ru)"]
+    }
+
+    private func launchMiniThroughDesktop() {
+        app.launch()
+        let handoff = app.windows["desktop.window"].buttons["desktop.panel"]
+        XCTAssertTrue(handoff.waitForExistence(timeout: 5))
+        handoff.click()
+        XCTAssertTrue(app.windows["main.panel"].waitForExistence(timeout: 4))
+    }
+
+    private func clickVisibleMiniControl(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let panel = app.windows["main.panel"]
+        XCTAssertTrue(control.waitForExistence(timeout: 3), file: file, line: line)
+        let target = control.frame
+        let window = panel.frame
+        guard control.isEnabled, !target.isEmpty, window.contains(target) else {
+            XCTFail("Expected enabled control entirely inside the mini-panel: \(control.identifier)", file: file, line: line)
+            return
+        }
+        // On a floating mini-panel XCUI's scroll-to-hit can fail on an already visible control.
+        // Dispatch a physical click at its current AX frame and assert the resulting UI separately.
+        panel.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: target.midX - window.minX, dy: target.midY - window.minY))
+            .click()
+    }
+
+    private func openVisibleMiniEventEditor() {
+        clickVisibleMiniControl(app.buttons["event.edit.\(eventID)"])
+        XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 3))
+    }
+
+    private func clickMiniEditorControl(_ control: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        let panel = app.windows["main.panel"]
+        let scroll = panel.scrollViews["editor.scroll"]
+        XCTAssertTrue(scroll.waitForExistence(timeout: 3), file: file, line: line)
+        XCTAssertTrue(control.waitForExistence(timeout: 3), file: file, line: line)
+        for _ in 0..<6 {
+            let window = panel.frame
+            let viewport = scroll.frame.intersection(window)
+            let target = control.frame
+            guard !viewport.isEmpty, !target.isEmpty else { break }
+            if viewport.contains(target) {
+                clickVisibleMiniControl(control, file: file, line: line)
+                return
+            }
+            let point = panel.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: viewport.midX - window.minX, dy: viewport.midY - window.minY))
+            point.scroll(byDeltaX: 0, deltaY: target.minY < viewport.minY ? 180 : -180)
+            let moved = NSPredicate { _, _ in control.exists && control.frame != target }
+            if XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 2) != .completed {
+                break
+            }
+        }
+        XCTFail("Expected fully visible editor control after scrolling: \(control.identifier)", file: file, line: line)
     }
 
     private func launchMiniMoney() -> XCUIElement {
@@ -1272,7 +1329,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         var journal = MoneyMonkeyJournal(seed: seed, eventBytes: try Data(contentsOf: dataURL),
                                          recordBytes: recordBytes, expected: fixtures, previousBytes: fixtureBytes)
 
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let panel = launchMoneyMonkeyPanel()
         try moneyMonkeyCheckpoint("opened mini Money from the desktop footer", journal: &journal)
         checkMoneyMonkeyMini(panel, day: today, journal: journal)
@@ -2001,24 +2058,27 @@ final class CountdownManagerXCUITests: XCTestCase {
     }
 
     func testSubtaskEditCancelSaveAndCompletion() throws {
-        app.launch()
+        try configureDesktopPreview()
+        launchMiniThroughDesktop()
         let disclosure = app.buttons["subtasks.disclosure.\(eventID)"]
-        XCTAssertTrue(disclosure.waitForExistence(timeout: 3))
-        disclosure.click()
+        clickVisibleMiniControl(disclosure)
         XCTAssertTrue(waitForLabel(disclosure, containing: "раскрыть"))
-        disclosure.click()
+        clickVisibleMiniControl(disclosure)
         XCTAssertTrue(waitForLabel(disclosure, containing: "свернуть"))
         let toggle = app.checkBoxes["subtask.toggle.\(activeSubtaskID)"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 2))
-        toggle.click()
-        openEditor()
+        clickVisibleMiniControl(toggle)
+        XCTAssertTrue(waitForSubtaskCompletion(activeSubtaskID, equals: true))
+        let edit = app.buttons["event.edit.\(eventID)"]
+        clickVisibleMiniControl(edit)
+        XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 3))
         let field = app.textFields["editor.subtask.\(activeSubtaskID)"]
         let scroll = app.scrollViews["editor.scroll"]
         scroll.swipeUp()
         XCTAssertTrue(field.waitForExistence(timeout: 2))
         replace(field, with: "Отменённая подзадача")
         app.buttons["editor.cancel"].click()
-        openEditor()
+        clickVisibleMiniControl(edit)
+        XCTAssertTrue(app.textFields["editor.title"].waitForExistence(timeout: 3))
         scroll.swipeUp()
         XCTAssertEqual(field.value as? String, "Active fixture subtask")
         replace(field, with: "Сохранённая подзадача")
@@ -2342,9 +2402,11 @@ final class CountdownManagerXCUITests: XCTestCase {
         var items = try persistedItems()
         items[0]["links"] = [["id": linkID, "name": "Маршрут", "address": "https://example.com/route"]]
         try writeItems(items, primaryID: eventID)
+        try configureDesktopPreview()
         app.launch()
-        app.buttons["desktop.open"].click()
-        let edit = app.buttons.matching(NSPredicate(format: "label == %@", "Редактировать событие")).firstMatch
+        let desktop = app.windows["desktop.window"]
+        XCTAssertTrue(desktop.waitForExistence(timeout: 4))
+        let edit = desktop.buttons.matching(NSPredicate(format: "label == %@", "Редактировать событие")).firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 3))
         edit.click()
         let name = app.textFields["editor.links.name.\(linkID)"]
@@ -2794,6 +2856,40 @@ final class CountdownManagerXCUITests: XCTestCase {
 
     private func currentLayoutUndoKey() throws -> String {
         try currentLayoutShortcutKey("z")
+    }
+
+    private func currentInputSourceIdentifier() throws -> String {
+        let source = try XCTUnwrap(TISCopyCurrentKeyboardInputSource()?.takeRetainedValue())
+        let raw = try XCTUnwrap(TISGetInputSourceProperty(source, kTISPropertyInputSourceID))
+        return Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String
+    }
+
+    private func selectInputSource(_ accepts: @escaping (String) -> Bool) throws {
+        if accepts(try currentInputSourceIdentifier()) { return }
+        let filter = [kTISPropertyInputSourceIsEnabled: true, kTISPropertyInputSourceIsSelectCapable: true] as CFDictionary
+        let enabled = try XCTUnwrap(TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource])
+        let source = try XCTUnwrap(enabled.first {
+            guard let raw = TISGetInputSourceProperty($0, kTISPropertyInputSourceID) else { return false }
+            return accepts(Unmanaged<CFString>.fromOpaque(raw).takeUnretainedValue() as String)
+        }, "The required keyboard layout must already be enabled")
+        XCTAssertEqual(TISSelectInputSource(source), noErr, "Select an existing macOS input source for the test")
+        let selected = NSPredicate { _, _ in (try? self.currentInputSourceIdentifier()).map(accepts) == true }
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: selected, object: nil)], timeout: 3),
+                       .completed, "Verify the active macOS input source after selection")
+    }
+
+    private func beginNativePathTyping() throws {
+        let current = try currentInputSourceIdentifier()
+        let latinLayouts = ["com.apple.keylayout.ABC", "com.apple.keylayout.US"]
+        guard !latinLayouts.contains(current) else { return }
+        originalPathInputSource = current
+        try selectInputSource { latinLayouts.contains($0) }
+    }
+
+    private func restorePathInputSourceIfNeeded() throws {
+        guard let originalPathInputSource else { return }
+        try selectInputSource { $0 == originalPathInputSource }
+        self.originalPathInputSource = nil
     }
 
     private func recordKeyboardInputSources(phase: String) {
@@ -3371,7 +3467,7 @@ final class CountdownManagerXCUITests: XCTestCase {
     }
 
     func testDesktopDividerHoverAndDragAcrossSections() throws {
-        try configureMoneyDesktopPreview()
+        try configureDesktopPreview()
         let desktop = launchDesktopMoney()
         let resizeCursor: NSCursor
         if #available(macOS 15, *) { resizeCursor = .columnResize }
@@ -3687,12 +3783,12 @@ final class CountdownManagerXCUITests: XCTestCase {
         let bytes = Data("Isolated attachment contents\n".utf8)
         try bytes.write(to: source)
         let originalEvents = try Data(contentsOf: dataURL)
-        app.launch()
-        openEditor()
+        try configureDesktopPreview()
+        launchMiniThroughDesktop()
+        openVisibleMiniEventEditor()
         let add = app.buttons["editor.attachments.add"]
         XCTAssertTrue(add.waitForExistence(timeout: 3), "The editor must expose its attachment Add action separately from the section")
-        revealInEditor(add, fullyInViewport: true)
-        add.click()
+        clickMiniEditorControl(add)
         let picker = app.sheets["open-panel"]
         XCTAssertTrue(picker.waitForExistence(timeout: 3), "A real native open sheet must appear")
         picker.buttons["CancelButton"].click()
@@ -3714,7 +3810,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: source), bytes)
         XCTAssertEqual(try Data(contentsOf: dataURL), originalEvents)
 
-        openEditor()
+        openVisibleMiniEventEditor()
         try selectNativeAttachment(source)
         XCTAssertTrue(pendingRemove.waitForExistence(timeout: 3))
         app.buttons["editor.save"].click()
@@ -3733,7 +3829,10 @@ final class CountdownManagerXCUITests: XCTestCase {
         let desktopSection = app.descendants(matching: .any).matching(identifier: "desktop.attachments.\(eventID)").firstMatch
         XCTAssertTrue(desktopSection.waitForExistence(timeout: 3))
         XCTAssertTrue(desktopSection.staticTexts["Вложения"].exists)
-        XCTAssertTrue(desktopSection.staticTexts["1"].exists)
+        let countText = "Вложения: 1"
+        let attachmentCount = desktopSection.descendants(matching: .any)
+            .matching(NSPredicate(format: "label ENDSWITH %@ OR value ENDSWITH %@", countText, countText)).firstMatch
+        XCTAssertTrue(attachmentCount.exists, "The desktop attachment summary must report one saved file")
         let openID = "attachments.open.\(eventID).\(savedID)"
         XCTAssertTrue(app.buttons[openID].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons[openID].label.contains(source.lastPathComponent))
@@ -3741,25 +3840,21 @@ final class CountdownManagerXCUITests: XCTestCase {
         let disclosure = app.buttons["panel.attachments.toggle.\(eventID)"]
         XCTAssertTrue(disclosure.waitForExistence(timeout: 3))
         XCTAssertTrue(disclosure.label.contains("1"))
-        for _ in 0..<4 where !disclosure.isHittable { app.scrollViews["event.list"].swipeUp() }
-        XCTAssertTrue(disclosure.isHittable)
-        disclosure.click()
+        clickVisibleMiniControl(disclosure)
         XCTAssertTrue(app.buttons[openID].waitForExistence(timeout: 3))
         XCTAssertTrue(app.buttons[openID].label.contains(source.lastPathComponent))
 
-        openEditor()
+        openVisibleMiniEventEditor()
         let remove = app.buttons["editor.attachments.remove.\(savedID)"]
-        revealInEditor(remove, fullyInViewport: true)
-        remove.click()
+        clickMiniEditorControl(remove)
         XCTAssertTrue(waitForAbsence(remove))
         app.buttons["editor.cancel"].click()
         XCTAssertTrue(app.buttons["event.edit.\(eventID)"].waitForExistence(timeout: 3))
         XCTAssertEqual(try persistedItems().first?["attachments"] as? NSArray, metadata as NSArray)
         XCTAssertEqual(try Data(contentsOf: savedCopy), bytes, "Cancelled removal must retain the saved copy")
 
-        openEditor()
-        revealInEditor(remove, fullyInViewport: true)
-        remove.click()
+        openVisibleMiniEventEditor()
+        clickMiniEditorControl(remove)
         app.buttons["editor.save"].click()
         XCTAssertTrue(app.buttons["event.edit.\(eventID)"].waitForExistence(timeout: 3))
         XCTAssertTrue((try persistedItems().first?["attachments"] as? [[String: Any]] ?? []).isEmpty)
@@ -4072,13 +4167,13 @@ final class CountdownManagerXCUITests: XCTestCase {
     private func selectNativeAttachment(_ source: URL) throws {
         let add = app.buttons["editor.attachments.add"]
         XCTAssertTrue(add.waitForExistence(timeout: 3))
-        revealInEditor(add, fullyInViewport: true)
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in add.isEnabled }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 3), .completed)
-        add.click()
+        clickMiniEditorControl(add)
         let picker = app.sheets["open-panel"]
         XCTAssertTrue(picker.waitForExistence(timeout: 3), "The native picker must reopen after Cancel")
         activateForKeyboardInput()
+        try beginNativePathTyping()
         app.typeKey(try currentLayoutShortcutKey("g"), modifierFlags: [.command, .shift])
         let goToFolder = app.sheets["GoToWindow"]
         XCTAssertTrue(goToFolder.waitForExistence(timeout: 3))
@@ -4092,6 +4187,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(path.value as? String, source.path)
         path.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(waitForAbsence(goToFolder))
+        try restorePathInputSourceIfNeeded()
         let choose = picker.buttons["OKButton"]
         let chooseEnabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in choose.isEnabled }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [chooseEnabled], timeout: 3), .completed)
@@ -4107,6 +4203,55 @@ final class CountdownManagerXCUITests: XCTestCase {
     private func waitForAttachmentFile(_ url: URL, exists: Bool) -> Bool {
         let predicate = NSPredicate { _, _ in FileManager.default.fileExists(atPath: url.path) == exists }
         return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: nil)], timeout: 5) == .completed
+    }
+
+    func testConfigurationRelaunchPreservesLocalFileAndRunningTimer() throws {
+        let file = dataURL.deletingLastPathComponent().appendingPathComponent("config.yaml")
+        let personal = Data("""
+            # Written before this app launch
+            version: 1
+            limits:
+              subtasks_per_item: 1
+            timer:
+              presets_minutes: [7, 2]
+              default_minutes: 2
+            """.utf8)
+        try personal.write(to: file)
+        let previousModification = Date(timeIntervalSince1970: 1_000_000)
+        try FileManager.default.setAttributes([.modificationDate: previousModification], ofItemAtPath: file.path)
+        let existingEvents = try Data(contentsOf: dataURL)
+        try configureDesktopPreview()
+        let panel = app.windows["main.panel"]
+        launchMiniThroughDesktop()
+        let seven = panel.buttons["timer.duration.7"]
+        let two = panel.buttons["timer.duration.2"]
+        XCTAssertTrue(seven.waitForExistence(timeout: 4))
+        XCTAssertTrue(two.exists)
+        XCTAssertLessThan(seven.frame.minX, two.frame.minX)
+        XCTAssertFalse(panel.buttons["timer.duration.30"].exists)
+        XCTAssertEqual(try Data(contentsOf: file), personal)
+        XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: file.path)[.modificationDate] as? Date,
+                       previousModification)
+
+        panel.buttons["timer.start"].click()
+        XCTAssertTrue(app.staticTexts["timer.running"].waitForExistence(timeout: 4))
+        let quit = panel.buttons["Выйти"]
+        XCTAssertTrue(quit.exists)
+        quit.click()
+        let stopped = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in self.app.state == .notRunning },
+                                                object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [stopped], timeout: 5), .completed)
+        let invalid = Data("timer: [\n".utf8)
+        try invalid.write(to: file)
+        launchMiniThroughDesktop()
+        XCTAssertTrue(app.staticTexts["timer.running"].waitForExistence(timeout: 4))
+        panel.buttons["timer.delete"].click()
+        XCTAssertTrue(panel.buttons["timer.duration.3"].waitForExistence(timeout: 4))
+        XCTAssertFalse(panel.buttons["timer.duration.7"].exists)
+        panel.buttons["settings.open"].click()
+        XCTAssertTrue(app.staticTexts["settings.configuration.issue"].waitForExistence(timeout: 4))
+        XCTAssertEqual(try Data(contentsOf: file), invalid)
+        XCTAssertEqual(try Data(contentsOf: dataURL), existingEvents)
     }
 
     func testSettingsDiagnosticArchiveCancelAndSave() throws {
@@ -4135,6 +4280,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(["Countdown-Diagnostics.zip", "Countdown-Diagnostics"].contains(filename.value as? String ?? ""))
         filename.click()
         activateForKeyboardInput()
+        try beginNativePathTyping()
         app.typeKey(try currentLayoutShortcutKey("g"), modifierFlags: [.command, .shift])
         let goToFolder = app.sheets["GoToWindow"]
         XCTAssertTrue(goToFolder.waitForExistence(timeout: 3))
@@ -4150,6 +4296,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(folder.value as? String, testHome.path)
         folder.typeKey(.return, modifierFlags: [])
         XCTAssertTrue(waitForAbsence(goToFolder))
+        try restorePathInputSourceIfNeeded()
         let save = panel.buttons["OKButton"]
         let saveEnabled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in save.isEnabled }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [saveEnabled], timeout: 3), .completed)

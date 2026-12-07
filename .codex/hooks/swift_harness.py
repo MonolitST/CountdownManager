@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Codex lifecycle hooks for incremental SwiftLint and Swift completion gates."""
+"""Codex hooks for incremental SwiftLint and Swift/YAML completion gates."""
 
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ def read_event() -> dict[str, Any]:
 
 def swift_snapshot(root: Path) -> dict[str, str]:
     result = subprocess.run(
-        ["git", "ls-files", "-co", "--exclude-standard", "-z", "--", "*.swift"],
+        ["git", "ls-files", "-co", "--exclude-standard", "-z", "--", "*.swift", "Resources/config.yaml"],
         cwd=root,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -169,6 +169,7 @@ def gate_fingerprint(root: Path, snapshot: dict[str, str]) -> str:
         ".swiftlint.yml",
         "verify.sh",
         "Package.resolved",
+        "Resources/config.yaml",
         "Tests/test_native_design_system.py",
         "Tests/test_native_design_contract.py",
         "Tests/test_localization_resources.py",
@@ -234,7 +235,10 @@ def post_tool_use(root: Path, event: dict[str, Any], path: Path) -> None:
     state["last_gate_pass"] = None
     save_state(path, state)
 
-    return_code, output = lint_command(root, changed)
+    swift_files = [path for path in changed if path.endswith(".swift")]
+    if not swift_files:
+        return
+    return_code, output = lint_command(root, swift_files)
     if return_code != 0:
         details = output or "SwiftLint failed without diagnostic output."
         failure(f"Quick SwiftLint failed after a Swift edit.\n{details}")

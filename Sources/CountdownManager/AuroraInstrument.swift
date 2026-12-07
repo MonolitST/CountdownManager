@@ -5,12 +5,14 @@ import CountdownCore
 final class AuroraAccessibilitySettings: ObservableObject {
     @Published private(set) var prefersHighContrast: Bool
     @Published private(set) var prefersReducedMotion: Bool
+    let palette: ApplicationPalette
 
     private var displayOptionsObserver: NSObjectProtocol?
     private var isolatedCaptureOverride: Bool?
     private var isolatedReduceMotionOverride: Bool?
 
-    init() {
+    init(palette: ApplicationPalette = .standard) {
+        self.palette = palette
         prefersHighContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         prefersReducedMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         displayOptionsObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -142,6 +144,7 @@ enum AuroraInstrument {
 }
 
 private struct AuroraPrimaryActionModifier: ViewModifier {
+    @Environment(\.countdownPalette) private var palette
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -149,14 +152,17 @@ private struct AuroraPrimaryActionModifier: ViewModifier {
         content
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .tint(AuroraInstrument.accent(for: colorScheme,
-                                          highContrast: accessibilitySettings.prefersHighContrast))
-            .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
+            .tint(palette.color("buttons.primary.background", for: colorScheme,
+                                highContrast: accessibilitySettings.prefersHighContrast,
+                                fallback: palette.accent(for: colorScheme, highContrast: palette.highContrast)))
+            .foregroundStyle(palette.color("buttons.primary.text", for: colorScheme, highContrast: palette.highContrast,
+                                           fallback: palette.onAccent(for: colorScheme, highContrast: palette.highContrast)))
             .font(.system(size: 12))
     }
 }
 
 private struct AuroraSecondaryActionModifier: ViewModifier {
+    @Environment(\.countdownPalette) private var palette
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -164,13 +170,15 @@ private struct AuroraSecondaryActionModifier: ViewModifier {
         content
             .buttonStyle(.bordered)
             .controlSize(.large)
-            .tint(AuroraInstrument.accent(for: colorScheme,
-                                          highContrast: accessibilitySettings.prefersHighContrast))
+            .tint(palette.color("buttons.secondary.tint", for: colorScheme,
+                                highContrast: accessibilitySettings.prefersHighContrast,
+                                fallback: palette.accent(for: colorScheme, highContrast: palette.highContrast)))
             .font(.system(size: 12))
     }
 }
 
 private struct AuroraToolbarActionModifier: ViewModifier {
+    @Environment(\.countdownPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
 
     func body(content: Content) -> some View {
@@ -178,7 +186,8 @@ private struct AuroraToolbarActionModifier: ViewModifier {
             .buttonStyle(.bordered)
             .controlSize(.regular)
             .font(.system(size: 13))
-            .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+            .foregroundStyle(palette.color("buttons.toolbar.text", for: colorScheme, highContrast: palette.highContrast,
+                                           fallback: palette.ink(for: colorScheme)))
     }
 }
 
@@ -214,6 +223,7 @@ struct AuroraToolbarLabel: View {
 }
 
 struct AuroraSymbolAction: View {
+    @Environment(\.countdownPalette) private var palette
     enum Surface {
         case desktop
         case mini
@@ -247,11 +257,13 @@ struct AuroraSymbolAction: View {
     private var foreground: Color {
         switch tone {
         case .ink:
-            AuroraInstrument.ink(for: colorScheme)
+            return palette.ink(for: colorScheme)
         case .secondary:
-            AuroraInstrument.secondaryInk(for: colorScheme)
+            return palette.secondaryInk(for: colorScheme)
         case .accent:
-            AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+            let contrast = accessibilitySettings.prefersHighContrast
+            return palette.color("buttons.favorite_selected.icon", for: colorScheme, highContrast: contrast,
+                                 fallback: palette.accent(for: colorScheme, highContrast: contrast))
         }
     }
 
@@ -282,14 +294,16 @@ enum AuroraTimerAppearance {
 }
 
 struct AuroraPanelCanvas: View {
+    @Environment(\.countdownPalette) private var palette
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        AuroraInstrument.canvas(for: colorScheme)
+        palette.canvas(for: colorScheme)
     }
 }
 
 struct AuroraTimerBackground: View {
+    @Environment(\.countdownPalette) private var palette
     let appearance: AuroraTimerAppearance
 
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -299,15 +313,14 @@ struct AuroraTimerBackground: View {
         baseColor
             .overlay {
                 if case .finished = appearance {
-                    AuroraInstrument.finishedColor(
-                        for: colorScheme,
-                        highContrast: accessibilitySettings.prefersHighContrast
-                    ).opacity(0.1)
+                    let contrast = accessibilitySettings.prefersHighContrast
+                    palette.color("timer.finished_overlay", for: colorScheme, highContrast: contrast,
+                                  fallback: palette.finishedColor(for: colorScheme, highContrast: contrast).opacity(0.1))
                 }
             }
             .overlay(alignment: .bottom) {
                 Rectangle()
-                    .fill(AuroraInstrument.stroke(
+                    .fill(palette.stroke(
                         for: colorScheme,
                         highContrast: accessibilitySettings.prefersHighContrast
                     ))
@@ -317,17 +330,20 @@ struct AuroraTimerBackground: View {
     }
 
     private var baseColor: Color {
+        let contrast = accessibilitySettings.prefersHighContrast
         switch appearance {
         case .idle:
-            AuroraInstrument.surface(for: colorScheme, elevated: false,
-                                     highContrast: accessibilitySettings.prefersHighContrast)
+            return palette.color("timer.idle_background", for: colorScheme, highContrast: contrast,
+                                 fallback: palette.surface(for: colorScheme, elevated: false, highContrast: contrast))
         case .running, .finished:
-            AuroraInstrument.timerSurface(for: colorScheme)
+            return palette.color("timer.running_background", for: colorScheme, highContrast: contrast,
+                                 fallback: palette.timerSurface(for: colorScheme))
         }
     }
 }
 
 struct AuroraTimerPresetSelector: View {
+    @Environment(\.countdownPalette) private var palette
     let presets: [Int]
     @Binding var selection: Int
     var controlIDPrefix = "timer.duration"
@@ -394,10 +410,11 @@ struct AuroraTimerPresetSelector: View {
         .keyboardFocusableAction(when: focusRequest != nil) { select(minutes) }
         .auroraKeyboardFocusEffect(focusedPreset == minutes)
         .focused($focusedPreset, equals: minutes)
-        .accessibilityLabel(AppText.string("timer.presetMinutes", "\(minutes)"))
+        .accessibilityLabel(timerPresetAccessibilityLabel(minutes))
         .accessibilityHint(isSelected ? onboardingHint ?? "" : "")
         .accessibilityValue(isSelected ? AppText.string("common.selected") : AppText.string("common.unselected"))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .accessibilityIdentifier("\(controlIDPrefix).\(minutes)")
         .uiSmokeControl(
             id: "\(controlIDPrefix).\(minutes)",
             action: { select(minutes) },
@@ -406,20 +423,22 @@ struct AuroraTimerPresetSelector: View {
     }
 
     private var selectionBackground: some View {
-        RoundedRectangle(cornerRadius: 5)
-            .fill(AuroraInstrument.accentSurface(
-                for: colorScheme,
-                highContrast: accessibilitySettings.prefersHighContrast
-            ))
+        let contrast = accessibilitySettings.prefersHighContrast
+        return RoundedRectangle(cornerRadius: 5)
+            .fill(palette.color("timer.selected_preset.background", for: colorScheme, highContrast: contrast,
+                                fallback: palette.accentSurface(for: colorScheme, highContrast: contrast)))
             .overlay(RoundedRectangle(cornerRadius: 5).stroke(
-                AuroraInstrument.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast),
+                palette.color("timer.selected_preset.border", for: colorScheme, highContrast: contrast,
+                              fallback: palette.stroke(for: colorScheme, highContrast: contrast)),
                 lineWidth: 1
             ))
     }
 
     private func labelColor(isSelected: Bool) -> Color {
-        guard isSelected else { return AuroraInstrument.secondaryInk(for: colorScheme) }
-        return AuroraInstrument.accentInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        guard isSelected else { return palette.secondaryInk(for: colorScheme) }
+        let contrast = accessibilitySettings.prefersHighContrast
+        return palette.color("timer.selected_preset.text", for: colorScheme, highContrast: contrast,
+                             fallback: palette.accentInk(for: colorScheme, highContrast: contrast))
     }
 
     private func select(_ minutes: Int) {
@@ -457,23 +476,24 @@ struct AuroraTimerPresetSelector: View {
 }
 
 struct AuroraEmptyMark: View {
+    @Environment(\.countdownPalette) private var palette
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack {
             Circle()
-                .fill(AuroraInstrument.accent(
+                .fill(palette.accent(
                     for: colorScheme,
                     highContrast: accessibilitySettings.prefersHighContrast
                 ).opacity(0.12))
-            Circle().stroke(AuroraInstrument.stroke(
+            Circle().stroke(palette.stroke(
                 for: colorScheme,
                 highContrast: accessibilitySettings.prefersHighContrast
             ), lineWidth: 1)
             Image(systemName: "clock")
                 .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
         }
         .frame(width: 44, height: 44)
         .accessibilityHidden(true)
@@ -481,6 +501,7 @@ struct AuroraEmptyMark: View {
 }
 
 struct AuroraLoadingPlaceholder: View {
+    @Environment(\.countdownPalette) private var palette
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
@@ -494,13 +515,13 @@ struct AuroraLoadingPlaceholder: View {
 
     private func placeholder(height: CGFloat) -> some View {
         RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius)
-            .fill(AuroraInstrument.surface(
+            .fill(palette.surface(
                 for: colorScheme,
                 elevated: false,
                 highContrast: accessibilitySettings.prefersHighContrast
             ))
             .overlay(RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius).stroke(
-                AuroraInstrument.stroke(
+                palette.stroke(
                     for: colorScheme,
                     highContrast: accessibilitySettings.prefersHighContrast
                 ),

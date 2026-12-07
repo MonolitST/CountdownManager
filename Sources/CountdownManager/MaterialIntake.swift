@@ -17,17 +17,17 @@ package struct EventMaterials {
 
     package var isEmpty: Bool { files.isEmpty && links.isEmpty && text == nil && textFile == nil }
 
-    package func validateCapacity(for event: Countdown) throws {
-        try validateCapacity(attachments: event.attachments, existingLinks: event.links)
+    package func validateCapacity(for event: Countdown, limits: ContentLimits = .standard) throws {
+        try validateCapacity(attachments: event.attachments, existingLinks: event.links, limits: limits)
     }
 
-    func validateCapacity(attachments: [EventAttachment], existingLinks: [EventLink]) throws {
+    func validateCapacity(attachments: [EventAttachment], existingLinks: [EventLink], limits: ContentLimits) throws {
         let count = files.count + (textFile == nil ? 0 : 1)
-        let remaining = max(0, EventAttachment.maximumCount - attachments.count)
+        let remaining = max(0, limits.attachmentsPerItem - attachments.count)
         if count > remaining {
             throw MaterialIntakeError.message(AppText.string("material.mixedFileLimit", "\(count)", "\(remaining)"))
         }
-        if !links.isEmpty { try EventLink.validate(existingLinks + links) }
+        if !links.isEmpty { try EventLink.validate(existingLinks + links, limits: limits) }
         try textFile?.validate()
     }
 
@@ -63,7 +63,7 @@ private func decodeWebLinks(_ data: Data) throws -> [EventLink] {
     let links = zip(columns[0], columns[1]).map { address, title in
         EventLink(name: title, address: address).normalized()
     }
-    try EventLink.validate(links)
+    try EventLink.validateStoredLinks(links)
     return links
 }
 
@@ -288,6 +288,7 @@ package final class MaterialDropSession: ObservableObject {
 }
 
 struct MaterialDropZone: ViewModifier {
+    @Environment(\.countdownPalette) private var palette
     let enabled: Bool
     var beginReceiving: () -> Bool = { true }
     var finishReceiving: () -> Void = {}
@@ -317,11 +318,11 @@ struct MaterialDropZone: ViewModifier {
             .overlay {
                 if targeted, enabled {
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(AuroraInstrument.accentSurface(for: colorScheme,
+                        .fill(palette.accentSurface(for: colorScheme,
                                 highContrast: accessibilitySettings.prefersHighContrast))
                         .overlay {
                             RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(AuroraInstrument.accent(for: colorScheme,
+                                .strokeBorder(palette.accent(for: colorScheme,
                                                 highContrast: accessibilitySettings.prefersHighContrast), lineWidth: 2)
                         }
                         .allowsHitTesting(false)
@@ -362,6 +363,10 @@ struct SavedMaterialTarget: ViewModifier {
     let showText: (String) -> Void
 
     private var available: Bool { enabled && !editorSession.hasActiveEditor && !store.hasPendingPersistence }
+    private var canAttachText: Bool {
+        guard let owner = store.savedMaterialOwner(ownerID) else { return false }
+        return owner.attachments.count < store.limits.attachmentsPerItem
+    }
     private var smokeDropID: String {
         let collection = ownerID.collection == .events ? "events" : "records"
         return "materials.drop.\(targetSurface).\(collection).\(ownerID.id)"
@@ -376,17 +381,25 @@ struct SavedMaterialTarget: ViewModifier {
                     store.error = AppText.string("store.materialAdmissionBlocked")
                     return
                 }
-                if let text = materials.text { showText(text) }
+                if let text = materials.text { showTextIfBelowLimit(text) }
                 else { store.scheduleMaterialAddition(materials, to: ownerID) }
             }, reportError: { store.error = $0 }, smokeDropID: smokeDropID, reportsInterruptedDrop: true))
             .contextMenu {
                 Button(AppText.string("material.pasteText")) {
                     guard available else { return }
                     if let text = NSPasteboard.general.string(forType: .string),
-                       !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { showText(text) }
+                       !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { showTextIfBelowLimit(text) }
                     else { store.error = AppText.string("material.pasteTextHint") }
                 }
-                .disabled(!available)
+                .disabled(!available || !canAttachText)
             }
+    }
+
+    private func showTextIfBelowLimit(_ text: String) {
+        guard canAttachText else {
+            store.error = AppText.string("store.attachmentLimit", String(store.limits.attachmentsPerItem))
+            return
+        }
+        showText(text)
     }
 }

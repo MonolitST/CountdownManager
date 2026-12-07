@@ -213,7 +213,7 @@ def verification_invocations(command):
                         "menu-identity-capture", "completed-subtasks-capture", "localization-capture",
                         "week", "week-capture", "event-copy", "event-copy-capture", "subtask-transfer",
                         "subtask-transfer-capture", "editor-stability", "editor-stability-capture",
-                        "records", "records-capture", "records-monkey", "records-monkey-capture",
+                        "records", "records-capture", "records-monkey", "records-monkey-capture", "money", "money-capture",
                         "attachment-reader-capture", "deletion", "deletion-capture", "onboarding",
                         "onboarding-capture", "onboarding-help-capture"}:
                 checks.update({"real-ui", "app-build"})

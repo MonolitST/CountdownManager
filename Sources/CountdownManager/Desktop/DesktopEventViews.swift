@@ -2,6 +2,7 @@ import CountdownCore
 import SwiftUI
 
 struct DesktopEventBrowser: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: Store
     @ObservedObject var weather: WeatherController
     let section: PlannerSection
@@ -78,7 +79,7 @@ struct DesktopEventBrowser: View {
                 if store.recordCreationIsAvailable {
                     Text(recordCountLabel(store.records.count))
                         .font(.system(size: 12))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 }
             }
         }
@@ -91,7 +92,7 @@ struct DesktopEventBrowser: View {
                 .font(.custom("Georgia", size: 23))
             Text(searching ? AppText.string("desktop.browser.retryRecordSearch") : AppText.string("record.empty.message"))
                 .font(.system(size: 13))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
             if searching {
                 Button(AppText.string("desktop.browser.showAllRecords"), action: resetFilters)
@@ -133,7 +134,7 @@ struct DesktopEventBrowser: View {
         if !collection.pastItems.isEmpty {
             Text(AppText.string("event.past"))
                 .font(.custom("Georgia", size: 20))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("desktop.past")
                 .uiSmokeControl(id: "desktop.past", value: { AppText.string("event.past") })
@@ -151,7 +152,7 @@ struct DesktopEventBrowser: View {
                 Spacer()
                 Text(eventCountLabel(store.active.count))
                     .font(.system(size: 12))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             HStack(alignment: .center, spacing: 10) {
                 Text(currentDayHeaderLabel(store.today))
@@ -161,7 +162,7 @@ struct DesktopEventBrowser: View {
                     .uiSmokeControl(id: "desktop.overview.date", value: { currentDayHeaderLabel(store.today) })
                 DesktopForecastSlot(forecast: weather.forecast(for: store.today), role: "overview")
             }
-            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .foregroundStyle(palette.secondaryInk(for: colorScheme))
         }
         .uiSmokeControl(id: "desktop.overview.header")
     }
@@ -173,7 +174,7 @@ struct DesktopEventBrowser: View {
             Text(!search.query.isEmpty ? AppText.string("desktop.browser.retrySearch")
                  : AppText.string("desktop.browser.emptyGuidance"))
                 .font(.system(size: 13))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
             if !search.query.isEmpty {
                 Button(AppText.string("desktop.browser.showAll"), action: resetFilters)
@@ -190,7 +191,7 @@ struct DesktopEventBrowser: View {
             Text(AppText.string("desktop.browser.unavailable")).font(.custom("Georgia", size: 23))
             Text(AppText.string("desktop.browser.unavailableExplanation"))
                 .font(.system(size: 13))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.vertical, 32)
@@ -248,6 +249,7 @@ private struct DesktopRecordCardButtonStyle: ButtonStyle {
 }
 
 private struct DesktopBrowserCardChrome: ViewModifier {
+    @Environment(\.countdownPalette) private var palette
     let selected: Bool
     let padding: CGFloat
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -256,13 +258,16 @@ private struct DesktopBrowserCardChrome: ViewModifier {
     func body(content: Content) -> some View {
         let highContrast = accessibilitySettings.prefersHighContrast
         let shape = RoundedRectangle(cornerRadius: 8)
-        let outline = selected ? AuroraInstrument.accent(for: colorScheme, highContrast: highContrast)
-            : AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast)
+        let outline = selected ? palette.color("selected_card.border", for: colorScheme, highContrast: highContrast,
+                                               fallback: palette.accent(for: colorScheme, highContrast: highContrast))
+            : palette.stroke(for: colorScheme, highContrast: highContrast)
+        let background = palette.surface(for: colorScheme, elevated: selected, highContrast: highContrast)
         content
             .transition(.identity)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(padding)
-            .background(AuroraInstrument.surface(for: colorScheme, elevated: selected, highContrast: highContrast))
+            .background(selected ? palette.color("selected_card.background", for: colorScheme,
+                                                 highContrast: highContrast, fallback: background) : background)
             .clipShape(shape)
             .overlay { shape.strokeBorder(outline, lineWidth: selected ? 2 : 1) }
             .contentShape(shape)
@@ -443,6 +448,7 @@ private func interpolatedDesktopFrames(collection: [CGRect], feed: [CGRect], pro
 }
 
 private struct DesktopEventCard: View {
+    @Environment(\.countdownPalette) private var palette
     let item: Countdown
     let today: Day
     let primaryID: UUID?
@@ -458,7 +464,9 @@ private struct DesktopEventCard: View {
         CountdownRowPresentation(item: item, today: today, primaryID: primaryID)
     }
     private var accent: Color {
-        AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        let contrast = accessibilitySettings.prefersHighContrast
+        return palette.color("event_search.match_text", for: colorScheme, highContrast: contrast,
+                             fallback: palette.accent(for: colorScheme, highContrast: contrast))
     }
 
     var body: some View {
@@ -548,7 +556,7 @@ private struct DesktopEventCard: View {
                 .frame(width: feed || featured ? 52 : nil, alignment: .leading)
         }
         .font(.system(size: 11))
-        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+        .foregroundStyle(palette.secondaryInk(for: colorScheme))
     }
 
     private var searchMatch: some View {
@@ -576,7 +584,7 @@ private struct DesktopEventCard: View {
             Label(String(item.attachments.count), systemImage: "paperclip")
                 .labelStyle(DesktopSummaryLabelStyle(controlID: "desktop.summary.attachments.\(item.id)"))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .lineLimit(1)
                 .fixedSize()
                 .accessibilityLabel(AppText.string("attachment.count", "\(item.attachments.count)"))
@@ -593,7 +601,7 @@ private struct DesktopEventCard: View {
             Label(String(item.links.count), systemImage: "link")
                 .labelStyle(DesktopSummaryLabelStyle(controlID: "desktop.summary.links.\(item.id)"))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .lineLimit(1)
                 .fixedSize()
                 .accessibilityLabel(AppText.string("link.count", "\(item.links.count)"))
@@ -604,14 +612,15 @@ private struct DesktopEventCard: View {
     }
 
     private var timeColor: Color {
-        if presentation.isPast { return AuroraInstrument.secondaryInk(for: colorScheme) }
-        return presentation.isToday ? AuroraInstrument.todayColor(
+        if presentation.isPast { return palette.secondaryInk(for: colorScheme) }
+        return presentation.isToday ? palette.todayColor(
             for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
         ) : accent
     }
 }
 
 private struct DesktopRecordCard: View {
+    @Environment(\.countdownPalette) private var palette
     let record: UndatedRecord
     let feed: Bool
     let search: DesktopEventSearch
@@ -620,7 +629,9 @@ private struct DesktopRecordCard: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var accent: Color {
-        AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        let contrast = accessibilitySettings.prefersHighContrast
+        return palette.color("event_search.match_text", for: colorScheme, highContrast: contrast,
+                             fallback: palette.accent(for: colorScheme, highContrast: contrast))
     }
 
     var body: some View {
@@ -635,7 +646,7 @@ private struct DesktopRecordCard: View {
             } else if let note = record.note, !note.isEmpty {
                 Text(desktopSearchAttributedText(note, search: search, color: accent, singleLine: true))
                     .font(.system(size: 12))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .lineLimit(feed ? 1 : 2)
             }
             if !record.subtasks.isEmpty || !record.attachments.isEmpty || !record.links.isEmpty {
@@ -657,13 +668,14 @@ private struct DesktopRecordCard: View {
             Label(String(count), systemImage: symbol)
                 .labelStyle(DesktopSummaryLabelStyle(controlID: "desktop.record.summary.\(symbol).\(record.id)"))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize()
         }
     }
 }
 
 private struct DesktopCardSearchSnippet: View {
+    @Environment(\.countdownPalette) private var palette
     let match: DesktopSearchMatch?
     let search: DesktopEventSearch
     let accent: Color
@@ -681,7 +693,7 @@ private struct DesktopCardSearchSnippet: View {
                     .strikethrough(match.isCompleted)
             }
             .font(.system(size: 12))
-            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .foregroundStyle(palette.secondaryInk(for: colorScheme))
             .lineLimit(1)
             .frame(maxWidth: .infinity, alignment: .leading)
             .transaction { $0.animation = nil }
@@ -786,6 +798,7 @@ struct DesktopSummaryLabelStyle: LabelStyle {
 }
 
 struct DesktopCompletionLabel: View {
+    @Environment(\.countdownPalette) private var palette
     let completed: Int
     let total: Int
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -806,8 +819,8 @@ struct DesktopCompletionLabel: View {
             Label("\(completed)/\(total)", systemImage: completed == total ? "checkmark.circle.fill" : "checklist")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(completed == total
-                    ? AuroraInstrument.todayColor(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
-                    : AuroraInstrument.secondaryInk(for: colorScheme))
+                    ? palette.todayColor(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+                    : palette.secondaryInk(for: colorScheme))
                 .accessibilityLabel(AppText.string("desktop.browser.checklistProgress", "\(completed)", "\(total)"))
         }
     }

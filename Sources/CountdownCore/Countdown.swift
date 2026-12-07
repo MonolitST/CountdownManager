@@ -1,5 +1,63 @@
 import Foundation
 
+public struct ContentLimits: Decodable, Equatable, Sendable {
+    public static let standard = ContentLimits()
+
+    public let subtaskTextCharacters: Int
+    public let eventNoteCharacters: Int
+    public let recordDescriptionCharacters: Int
+    public let moneyOperationNoteCharacters: Int
+    public let subtasksPerItem: Int
+    public let attachmentsPerItem: Int
+    public let linksPerItem: Int
+
+    package init(subtaskTextCharacters: Int = 150, eventNoteCharacters: Int = 150,
+                 recordDescriptionCharacters: Int = 500, moneyOperationNoteCharacters: Int = 80,
+                 subtasksPerItem: Int = 20, attachmentsPerItem: Int = 20, linksPerItem: Int = 20) {
+        self.subtaskTextCharacters = subtaskTextCharacters
+        self.eventNoteCharacters = eventNoteCharacters
+        self.recordDescriptionCharacters = recordDescriptionCharacters
+        self.moneyOperationNoteCharacters = moneyOperationNoteCharacters
+        self.subtasksPerItem = subtasksPerItem
+        self.attachmentsPerItem = attachmentsPerItem
+        self.linksPerItem = linksPerItem
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case subtaskTextCharacters = "subtask_text_characters"
+        case eventNoteCharacters = "event_note_characters"
+        case recordDescriptionCharacters = "record_description_characters"
+        case moneyOperationNoteCharacters = "money_operation_note_characters"
+        case subtasksPerItem = "subtasks_per_item"
+        case attachmentsPerItem = "attachments_per_item"
+        case linksPerItem = "links_per_item"
+    }
+
+    public init(from decoder: Decoder) throws {
+        try self.init(from: decoder, defaults: .standard)
+    }
+
+    package init(from decoder: Decoder, defaults: ContentLimits) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        func limit(_ key: CodingKeys, fallback: Int, minimum: Int = 0) throws -> Int {
+            guard values.contains(key) else { return fallback }
+            let result = try values.decode(Int.self, forKey: key)
+            guard result >= minimum else {
+                throw DecodingError.dataCorruptedError(forKey: key, in: values,
+                                                       debugDescription: "Expected an integer of at least \(minimum).")
+            }
+            return result
+        }
+        subtaskTextCharacters = try limit(.subtaskTextCharacters, fallback: defaults.subtaskTextCharacters, minimum: 1)
+        eventNoteCharacters = try limit(.eventNoteCharacters, fallback: defaults.eventNoteCharacters)
+        recordDescriptionCharacters = try limit(.recordDescriptionCharacters, fallback: defaults.recordDescriptionCharacters)
+        moneyOperationNoteCharacters = try limit(.moneyOperationNoteCharacters, fallback: defaults.moneyOperationNoteCharacters)
+        subtasksPerItem = try limit(.subtasksPerItem, fallback: defaults.subtasksPerItem)
+        attachmentsPerItem = try limit(.attachmentsPerItem, fallback: defaults.attachmentsPerItem)
+        linksPerItem = try limit(.linksPerItem, fallback: defaults.linksPerItem)
+    }
+}
+
 /// A civil date, independent of the time zone in which it was created.
 public struct Day: Codable, Hashable, Comparable, Sendable {
     public let year: Int
@@ -71,18 +129,24 @@ public struct Day: Codable, Hashable, Comparable, Sendable {
 }
 
 public struct Subtask: Identifiable, Codable, Equatable {
-    public static let maximumCount = 10
-    public static let maximumTextLength = 150
+    public static let maximumCount = ContentLimits.standard.subtasksPerItem
+    public static let maximumTextLength = ContentLimits.standard.subtaskTextCharacters
 
     public let id: UUID
     public var text: String
     public var isCompleted: Bool
 
-    public init(id: UUID = UUID(), text: String, isCompleted: Bool = false) throws {
+    public init(id: UUID = UUID(), text: String, isCompleted: Bool = false, limits: ContentLimits = .standard) throws {
         self.id = id
         self.text = text
         self.isCompleted = isCompleted
-        try normalizeAndValidate()
+        try normalizeAndValidate(maximumLength: limits.subtaskTextCharacters)
+    }
+
+    package init(draftID: UUID) {
+        id = draftID
+        text = ""
+        isCompleted = false
     }
 
     public init(copying subtask: Subtask) {
@@ -108,17 +172,15 @@ public struct Subtask: Identifiable, Codable, Equatable {
         try values.encode(isCompleted, forKey: .isCompleted)
     }
 
-    mutating func normalizeAndValidate() throws {
+    mutating func normalizeAndValidate(maximumLength: Int) throws {
         text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         try validateStoredValue()
+        guard text.count <= maximumLength else { throw CountdownError.subtaskLength(limit: maximumLength) }
     }
 
     func validateStoredValue() throws {
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw CountdownError.subtaskText
-        }
-        guard text.count <= Self.maximumTextLength else {
-            throw CountdownError.subtaskLength
         }
     }
 }
@@ -188,8 +250,7 @@ public struct Countdown: Identifiable, Codable, Equatable {
             throw EventAttachmentError.invalidMetadata
         }
         links = values.contains(.links) ? try values.decode([EventLink].self, forKey: .links) : []
-        try EventLink.validate(links)
-        guard subtasks.count <= Subtask.maximumCount else { throw CountdownError.subtaskCount }
+        try EventLink.validateStoredLinks(links)
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -265,21 +326,22 @@ package struct SubtaskReorder {
 }
 
 public enum CountdownError: LocalizedError {
-    case title, note, date, emoji, eventNotFound, subtaskNotFound
-    case subtaskText, subtaskLength, subtaskCount, subtaskOrderChanged
+    case title, date, emoji, eventNotFound, subtaskNotFound
+    case note(limit: Int)
+    case subtaskText, subtaskLength(limit: Int), subtaskCount(limit: Int), subtaskOrderChanged
     case copyIdentity
 
     public var errorDescription: String? {
         switch self {
         case .title: return AppText.string("event.error.titleRequired")
-        case .note: return AppText.string("event.error.noteTooLong")
+        case .note(let limit): return AppText.string("event.error.noteTooLong", String(limit))
         case .date: return AppText.string("event.error.invalidDate")
         case .emoji: return AppText.string("event.error.invalidIcon")
         case .eventNotFound: return AppText.string("event.error.missingEvent")
         case .subtaskNotFound: return AppText.string("event.error.missingSubtask")
         case .subtaskText: return AppText.string("event.error.subtaskTextRequired")
-        case .subtaskLength: return AppText.string("event.error.subtaskTooLong", "\(Subtask.maximumTextLength)")
-        case .subtaskCount: return AppText.string("event.error.subtaskLimit")
+        case .subtaskLength(let limit): return AppText.string("event.error.subtaskTooLong", String(limit))
+        case .subtaskCount(let limit): return AppText.string("event.error.subtaskLimit", String(limit))
         case .subtaskOrderChanged: return AppText.string("event.error.subtaskOrderChanged")
         case .copyIdentity: return AppText.string("event.error.copyIdentity")
         }
@@ -287,14 +349,112 @@ public enum CountdownError: LocalizedError {
 }
 
 public enum CountdownNote {
-    public static let maximumLength = 150
+    public static let maximumLength = ContentLimits.standard.eventNoteCharacters
 
-    public static func allowedLength(savedNote: String?) -> Int {
-        max(maximumLength, savedNote?.count ?? 0)
+    public static func allowedLength(savedNote: String?, limits: ContentLimits = .standard) -> Int {
+        max(limits.eventNoteCharacters, savedNote?.count ?? 0)
     }
 
-    public static func isAllowed(_ note: String, savedNote: String? = nil) -> Bool {
-        note.count <= allowedLength(savedNote: savedNote)
+    public static func isAllowed(_ note: String, savedNote: String? = nil, limits: ContentLimits = .standard) -> Bool {
+        note.count <= allowedLength(savedNote: savedNote, limits: limits)
+    }
+}
+
+private func validateSubtaskIdentities(_ subtasks: [Subtask]) throws {
+    guard Set(subtasks.map(\.id)).count == subtasks.count else { throw CountdownError.subtaskOrderChanged }
+}
+
+/// Builds the copy's initial rows and keeps their source identities through subsequent edits.
+/// This information belongs to the draft and is never persisted with a saved event.
+package struct EventCopyInheritance: Equatable {
+    let sourceID: UUID
+    package let subtasks: [Subtask]
+    package let links: [EventLink]
+    private let subtaskOrigins: [UUID: UUID]
+    private let linkOrigins: [UUID: UUID]
+
+    package init(source: Countdown) {
+        sourceID = source.id
+        subtasks = source.subtasks.map(Subtask.init(copying:))
+        links = source.links.map { EventLink(name: $0.name, address: $0.address) }
+        subtaskOrigins = Dictionary(uniqueKeysWithValues: zip(subtasks.map(\.id), source.subtasks.map(\.id)))
+        linkOrigins = Dictionary(uniqueKeysWithValues: zip(links.map(\.id), source.links.map(\.id)))
+    }
+
+    package func originalSubtaskID(for copiedID: UUID) -> UUID? { subtaskOrigins[copiedID] }
+    func originalLinkID(for copiedID: UUID) -> UUID? { linkOrigins[copiedID] }
+}
+
+/// Material quotas apply to mutations. Persisted snapshots are validated separately
+/// so a change to a preference never makes already saved content unreadable.
+package struct EditableItemContent {
+    package var subtasks: [Subtask]
+    package var links: [EventLink]
+    package var attachments: [EventAttachment]
+
+    package init(subtasks: [Subtask], links: [EventLink], attachments: [EventAttachment]) {
+        self.subtasks = subtasks
+        self.links = links
+        self.attachments = attachments
+    }
+
+    package func normalizedForSave(limits: ContentLimits, preserving original: Self? = nil,
+                                   inheritance: EventCopyInheritance? = nil) throws -> Self {
+        var result = self
+        try result.normalizeSubtasks(limits: limits, preserving: original?.subtasks ?? [], inheritance: inheritance)
+        result.links = links.map { $0.normalized() }
+        try EventLink.validateStoredLinks(result.links)
+        try result.validateLinkQuota(limits: limits, preserving: original?.links ?? [], inheritance: inheritance)
+        guard Set(attachments.map(\.id)).count == attachments.count else {
+            throw EventAttachmentError.invalidMetadata
+        }
+        if attachments.count > limits.attachmentsPerItem {
+            let oldAttachments = (original?.attachments ?? []).reduce(into: [UUID: EventAttachment]()) { $0[$1.id] = $1 }
+            guard attachments.allSatisfy({ oldAttachments[$0.id] == $0 }) else {
+                throw EventAttachmentError.limitExceeded(maximum: limits.attachmentsPerItem)
+            }
+        }
+        return result
+    }
+
+    private mutating func normalizeSubtasks(limits: ContentLimits, preserving originals: [Subtask],
+                                            inheritance: EventCopyInheritance?) throws {
+        try validateSubtaskIdentities(subtasks)
+        let oldLengths = originals.reduce(into: [UUID: Int]()) { $0[$1.id] = $1.text.count }
+        var retainedIDs: Set<UUID> = []
+        for index in subtasks.indices {
+            let id = subtasks[index].id
+            let originalID = inheritance == nil ? id : inheritance?.originalSubtaskID(for: id)
+            let savedLength = originalID.flatMap { oldLengths[$0] }
+            if let originalID, !retainedIDs.insert(originalID).inserted { throw CountdownError.copyIdentity }
+            if subtasks.count > limits.subtasksPerItem, savedLength == nil {
+                throw CountdownError.subtaskCount(limit: limits.subtasksPerItem)
+            }
+            let allowance = max(limits.subtaskTextCharacters, savedLength ?? 0)
+            try subtasks[index].normalizeAndValidate(maximumLength: allowance)
+        }
+    }
+
+    private func validateLinkQuota(limits: ContentLimits, preserving originals: [EventLink],
+                                   inheritance: EventCopyInheritance?) throws {
+        let originalLinks = originals.reduce(into: [UUID: EventLink]()) { $0[$1.id] = $1 }
+        var retainedIDs: Set<UUID> = []
+        for link in links {
+            let originalID = inheritance == nil ? link.id : inheritance?.originalLinkID(for: link.id)
+            let original = originalID.flatMap { originalLinks[$0] }
+            if let originalID, !retainedIDs.insert(originalID).inserted { throw CountdownError.copyIdentity }
+            if links.count > limits.linksPerItem {
+                guard let original, inheritance == nil || link.address == original.normalized().address else {
+                    throw EventLinkError.limit(maximum: limits.linksPerItem)
+                }
+            }
+        }
+    }
+}
+
+extension Countdown {
+    package var editableContent: EditableItemContent {
+        EditableItemContent(subtasks: subtasks, links: links, attachments: attachments)
     }
 }
 
@@ -303,10 +463,11 @@ public struct CountdownData: Codable, Equatable {
     public var primaryID: UUID?
     public init() {}
 
-    func validateSubtasksForPersistence() throws {
+    func validateContentForPersistence() throws {
         for item in items {
-            try EventLink.validate(item.links)
-            guard item.subtasks.count <= Subtask.maximumCount else { throw CountdownError.subtaskCount }
+            try EventLink.validateStoredLinks(item.links)
+            // Older event snapshots accepted repeated task identities. A new edit validates the
+            // edited rows, but opening or saving a different event must preserve the old snapshot.
             for subtask in item.subtasks { try subtask.validateStoredValue() }
         }
     }
@@ -318,15 +479,24 @@ public struct CountdownData: Codable, Equatable {
         }
     }
 
-    public mutating func save(_ item: Countdown, primary: Bool, today: Day) throws {
-        try save(item, primary: primary, today: today, inheritedSource: nil)
+    public mutating func save(_ item: Countdown, primary: Bool, today: Day, limits: ContentLimits = .standard) throws {
+        try save(item, primary: primary, today: today, inheritedSource: nil, inheritance: nil, limits: limits)
     }
 
     /// Validates a new copy before the repository replaces inherited file references with owned copies.
-    public mutating func saveCopy(_ item: Countdown, sourceID: UUID, primary: Bool, today: Day) throws {
+    public mutating func saveCopy(_ item: Countdown, sourceID: UUID, primary: Bool, today: Day,
+                                  limits: ContentLimits = .standard) throws {
+        try saveCopy(item, sourceID: sourceID, primary: primary, today: today, limits: limits, inheritance: nil)
+    }
+
+    package mutating func saveCopy(
+        _ item: Countdown, sourceID: UUID, primary: Bool, today: Day,
+        limits: ContentLimits, inheritance: EventCopyInheritance?
+    ) throws {
         guard let source = items.first(where: { $0.id == sourceID && $0.isAvailable(on: today) }) else {
             throw CountdownError.eventNotFound
         }
+        if let inheritance, inheritance.sourceID != sourceID { throw CountdownError.copyIdentity }
         guard !items.contains(where: { $0.id == item.id }) else { throw CountdownError.copyIdentity }
         let savedTaskIDs = Set(items.flatMap { $0.subtasks.map(\.id) })
         let savedLinkIDs = Set(items.flatMap { $0.links.map(\.id) })
@@ -334,44 +504,35 @@ public struct CountdownData: Codable, Equatable {
               item.links.allSatisfy({ !savedLinkIDs.contains($0.id) }) else {
             throw CountdownError.copyIdentity
         }
-        try save(item, primary: primary, today: today, inheritedSource: source)
+        try save(item, primary: primary, today: today, inheritedSource: source, inheritance: inheritance, limits: limits)
     }
 
-    private mutating func save(_ item: Countdown, primary: Bool, today: Day, inheritedSource: Countdown?) throws {
+    private mutating func save(_ item: Countdown, primary: Bool, today: Day, inheritedSource: Countdown?,
+                               inheritance: EventCopyInheritance?, limits: ContentLimits) throws {
         var cleaned = item
-        cleaned.links = item.links.map { $0.normalized() }
-        try EventLink.validate(cleaned.links)
         // Keep the persisted title compatible with older versions. The UI derives its localized title from the date.
         cleaned.title = item.usesAutomaticTitle
             ? storedAutomaticEventTitle(for: item.date) : item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         cleaned.note = item.note?.trimmingCharacters(in: .whitespacesAndNewlines)
         if cleaned.note?.isEmpty == true { cleaned.note = nil }
         cleaned.emoji = item.emoji.trimmingCharacters(in: .whitespacesAndNewlines)
-        for index in cleaned.subtasks.indices {
-            try cleaned.subtasks[index].normalizeAndValidate()
-        }
         guard !cleaned.title.isEmpty else { throw CountdownError.title }
         let savedItem = items.first { $0.id == item.id && $0.isAvailable(on: today) }
-        let savedNote = (inheritedSource ?? savedItem)?.note
-        guard CountdownNote.isAllowed(item.note ?? "", savedNote: savedNote) else { throw CountdownError.note }
+        let previous = inheritedSource ?? savedItem
+        let savedNote = previous?.note
+        guard CountdownNote.isAllowed(item.note ?? "", savedNote: savedNote, limits: limits) else {
+            throw CountdownError.note(limit: limits.eventNoteCharacters)
+        }
         if item.note == savedNote { cleaned.note = savedNote }
         let retainedPastDate = cleaned.keepsAfterDate && savedItem?.keepsAfterDate == true
             && cleaned.date == savedItem?.date
         guard cleaned.date >= today || retainedPastDate else { throw CountdownError.date }
         guard cleaned.emoji.isEmpty || Self.isEmoji(cleaned.emoji) else { throw CountdownError.emoji }
-        guard cleaned.subtasks.count <= Subtask.maximumCount else { throw CountdownError.subtaskCount }
-        guard Set(cleaned.attachments.map(\.id)).count == cleaned.attachments.count else {
-            throw EventAttachmentError.invalidMetadata
-        }
-        if cleaned.attachments.count > EventAttachment.maximumCount {
-            let savedAttachments = (inheritedSource ?? savedItem)?.attachments ?? []
-            let savedIDs = Set(savedAttachments.map(\.id))
-            // Historical over-limit events stay editable, but may not gain new references.
-            guard cleaned.attachments.allSatisfy({ savedIDs.contains($0.id) }),
-                  inheritedSource == nil || cleaned.attachments.allSatisfy({ savedAttachments.contains($0) }) else {
-                throw EventAttachmentError.limitExceeded
-            }
-        }
+        let content = item.editableContent
+        let normalized = try content.normalizedForSave(limits: limits, preserving: previous?.editableContent,
+                                                       inheritance: inheritance)
+        cleaned.links = normalized.links
+        cleaned.subtasks = normalized.subtasks
         normalize(today: today)
         if let index = items.firstIndex(where: { $0.id == item.id }) { items[index] = cleaned }
         else { items.append(cleaned) }
@@ -379,15 +540,16 @@ public struct CountdownData: Codable, Equatable {
         else if primaryID == item.id { primaryID = nil }
     }
 
-    public mutating func addSubtask(to eventID: UUID, text: String, today: Day) throws -> UUID {
+    public mutating func addSubtask(to eventID: UUID, text: String, today: Day,
+                                    limits: ContentLimits = .standard) throws -> UUID {
         normalize(today: today)
         guard let eventIndex = items.firstIndex(where: { $0.id == eventID }) else {
             throw CountdownError.eventNotFound
         }
-        guard items[eventIndex].subtasks.count < Subtask.maximumCount else {
-            throw CountdownError.subtaskCount
+        guard items[eventIndex].subtasks.count < limits.subtasksPerItem else {
+            throw CountdownError.subtaskCount(limit: limits.subtasksPerItem)
         }
-        let subtask = try Subtask(text: text)
+        let subtask = try Subtask(text: text, limits: limits)
         items[eventIndex].subtasks.append(subtask)
         return subtask.id
     }
@@ -396,7 +558,8 @@ public struct CountdownData: Codable, Equatable {
         eventID: UUID,
         subtaskID: UUID,
         text: String,
-        today: Day
+        today: Day,
+        limits: ContentLimits = .standard
     ) throws {
         normalize(today: today)
         guard let eventIndex = items.firstIndex(where: { $0.id == eventID }) else {
@@ -406,8 +569,9 @@ public struct CountdownData: Codable, Equatable {
             throw CountdownError.subtaskNotFound
         }
         var cleaned = items[eventIndex].subtasks[subtaskIndex]
+        let maximumLength = max(limits.subtaskTextCharacters, cleaned.text.count)
         cleaned.text = text
-        try cleaned.normalizeAndValidate()
+        try cleaned.normalizeAndValidate(maximumLength: maximumLength)
         items[eventIndex].subtasks[subtaskIndex] = cleaned
     }
 

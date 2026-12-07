@@ -99,12 +99,9 @@ private func testRecordTextLimits(repository: CountdownRepository, record: Undat
         _ = try overLimit.normalized()
         preconditionFailure("A 501-character record description must fail normalization")
     } catch UndatedRecordError.note {}
-    do {
-        try await repository.saveRecords([overLimit])
-        preconditionFailure("A 501-character record description must fail repository validation")
-    } catch UndatedRecordError.note {}
-    let unchanged = try await repository.loadRecords()
-    precondition(unchanged == [boundary], "A rejected write must preserve the saved description and subtask")
+    try await repository.saveRecords([overLimit])
+    let preserved = try await repository.loadRecords()
+    precondition(preserved == [overLimit], "A snapshot above the current edit quota remains readable")
     try await repository.saveRecords([record])
 }
 

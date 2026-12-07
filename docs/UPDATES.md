@@ -11,8 +11,8 @@ click after date editing selects the day and moves focus out of the date field.
 The annotated tag targets reviewed main commit `f29a47e90842e52e8075c68dc8969f705b4bae0a`.
 [Public verification](images/v1.37.0/publication.json) and
 [package evidence](images/v1.37.0/PROVENANCE.md) record the signed assets and README.
-The verified previous release, 1.36.2 / build 70, is running for the owner's manual update.
-[Handoff](images/v1.37.0/handoff.json).
+The handoff left verified 1.36.2 / build 70 running for the owner's manual update.
+[Handoff record](images/v1.37.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.

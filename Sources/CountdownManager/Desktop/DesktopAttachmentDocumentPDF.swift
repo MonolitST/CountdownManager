@@ -4,6 +4,8 @@ import PDFKit
 import SwiftUI
 
 struct DesktopAttachmentPDFReader: View {
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     let document: PDFDocument
     @Environment(\.locale) private var locale
     @StateObject private var controls = DesktopAttachmentPDFControls()
@@ -36,7 +38,7 @@ struct DesktopAttachmentPDFReader: View {
                                     controls.status.page.formatted(.number.locale(locale)),
                                     document.pageCount.formatted(.number.locale(locale))))
                     .font(.system(size: 12).monospacedDigit())
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(palette.nativeSecondary(for: colorScheme))
                     .accessibilityIdentifier(prefix + ".page")
                     .uiSmokeControl(id: prefix + ".page", value: { "\(controls.status.page)/\(document.pageCount)" })
             }
@@ -83,6 +85,13 @@ private final class DesktopAttachmentPDFControls: ObservableObject {
 private struct DesktopAttachmentPDFHost: NSViewRepresentable {
     let document: PDFDocument
     let controls: DesktopAttachmentPDFControls
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var backgroundColor: NSColor {
+        palette.native("attachment_pdf.background", for: colorScheme, highContrast: palette.highContrast,
+                       fallback: .underPageBackgroundColor)
+    }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -90,7 +99,7 @@ private struct DesktopAttachmentPDFHost: NSViewRepresentable {
         let view = DesktopAttachmentPDFView()
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
-        view.backgroundColor = .underPageBackgroundColor
+        view.backgroundColor = backgroundColor
         view.pageBreakMargins = NSEdgeInsets(top: 6, left: 10, bottom: 6, right: 10)
         view.minScaleFactor = 0.10
         view.maxScaleFactor = 4
@@ -102,6 +111,7 @@ private struct DesktopAttachmentPDFHost: NSViewRepresentable {
     }
 
     func updateNSView(_ view: DesktopAttachmentPDFView, context: Context) {
+        if view.backgroundColor != backgroundColor { view.backgroundColor = backgroundColor }
         context.coordinator.observeScroll(of: view)
     }
 

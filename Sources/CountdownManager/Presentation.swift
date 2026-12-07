@@ -339,28 +339,29 @@ package func editorCanSave(
     emoji: String,
     subtasks: [Subtask] = [],
     links: [EventLink] = [],
+    attachments: [EventAttachment] = [],
     today: Day,
     savedNote: String? = nil,
-    savedDate: Day? = nil
+    savedDate: Day? = nil,
+    savedContent: EditableItemContent? = nil,
+    inheritance: EventCopyInheritance? = nil,
+    limits: ContentLimits = .standard
 ) -> Bool {
     let cleanedEmoji = emoji.trimmingCharacters(in: .whitespacesAndNewlines)
     return (date >= today || date == savedDate)
         && (cleanedEmoji.isEmpty || CountdownData.isEmoji(cleanedEmoji))
-        && editorContentCanSave(title: title, noteIsAllowed: CountdownNote.isAllowed(note, savedNote: savedNote),
-                                subtasks: subtasks, links: links)
+        && editorContentCanSave(title: title, noteIsAllowed: CountdownNote.isAllowed(note, savedNote: savedNote, limits: limits),
+                                content: EditableItemContent(subtasks: subtasks, links: links, attachments: attachments),
+                                savedContent: savedContent, inheritance: inheritance, limits: limits)
 }
 
 func editorContentCanSave(
-    title: String, noteIsAllowed: Bool, subtasks: [Subtask], links: [EventLink]
+    title: String, noteIsAllowed: Bool, content: EditableItemContent, savedContent: EditableItemContent?,
+    inheritance: EventCopyInheritance? = nil, limits: ContentLimits
 ) -> Bool {
     !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         && noteIsAllowed
-        && subtasks.count <= Subtask.maximumCount
-        && subtasks.allSatisfy {
-            let cleaned = $0.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            return !cleaned.isEmpty && cleaned.count <= Subtask.maximumTextLength
-        }
-        && (try? EventLink.validate(links)) != nil
+        && (try? content.normalizedForSave(limits: limits, preserving: savedContent, inheritance: inheritance)) != nil
 }
 
 package enum EditorFocusTarget: Hashable {
@@ -427,6 +428,7 @@ package struct EventEditorDraft: Equatable {
     package var keepsAfterDate: Bool
     package private(set) var usesAutomaticTitle: Bool
     package private(set) var isDay: Bool
+    package private(set) var copyInheritance: EventCopyInheritance?
 
     package init(item: Countdown?) {
         title = item?.displayTitle ?? ""
@@ -452,8 +454,10 @@ package struct EventEditorDraft: Equatable {
 
     package init(copying source: Countdown, date: Day) {
         self.init(item: source)
-        subtasks = source.subtasks.map(Subtask.init(copying:))
-        links = source.links.map { EventLink(name: $0.name, address: $0.address) }
+        let inheritance = EventCopyInheritance(source: source)
+        copyInheritance = inheritance
+        subtasks = inheritance.subtasks
+        links = inheritance.links
         updateDayTitle(for: date)
     }
 
@@ -487,10 +491,9 @@ package struct EventEditorDraft: Equatable {
     }
 
     @discardableResult
-    package mutating func addSubtask() -> EditorFocusTarget? {
-        guard subtasks.count < Subtask.maximumCount,
-              var subtask = try? Subtask(text: AppText.string("subtask.new")) else { return nil }
-        subtask.text = ""
+    package mutating func addSubtask(limits: ContentLimits = .standard) -> EditorFocusTarget? {
+        guard subtasks.count < limits.subtasksPerItem else { return nil }
+        let subtask = Subtask(draftID: UUID())
         subtasks.append(subtask)
         return .subtask(subtask.id)
     }

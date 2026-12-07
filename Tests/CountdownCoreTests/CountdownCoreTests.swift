@@ -25,6 +25,26 @@ final class CountdownCoreTests {
         XCTAssertTrue(data.items.isEmpty)
     }
 
+    func testOlderEventWithRepeatedTaskIdentitiesRemainsReadable() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("countdown-legacy-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("countdowns.json")
+        let task = try Subtask(text: "Old task")
+        let today = day(2026, 9, 5)
+        let event = Countdown(title: "Legacy", date: today, emoji: "", subtasks: [task, task])
+        var old = CountdownData()
+        old.items = [event]
+        try JSONEncoder().encode(old).write(to: file)
+        let repository = CountdownRepository(fileURL: file)
+        var loaded = try await repository.load()
+        precondition(loaded.items == [event])
+        try loaded.save(Countdown(title: "Independent edit", date: today, emoji: ""), primary: false, today: today)
+        let saved = try await repository.save(loaded, revision: 1)
+        let reloaded = try await repository.load()
+        precondition(saved && reloaded.items.first == event && reloaded.items.count == 2)
+    }
+
     func testTodayCreationAndMidnightBoundary() throws {
         let today = day(2026, 9, 5)
         let event = Countdown(
@@ -68,16 +88,11 @@ final class CountdownCoreTests {
         XCTAssertEqual(data.items[0].subtasks[0].text.count, 150)
 
         let secondID = try data.addSubtask(to: event.id, text: "Second", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Third", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Fourth", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Fifth", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Sixth", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Seventh", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Eighth", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Ninth", today: today)
-        _ = try data.addSubtask(to: event.id, text: "Tenth", today: today)
-        XCTAssertEqual(data.items[0].subtasks.count, 10)
-        XCTAssertThrowsError(try data.addSubtask(to: event.id, text: "Eleventh", today: today))
+        for index in 3...Subtask.maximumCount {
+            _ = try data.addSubtask(to: event.id, text: "Task \(index)", today: today)
+        }
+        XCTAssertEqual(data.items[0].subtasks.count, Subtask.maximumCount)
+        XCTAssertThrowsError(try data.addSubtask(to: event.id, text: "Overflow", today: today))
 
         let originalIDs = data.items[0].subtasks.map(\.id)
         try data.toggleSubtask(eventID: event.id, subtaskID: firstID, today: today)
@@ -96,7 +111,7 @@ final class CountdownCoreTests {
         XCTAssertEqual(data.items[0].subtasks[1].text, "Edited")
 
         try data.deleteSubtask(eventID: event.id, subtaskID: secondID, today: today)
-        XCTAssertEqual(data.items[0].subtasks.count, 9)
+        XCTAssertEqual(data.items[0].subtasks.count, Subtask.maximumCount - 1)
     }
 
     func testSubtaskReorderPreservesGroupsAndRejectsStaleMoves() throws {
@@ -412,23 +427,20 @@ final class CountdownCoreTests {
             XCTAssertThrowsError(try decoder.decode(Day.self, from: Data(json.utf8)))
         }
 
-        let prefix = #"{\"id\":\"28B1DD31-4671-4BD1-AB0D-3F6232967299\",\"title\":\"Stored\",\"date\":{\"year\":2027,\"month\":5,\"day\":1},\"emoji\":\"☀️\",\"subtasks\":"#
-        let empty = #"[{\"id\":\"18B1DD31-4671-4BD1-AB0D-3F6232967299\",\"text\":\"   \",\"isCompleted\":false}]}"#
+        let prefix = #"{"id":"28B1DD31-4671-4BD1-AB0D-3F6232967299","title":"Stored","date":{"year":2027,"month":5,"day":1},"emoji":"☀️","subtasks":"#
+        let empty = #"[{"id":"18B1DD31-4671-4BD1-AB0D-3F6232967299","text":"   ","isCompleted":false}]}"#
         let tooLong = "[{\"id\":\"18B1DD31-4671-4BD1-AB0D-3F6232967299\",\"text\":\"\(String(repeating: "x", count: 151))\",\"isCompleted\":false}]}"
-        let eleven = "[" + (1...11).map {
-            #"{\"id\":\"00000000-0000-0000-0000-0000000000\#(String(format: "%02d", $0))\",\"text\":\"Task\",\"isCompleted\":false}"#
-        }.joined(separator: ",") + "]}"
-        for suffix in [empty, tooLong, eleven] {
-            XCTAssertThrowsError(try decoder.decode(Countdown.self, from: Data((prefix + suffix).utf8)))
-        }
+        XCTAssertThrowsError(try decoder.decode(Countdown.self, from: Data((prefix + empty).utf8)))
+        let long = try decoder.decode(Countdown.self, from: Data((prefix + tooLong).utf8))
+        XCTAssertEqual(long.subtasks.first?.text.count, 151)
 
         let tooMany = Countdown(
             title: "Too many",
             date: day(2027, 5, 1),
             emoji: "🎉",
-            subtasks: try (1...11).map { try Subtask(text: "Task \($0)") }
+            subtasks: try (1...(Subtask.maximumCount + 1)).map { try Subtask(text: "Task \($0)") }
         )
-        XCTAssertThrowsError(try decoder.decode(Countdown.self, from: JSONEncoder().encode(tooMany)))
+        XCTAssertEqual(try decoder.decode(Countdown.self, from: JSONEncoder().encode(tooMany)), tooMany)
     }
 
     func testLegacyJSONMigrationAndNewModelRoundTrip() async throws {
@@ -465,8 +477,9 @@ final class CountdownCoreTests {
             title: "Invalid stored model",
             date: day(2027, 5, 1),
             emoji: "🎉",
-            subtasks: try (1...11).map { try Subtask(text: "Task \($0)") }
+            subtasks: [try Subtask(text: "Initial text")]
         )]
+        invalidData.items[0].subtasks[0].text = " "
         let invalidBytes = try JSONEncoder().encode(invalidData)
         try invalidBytes.write(to: invalidURL)
         let invalidRepository = CountdownRepository(fileURL: invalidURL)
@@ -521,6 +534,7 @@ private func XCTAssertThrowsError<T>(_ expression: @autoclosure () throws -> T) 
         try await testMoneyRepositoryDurabilityAndIsolation()
         let checks = CountdownCoreTests()
         try checks.testCreationAndFieldValidation()
+        try await checks.testOlderEventWithRepeatedTaskIdentitiesRemainsReadable()
         try checks.testTodayCreationAndMidnightBoundary()
         try checks.testSubtaskLimitsNormalizationCompletionAndOrder()
         try checks.testSubtaskReorderPreservesGroupsAndRejectsStaleMoves()
@@ -575,6 +589,6 @@ private func XCTAssertThrowsError<T>(_ expression: @autoclosure () throws -> T) 
         try testSubtaskTransferRejectionsPreserveWholeSnapshot()
         print("PASS core event copy: fresh identities, inherited note/file allowances, source/date guards and independent Save-attempt files")
         print("PASS core attachments: metadata compatibility, copy/restart, Save/Cancel/failure, revisions, expiry, safe cleanup and original preservation")
-        print("PASS unit: event validation, subtasks 0/1/10/11 and 150/151, trim, completion order, Today creation/editing, midnight rejection and expiry, stable event order, legacy/new JSON, repository revisions, calendar and emoji")
+        print("PASS unit: event validation, subtask count and text limits, trim, completion order, Today creation/editing, midnight rejection and expiry, stable event order, legacy/new JSON, repository revisions, calendar and emoji")
     }
 }

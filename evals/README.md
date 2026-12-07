@@ -83,6 +83,10 @@ are never used. The CLI itself retains its normal account/service-state access; 
 writes, not all filesystem reads. Subjects are instructed not to access production data. This is a
 controlled regression suite, not a hostile-agent security benchmark.
 
+`Resources/config.yaml` is a runtime source file in the cloned candidate. A change to its
+palettes, component bindings, limits or timer presets follows the configuration verification
+route in `docs/VERIFICATION.md`. Test profiles use their own config with their isolated data.
+
 Before a Swift repair case, the runner resolves the locked public SwiftPM dependencies into
 `.build/eval-dependency-cache` inside that case's temporary checkout. Preparation has its own logs
 and must succeed before the subject starts; failure is `INFRA_ERROR`. The subject shell receives

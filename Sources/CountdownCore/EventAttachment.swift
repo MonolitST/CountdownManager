@@ -3,7 +3,7 @@ import Foundation
 
 /// Metadata only; the repository owns the separate local file copy.
 public struct EventAttachment: Identifiable, Codable, Equatable {
-    public static let maximumCount = 15
+    public static let maximumCount = ContentLimits.standard.attachmentsPerItem
     public let id: UUID
     public let name: String
     public let byteCount: Int64
@@ -72,7 +72,8 @@ public struct EventAttachment: Identifiable, Codable, Equatable {
 }
 
 public enum EventAttachmentError: LocalizedError {
-    case invalidMetadata, unsupportedFile, unknownDraft, unavailableFile, unsafeStorage, limitExceeded
+    case invalidMetadata, unsupportedFile, unknownDraft, unavailableFile, unsafeStorage
+    case limitExceeded(maximum: Int)
 
     public var errorDescription: String? {
         switch self {
@@ -81,7 +82,7 @@ public enum EventAttachmentError: LocalizedError {
         case .unknownDraft: return AppText.string("attachment.error.editorClosed")
         case .unavailableFile: return AppText.string("attachment.error.missingCopy")
         case .unsafeStorage: return AppText.string("attachment.error.unsafeStorage")
-        case .limitExceeded: return AppText.string("attachment.error.limit", "\(EventAttachment.maximumCount)")
+        case .limitExceeded(let maximum): return AppText.string("attachment.error.limit", String(maximum))
         }
     }
 }

@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Shared header for saved material sections; compact disclosures keep their own interaction.
 struct SavedMaterialHeading: View {
+    @Environment(\.countdownPalette) private var palette
     let title: String
     let count: Int
     let symbolName: String
@@ -13,13 +14,13 @@ struct SavedMaterialHeading: View {
     var body: some View {
         HStack {
             Text(title).font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                .foregroundStyle(palette.ink(for: colorScheme))
                 .uiSmokeControl(id: "\(controlPrefix).heading.\(eventID)")
             Spacer()
             Label(String(count), systemImage: symbolName)
                 .labelStyle(DesktopSummaryLabelStyle(controlID: "desktop.summary.details.\(symbolName).\(eventID)"))
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .accessibilityLabel("\(title): \(count)")
                 .uiSmokeControl(id: "\(controlPrefix).count.\(eventID)", value: { String(count) })
         }
@@ -27,6 +28,7 @@ struct SavedMaterialHeading: View {
 }
 
 struct SavedLinkSection: View {
+    @Environment(\.countdownPalette) private var palette
     let owner: SavedMaterialOwner
     let surface: String
     let open: (EventLink) -> Void
@@ -44,12 +46,12 @@ struct SavedLinkSection: View {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 9, weight: .medium))
                                 .rotationEffect(.degrees(expanded ? 90 : 0))
-                                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                                 .accessibilityHidden(true)
                             heading
                             Spacer()
                             Text(String(owner.links.count)).font(.system(size: 11))
-                                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                                 .uiSmokeControl(id: "panel.links.count.\(owner.id)", value: { String(owner.links.count) })
                         }
                         .frame(minHeight: 22)
@@ -68,7 +70,7 @@ struct SavedLinkSection: View {
                     linkRows
                 }
             }
-            .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+            .foregroundStyle(palette.ink(for: colorScheme))
             .uiSmokeControl(id: "\(surface).links.\(owner.id)", value: { String(owner.links.count) })
         }
     }
@@ -84,13 +86,13 @@ struct SavedLinkSection: View {
             Button { open(link) } label: {
                 HStack(spacing: 10) {
                     Image(systemName: "link")
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(link.displayName).font(.system(size: 13))
                             .fixedSize(horizontal: false, vertical: true)
                         Text(link.domain).font(.system(size: 11))
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                             .lineLimit(1).truncationMode(.middle)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -101,7 +103,7 @@ struct SavedLinkSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .foregroundStyle(AuroraInstrument.accentInk(
+            .foregroundStyle(palette.accentInk(
                 for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
             .help(link.address)
             .accessibilityLabel(AppText.string("link.open", link.displayName, link.domain))
@@ -113,10 +115,16 @@ struct SavedLinkSection: View {
 }
 
 struct EditorLinkSection: View {
+    @Environment(\.countdownPalette) private var palette
     @Binding var links: [EventLink]
+    let limit: Int
+    var isCopy = false
+    let isReceivingMaterials: Bool
     @State private var touched: Set<UUID> = []
     @FocusState private var focused: Field?
     @Environment(\.colorScheme) private var colorScheme
+
+    private var locksInheritedAddresses: Bool { isCopy && links.count > limit }
 
     private enum Field: Hashable {
         case name(UUID), address(UUID)
@@ -130,8 +138,8 @@ struct EditorLinkSection: View {
             HStack {
                 Text(AppText.string("link.titlePlural")).font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Text("\(links.count)/\(EventLink.maximumCount)").font(.caption2)
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                Text("\(links.count)/\(limit)").font(.caption2)
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             ForEach(links) { link in
                 linkRow(link)
@@ -139,12 +147,14 @@ struct EditorLinkSection: View {
             Button(AppText.string("link.add"), action: add)
                 .accessibilityIdentifier("editor.links.add")
                 .uiSmokeControl(id: "editor.links.add", action: add)
-                .disabled(links.count >= EventLink.maximumCount)
-            Text(links.count >= EventLink.maximumCount
-                 ? AppText.string("link.limitHint")
+                .disabled(links.count >= limit || isReceivingMaterials)
+            Text(locksInheritedAddresses
+                 ? AppText.string("link.copyAddressLimitHint")
+                 : links.count >= limit
+                 ? AppText.string("link.limitHint", String(limit))
                  : AppText.string("link.editorHint"))
                 .font(.caption2)
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .onChange(of: focused) { [focused] newValue in
@@ -168,7 +178,7 @@ struct EditorLinkSection: View {
             HStack {
                 Text(AppText.string("link.numbered", "\((links.firstIndex(where: { $0.id == link.id }) ?? 0) + 1)"))
                     .font(.system(size: 11))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 Spacer()
                 Button { remove(link.id) } label: {
                     Image(systemName: "trash").frame(width: 24, height: 24)
@@ -189,12 +199,15 @@ struct EditorLinkSection: View {
             TextField("https://example.com", text: address)
                 .textFieldStyle(.roundedBorder)
                 .focused($focused, equals: .address(link.id))
+                .disabled(locksInheritedAddresses)
                 .accessibilityLabel(AppText.string("link.addressAccessibility"))
                 .accessibilityIdentifier("editor.links.address.\(link.id)")
-                .uiSmokeControl(id: "editor.links.address.\(link.id)", action: { focused = .address(link.id) }, value: { address.wrappedValue })
+                .uiSmokeControl(id: "editor.links.address.\(link.id)", action: {
+                    if !locksInheritedAddresses { focused = .address(link.id) }
+                }, value: { address.wrappedValue })
             if invalid {
                 Text(EventLinkError.address.localizedDescription)
-                    .font(.caption2).foregroundStyle(.red)
+                    .font(.caption2).foregroundStyle(palette.error(for: colorScheme, highContrast: palette.highContrast))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("editor.links.error.\(link.id)")
                     .uiSmokeControl(id: "editor.links.error.\(link.id)")
@@ -216,7 +229,7 @@ struct EditorLinkSection: View {
     }
 
     private func add() {
-        guard links.count < EventLink.maximumCount else { return }
+        guard links.count < limit, !isReceivingMaterials else { return }
         let link = EventLink()
         links.append(link)
         focused = .address(link.id)

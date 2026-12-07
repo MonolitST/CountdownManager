@@ -14,6 +14,7 @@ private struct WeekDayCreationRow: Identifiable {
 
 /// Presentation-local review state. Both surfaces reserve the existing shared editing session before entry.
 struct WeekDayCreationView: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: Store
     let didCreate: ([Countdown]) -> Void
     let cancel: () -> Void
@@ -56,11 +57,11 @@ struct WeekDayCreationView: View {
                     if let first = week.days.first, let last = week.days.last {
                         Text(first == last ? humanDateLabel(first) : "\(humanDateLabel(first)) — \(humanDateLabel(last))")
                             .font(.system(size: 12))
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     }
                     if let notice {
                         Text(notice).font(.system(size: 12))
-                            .foregroundStyle(AuroraInstrument.warningInk(for: colorScheme,
+                            .foregroundStyle(palette.warningInk(for: colorScheme,
                                                                        highContrast: accessibilitySettings.prefersHighContrast))
                             .accessibilityIdentifier("creation.week.notice")
                             .uiSmokeControl(id: "creation.week.notice", value: { notice })
@@ -74,7 +75,7 @@ struct WeekDayCreationView: View {
                     Text(missingCount == 0 ? AppText.string("week.noMissing")
                          : AppText.string("week.datesSkipped"))
                         .font(.system(size: 11))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .uiSmokeControl(id: "creation.week.count", value: { String(missingCount) })
                 }
                 .padding(16)
@@ -103,7 +104,7 @@ struct WeekDayCreationView: View {
             .frame(height: 58)
         }
         .font(.system(size: 13))
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+        .foregroundStyle(palette.ink(for: colorScheme))
         .background(AuroraPanelCanvas())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("creation.week.preview")
@@ -117,13 +118,13 @@ struct WeekDayCreationView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(automaticEventTitle(for: row.day)).font(.system(size: 13, weight: .semibold))
                 Text(humanDateLabel(row.day)).font(.system(size: 11))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             Spacer(minLength: 4)
             Text(row.alreadyExists ? AppText.string("week.existing") : AppText.string("week.planned"))
                 .font(.system(size: 11))
-                .foregroundStyle(row.alreadyExists ? AuroraInstrument.secondaryInk(for: colorScheme)
-                                 : AuroraInstrument.accent(for: colorScheme,
+                .foregroundStyle(row.alreadyExists ? palette.secondaryInk(for: colorScheme)
+                                 : palette.accent(for: colorScheme,
                                                            highContrast: accessibilitySettings.prefersHighContrast))
         }
         .padding(.vertical, 10)

@@ -157,12 +157,12 @@ func testMaterialIntake(in directory: URL) async throws {
     let late = await store.createTextAttachment(textFile, draftID: draftID)
     precondition(late == nil)
     // Both caps reject a whole batch before importing. Legacy file overflow is not pruned.
-    let over = EventMaterials(files: Array(repeating: source, count: 15))
+    let over = EventMaterials(files: Array(repeating: source, count: store.limits.attachmentsPerItem))
     let rejected = await store.appendMaterials(over, to: second.id)
     let afterReject = try Data(contentsOf: fileURL)
     precondition(!rejected && afterReject == beforeCancel)
-    let eleven = EventMaterials(links: (0..<11).map { EventLink(address: "https://example.com/\($0)") })
-    let rejectedLinks = await store.appendMaterials(eleven, to: second.id)
+    let overflowLinks = EventMaterials(links: (0..<(store.limits.linksPerItem + 1)).map { EventLink(address: "https://example.com/\($0)") })
+    let rejectedLinks = await store.appendMaterials(overflowLinks, to: second.id)
     precondition(!rejectedLinks)
     // A failed mixed import does not commit its successfully copied prefix or link.
     let missing = directory.appendingPathComponent("missing.pdf")

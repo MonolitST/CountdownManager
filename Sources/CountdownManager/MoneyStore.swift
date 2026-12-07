@@ -15,6 +15,7 @@ package final class MoneyStore: ObservableObject {
 
     private let repository: MoneyRepository
     private let now: () -> Date
+    package let noteLimit: Int
 
     @Published private var loadState = LoadState.unloaded
     @Published private var journal = MoneyJournal()
@@ -27,9 +28,11 @@ package final class MoneyStore: ObservableObject {
     package var operations: [MoneyOperation] { journal.operations }
     package var currentBalance: Decimal? { journal.currentBalance }
 
-    package init(fileURL: URL, now: @escaping () -> Date = Date.init) {
+    package init(fileURL: URL, now: @escaping () -> Date = Date.init,
+                 noteLimit: Int = ContentLimits.standard.moneyOperationNoteCharacters) {
         self.repository = MoneyRepository(fileURL: fileURL)
         self.now = now
+        self.noteLimit = noteLimit
     }
 
     package func load() async {
@@ -52,6 +55,7 @@ package final class MoneyStore: ObservableObject {
     package func insert(_ operation: MoneyOperation) -> Task<Bool, Never>? {
         guard canMutate, validateDate(operation) else { return nil }
         guard !operations.contains(where: { $0.id == operation.id }) else { return rejectChangedOperation() }
+        guard validateNote(operation, replacing: nil) else { return nil }
         return startWrite(.operations([operation] + operations))
     }
 
@@ -60,6 +64,7 @@ package final class MoneyStore: ObservableObject {
         guard operation.id == expected.id, let index = operations.firstIndex(of: expected) else {
             return rejectChangedOperation()
         }
+        guard validateNote(operation, replacing: expected) else { return nil }
         var candidate = operations
         candidate[index] = operation
         return startWrite(.operations(candidate))
@@ -81,6 +86,14 @@ package final class MoneyStore: ObservableObject {
     private func validateDate(_ operation: MoneyOperation) -> Bool {
         guard operation.day <= Day(now()) else {
             error = AppText.string("money.error.futureDate")
+            return false
+        }
+        return true
+    }
+
+    private func validateNote(_ operation: MoneyOperation, replacing existing: MoneyOperation?) -> Bool {
+        guard operation.note.count <= max(noteLimit, existing?.note.count ?? 0) else {
+            error = AppText.string("money.noteTooLong", String(noteLimit))
             return false
         }
         return true

@@ -16,6 +16,7 @@ extension View {
 }
 
 struct DesktopAttachmentReader<ErrorBanner: View>: View {
+    @Environment(\.countdownPalette) private var palette
     let owner: SavedMaterialOwner
     @ObservedObject var session: AttachmentPreviewSession
     let back: () -> Void
@@ -66,9 +67,9 @@ struct DesktopAttachmentReader<ErrorBanner: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AuroraInstrument.canvas(for: colorScheme))
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
-        .tint(AuroraInstrument.accent(for: colorScheme, highContrast: highContrast))
+        .background(palette.canvas(for: colorScheme))
+        .foregroundStyle(palette.ink(for: colorScheme))
+        .tint(palette.accent(for: colorScheme, highContrast: highContrast))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.attachments.reader")
         .uiSmokeControl(id: "desktop.attachments.reader")
@@ -123,7 +124,7 @@ struct DesktopAttachmentReader<ErrorBanner: View>: View {
                 .uiSmokeControl(id: previewID + ".name", value: { attachment.name })
             Text(position)
                 .font(.caption).monospacedDigit()
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .accessibilityIdentifier(previewID + ".position")
                 .uiSmokeControl(id: previewID + ".position", value: {
                     selectedIndex.map { "\($0 + 1)/\(owner.attachments.count)" }
@@ -143,7 +144,7 @@ struct DesktopAttachmentReader<ErrorBanner: View>: View {
             if filtered.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(AppText.string("attachment.noSearchResults")).font(.system(size: 13, weight: .medium))
-                    Text(AppText.string("attachment.retrySearch")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(AppText.string("attachment.retrySearch")).font(.system(size: 12)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(.horizontal, 16)
@@ -154,11 +155,11 @@ struct DesktopAttachmentReader<ErrorBanner: View>: View {
             }
             Divider()
             Text(summary)
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.caption).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 .padding(.horizontal, 16).padding(.vertical, 12)
                 .uiSmokeControl(id: "\(libraryID).summary.\(owner.id)", value: { summary })
         }
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast))
+        .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("\(libraryID).\(owner.id)")
         .uiSmokeControl(id: "\(libraryID).\(owner.id)", value: { "\(filtered.count)/\(owner.attachments.count)" })
@@ -212,13 +213,13 @@ struct DesktopAttachmentReader<ErrorBanner: View>: View {
                 if selected {
                     Image(systemName: "checkmark")
                         .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(AuroraInstrument.accent(for: colorScheme, highContrast: highContrast))
+                        .foregroundStyle(palette.accent(for: colorScheme, highContrast: highContrast))
                         .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 8).padding(.vertical, 5)
             .frame(minHeight: 44)
-            .background(selected ? AuroraInstrument.accentSurface(for: colorScheme, highContrast: highContrast) : .clear,
+            .background(selected ? palette.accentSurface(for: colorScheme, highContrast: highContrast) : .clear,
                         in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
         }
@@ -248,13 +249,13 @@ struct DesktopAttachmentReader<ErrorBanner: View>: View {
                 VStack(spacing: 10) {
                     Image(systemName: "doc").font(.system(size: 28)).accessibilityHidden(true)
                     Text(AppText.string("attachment.preview.unavailable")).font(.system(size: 13, weight: .medium))
-                    Text(AppText.string("attachment.preview.originalPreserved")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(AppText.string("attachment.preview.originalPreserved")).font(.system(size: 12)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 }
                 .padding(20)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast))
+        .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast))
         .accessibilityIdentifier(previewID + ".canvas")
         .uiSmokeControl(id: previewID + ".canvas", value: {
             session.isResolving ? "resolving" : (session.url == nil ? "unavailable" : "ready")

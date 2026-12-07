@@ -235,16 +235,10 @@ struct UISmokeConfiguration {
         guard FileManager.default.fileExists(atPath: homeURL.appendingPathComponent(requiredMarker).path) else {
             throw Failure("test-home marker is missing")
         }
-        let productionSupport = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        )[0]
-        .appendingPathComponent("CountdownManager", isDirectory: true)
-        .standardizedFileURL.resolvingSymlinksInPath()
-        guard homeURL.path != productionSupport.path,
-              !homeURL.path.hasPrefix(productionSupport.path + "/"),
-              !productionSupport.path.hasPrefix(homeURL.path + "/") else {
-            throw Failure("test home overlaps production Application Support")
+        do {
+            try validateIsolatedSupport(home: homeURL, production: ApplicationConfiguration.productionDirectory)
+        } catch {
+            throw Failure("test data must use an isolated Application Support directory without symlinks")
         }
         let resultURL = homeURL.appendingPathComponent("ui-smoke-result.txt")
         let suiteName = "local.countdownmanager.ui-smoke.\(homeURL.deletingLastPathComponent().lastPathComponent).\(homeURL.lastPathComponent)"
@@ -1212,7 +1206,7 @@ final class UISmokeRuntime {
         try await waitForValue("editor.title", equals: "Session draft")
         let editorOwner = controls.entries["editor.new"]?.ownerID
         let beforeTimerStart = try Data(contentsOf: configuration.dataURL)
-        try await press("timer.duration.5")
+        try await press("timer.duration.\(timer.configuration.defaultMinutes)")
         try await press("timer.start")
         let runningDeadline = try requireValue(timer.deadline, "timer started while editing")
         try require(controls.entries["editor.new"]?.ownerID == editorOwner
@@ -1780,7 +1774,7 @@ final class UISmokeRuntime {
         try requireNonOverlappingCardFrames(minimumCount: 4)
         try capture(name: "02-promoted-settled")
 
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         try await waitFor("running timer") {
             if case .running = self.timer.phase { return true }
             return false
@@ -1840,23 +1834,25 @@ final class UISmokeRuntime {
         accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
         visualEnvironment.colorSchemeOverride = .dark
         try await settleLayout()
-        try await press("timer.duration.120")
-        try await waitForValue("timer.duration", equals: "120")
+        let lastPreset = try requireValue(timer.configuration.presetsMinutes.last, "last timer preset")
+        try await press("timer.duration.\(lastPreset)")
+        try await waitForValue("timer.duration", equals: "\(lastPreset)")
         try await settleLayout()
         try requireTimerPresetLayout()
-        try capture(name: "10-timer-preset-120-static")
+        try capture(name: "10-timer-preset-last-static")
 
         accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
         try await settleLayout()
-        try await press("timer.duration.5")
-        try await waitForValue("timer.duration", equals: "5")
+        let firstPreset = try requireValue(timer.configuration.presetsMinutes.first, "first timer preset")
+        try await press("timer.duration.\(firstPreset)")
+        try await waitForValue("timer.duration", equals: "\(firstPreset)")
         try await settleLayout()
         try requireTimerPresetLayout()
-        try capture(name: "11-timer-preset-reduced-motion-5-static")
+        try capture(name: "11-timer-preset-reduced-motion-first-static")
 
         try await runReducedMotionDisclosureCapture(primary)
 
-        timer.start(minutes: 5)
+        timer.start(minutes: firstPreset)
         try await waitFor("running timer with Reduce Motion override") {
             if case .running = self.timer.phase { return true }
             return false
@@ -1930,7 +1926,9 @@ final class UISmokeRuntime {
         let isDark = visualEnvironment.colorSchemeOverride == .dark
             || (visualEnvironment.colorSchemeOverride == nil
                 && panel.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua)
-        let canvas = NSColor(AuroraInstrument.canvas(for: isDark ? .dark : .light))
+        let canvas = NSColor(accessibilitySettings.palette.mini.canvas(
+            for: isDark ? .dark : .light, highContrast: accessibilitySettings.prefersHighContrast
+        ))
         do {
             try requireRetainedPanelCoverage(
                 bitmap: sourceBitmap,
@@ -2630,7 +2628,7 @@ final class UISmokeRuntime {
         try insertText("Retained update draft")
         let retainedWindow = try requireValue(window(), "retained update host")
         let retainedContent = retainedWindow.contentView
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         let retainedDeadline = timer.deadline
         // Invoke the public callback on the production delegate and observe the actual
         // shell. Signed-feed acceptance separately proves Sparkle delivers the callback.
@@ -2658,7 +2656,7 @@ final class UISmokeRuntime {
         try require(!updates.resumeDeferredInstallation(), "hidden/reopened draft stopped blocking update")
         try await press("editor.cancel")
         try await waitFor("editor closed for update") { self.controls.entries["editor.new"] == nil }
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         try require(!updates.resumeDeferredInstallation(), "running timer did not postpone update")
         timer.delete()
         try require(updates.resumeDeferredInstallation() && resumed, "safe update continuation did not resume")
@@ -2670,28 +2668,62 @@ final class UISmokeRuntime {
         pass("real retained editor and running timer postpone update; explicit safe continuation resumes once")
     }
 
+    private func verifyTimerConfigurationPreservesSavedDeadline() throws {
+        let suite = "local.countdownmanager.timer-configuration.\(UUID().uuidString)"
+        let defaults = try requireValue(UserDefaults(suiteName: suite), "isolated timer configuration defaults")
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let oldTimer = CountdownTimer(defaults: defaults)
+        oldTimer.start(minutes: 3)
+        try require(oldTimer.deadline != nil, "three-minute timer did not start before relaunch")
+        let originalValue = defaults.double(forKey: CountdownTimer.deadlineKey)
+        let originalDeadline = Date(timeIntervalSince1970: originalValue)
+        let replacement = try JSONDecoder().decode(
+            TimerConfiguration.self, from: Data(#"{"presets_minutes":[2,11],"default_minutes":11}"#.utf8)
+        )
+        let reopenedTimer = CountdownTimer(defaults: defaults, configuration: replacement)
+        try require(reopenedTimer.deadline == originalDeadline, "removing a preset reset its saved deadline")
+        guard case let .running(remainingSeconds) = reopenedTimer.phase,
+              (175...180).contains(remainingSeconds) else {
+            throw Failure("removing a preset did not restore the running timer")
+        }
+        reopenedTimer.start(minutes: 3)
+        try require(reopenedTimer.deadline == originalDeadline && defaults.double(forKey: CountdownTimer.deadlineKey) == originalValue,
+                    "removed preset changed the running or persisted deadline")
+        reopenedTimer.delete()
+        try require(defaults.object(forKey: CountdownTimer.deadlineKey) == nil, "timer deletion retained the deadline")
+        pass("timer restore preserves a saved deadline even after its preset is removed")
+    }
+
     private func run() async throws {
         try require(store.active.isEmpty, "fixture must be isolated and empty")
         try await verifyUpdateRestartSafety()
-        try await waitForValue("timer.duration", equals: "30")
+        try verifyTimerConfigurationPreservesSavedDeadline()
+        try await waitForValue("timer.duration", equals: "\(timer.configuration.defaultMinutes)")
         try await settleLayout()
         try requireTimerPresetLayout()
-        try await press("timer.duration.120")
-        try await waitForValue("timer.duration", equals: "120")
-        try await press("timer.duration.5")
-        try await waitForValue("timer.duration", equals: "5")
-        for minutes in [40, 10, 60, 15, 120, 5] {
+        let presets = timer.configuration.presetsMinutes
+        let firstPreset = try requireValue(presets.first, "first timer preset")
+        let lastPreset = try requireValue(presets.last, "last timer preset")
+        try await press("timer.duration.\(lastPreset)")
+        try await waitForValue("timer.duration", equals: "\(lastPreset)")
+        try await press("timer.duration.\(firstPreset)")
+        try await waitForValue("timer.duration", equals: "\(firstPreset)")
+        try await press("timer.duration.\(lastPreset)")
+        try await waitForValue("timer.duration", equals: "\(lastPreset)")
+        for minutes in presets.reversed() {
             try require(controls.press("timer.duration.\(minutes)"), "rapid timer preset tap failed")
         }
-        try await waitForValue("timer.duration", equals: "5")
+        try await waitForValue("timer.duration", equals: "\(firstPreset)")
         try await press("timer.start")
-        try await waitFor("Play uses final five-minute preset") {
+        let expectedSeconds = firstPreset * 60
+        try await waitFor("Play uses final selected preset") {
             guard case let .running(remainingSeconds) = self.timer.phase else { return false }
-            return (295...300).contains(remainingSeconds)
+            return ((expectedSeconds - 5)...expectedSeconds).contains(remainingSeconds)
         }
         timer.delete()
         try await waitFor("timer returns to idle after preset smoke") { self.timer.phase == .idle }
-        pass("timer preset selection reaches both ends, is last-tap-wins and drives Play")
+        pass("timer preset selection reaches both ends of the \(presets.count) configured durations, is last-tap-wins and drives Play")
         try await verifyCompletionAlertDismissal()
         try await verifyNativeDiagnosticSavePanelCancellation()
         try await runEditorEmojiRegression()
@@ -2703,10 +2735,9 @@ final class UISmokeRuntime {
         try await waitForFirstResponder("editor.title")
         try insertText("Window smoke event")
         try await replaceEditorNote(with: "Private synthetic note")
-        for text in [
-            "Alpha", "Beta", "Gamma", "Delta", "Epsilon",
-            "Zeta", "Eta", "Theta", "Iota", "Kappa",
-        ] {
+        let subtaskLimit = store.limits.subtasksPerItem
+        for index in 1...subtaskLimit {
+            let text = "Task \(index)"
             let before = Set(editorSubtaskFieldIDs())
             try await press("editor.subtask.add")
             try await waitFor("new subtask") {
@@ -2717,14 +2748,14 @@ final class UISmokeRuntime {
             try insertText(text)
             try await waitForValue(field, equals: text)
         }
-        let tenSubtaskIDs = Set(editorSubtaskFieldIDs())
-        try require(tenSubtaskIDs.count == 10, "ten subtask fields were not retained")
-        try await waitFor("eleventh subtask action unavailable") {
+        let fullSubtaskIDs = Set(editorSubtaskFieldIDs())
+        try require(fullSubtaskIDs.count == subtaskLimit, "full checklist fields were not retained")
+        try await waitFor("over-limit subtask action unavailable") {
             self.controls.entries["editor.subtask.add"]?.isEnabled != true
         }
-        try require(!controls.press("editor.subtask.add"), "eleventh subtask action still accepts input")
-        try require(controls.value("editor.subtasks") == "10" && Set(editorSubtaskFieldIDs()) == tenSubtaskIDs,
-                    "unavailable eleventh addition changed subtask count or UUIDs")
+        try require(!controls.press("editor.subtask.add"), "over-limit subtask action still accepts input")
+        try require(controls.value("editor.subtasks") == String(subtaskLimit) && Set(editorSubtaskFieldIDs()) == fullSubtaskIDs,
+                    "unavailable over-limit addition changed subtask count or UUIDs")
         try await press("editor.emoji.toggle")
         try await press("editor.emoji.more")
         try await waitForValue("editor.emoji.category", equals: "Общие")
@@ -2748,10 +2779,10 @@ final class UISmokeRuntime {
         try await press("editor.save")
         try await waitFor("save") { self.store.active.count == 1 && self.controls.entries["editor.new"] == nil }
         let item = try requireValue(store.active.first, "saved event")
-        try require(item.subtasks.count == 10 && item.emoji == "🚀" && item.note == "Private synthetic note", "editor fields not saved")
+        try require(item.subtasks.count == subtaskLimit && item.emoji == "🚀" && item.note == "Private synthetic note", "editor fields not saved")
         try require(store.data.primaryID == nil && store.primary?.id == item.id,
                     "first event must stay unfavorited while supplying the nearest-event display")
-        pass("single editor persists note, emoji and ten subtasks only on Save")
+        pass("single editor persists note, emoji and a full checklist only on Save")
         let task = item.subtasks[0]
         let toggle = "subtask.toggle.\(task.id.uuidString)"
         try await waitForElement(toggle)
@@ -3227,24 +3258,25 @@ final class UISmokeRuntime {
             try require(editorSubtaskFieldIDs() == [first] && controls.value(first) == "Edited without layout motion"
                         && abs((controls.frame("editor.subtasks")?.height ?? 0) - oneHeight) < 0.5,
                         "animated deletion changed the surviving row or its block height")
-            for _ in 0..<9 { try require(controls.press("editor.subtask.add"), "rapid subtask add was rejected") }
-            try await waitForValue("editor.subtasks", equals: "10")
-            try await waitFor("ten enabled editor fields") { self.editorSubtaskFieldIDs().count == 10 }
+            let subtaskLimit = store.limits.subtasksPerItem
+            for _ in 0..<(subtaskLimit - 1) { try require(controls.press("editor.subtask.add"), "rapid subtask add was rejected") }
+            try await waitForValue("editor.subtasks", equals: String(subtaskLimit))
+            try await waitFor("a full checklist of enabled editor fields") { self.editorSubtaskFieldIDs().count == subtaskLimit }
             if !reduceMotion {
                 accessibilitySettings.setIsolatedCaptureOverrides(highContrast: contrast, reduceMotion: true)
                 try require(accessibilitySettings.prefersReducedMotion, "live subtask Reduce Motion did not apply")
             }
             try await settleLayout(waitForAnimation: false)
-            let fullHeight = try requireValue(controls.frame("editor.subtasks"), "ten subtask block").height
-            try require(fullHeight > oneHeight, "ten rows did not expand the editor block")
+            let fullHeight = try requireValue(controls.frame("editor.subtasks"), "full subtask block").height
+            try require(fullHeight > oneHeight, "the full checklist did not expand the editor block")
             let fullIDs = Set(editorSubtaskFieldIDs())
-            try await waitFor("no eleventh row action") { self.controls.entries["editor.subtask.add"]?.isEnabled != true }
-            try require(!controls.press("editor.subtask.add"), "editor accepted an eleventh subtask action")
-            try require(controls.value("editor.subtasks") == "10" && Set(editorSubtaskFieldIDs()) == fullIDs,
-                        "unavailable eleventh row request changed the draft count or UUIDs")
+            try await waitFor("no over-limit row action") { self.controls.entries["editor.subtask.add"]?.isEnabled != true }
+            try require(!controls.press("editor.subtask.add"), "editor accepted an over-limit subtask action")
+            try require(controls.value("editor.subtasks") == String(subtaskLimit) && Set(editorSubtaskFieldIDs()) == fullIDs,
+                        "unavailable over-limit row request changed the draft count or UUIDs")
             let fields = editorSubtaskFieldIDs()
             let ordered = fields.sorted { (controls.frame($0)?.minY ?? 0) < (controls.frame($1)?.minY ?? 0) }
-            try require(Set(fields).count == 10 && ordered.first == first, "rapid addition changed row identity or order")
+            try require(Set(fields).count == subtaskLimit && ordered.first == first, "rapid addition changed row identity or order")
             try require(controls.value(first) == "Edited without layout motion", "rapid addition lost existing row text")
             for field in fields where field != first {
                 let suffix = field.dropFirst("editor.subtask.".count)
@@ -3574,14 +3606,16 @@ final class UISmokeRuntime {
         let timerFrame = try requireValue(controls.frame("timer"), "timer strip frame")
         let selectorFrame = try requireValue(controls.frame("timer.duration"), "timer preset selector frame")
         try require(abs(timerFrame.height - 60) < 1, "timer strip height changed")
-        let segmentFrames = countdownTimerPresetMinutes.compactMap {
-            controls.frame("timer.duration.\($0)")
+        let segmentFrames = try timer.configuration.presetsMinutes.map {
+            try requireValue(controls.frame("timer.duration.\($0)"), "timer preset \($0) frame")
         }
-        try require(segmentFrames.count == countdownTimerPresetMinutes.count, "timer preset segments are incomplete")
         for frame in segmentFrames {
             try require(frame.width >= 30 && frame.height >= 26, "timer preset hit area is too small")
             try require(frame.minX >= selectorFrame.minX - 1 && frame.maxX <= selectorFrame.maxX + 1,
                         "timer preset segment escaped selector bounds")
+        }
+        for (left, right) in zip(segmentFrames, segmentFrames.dropFirst()) {
+            try require(left.maxX <= right.minX + 0.5, "timer preset order or target spacing differs from the configuration")
         }
     }
 
@@ -3718,11 +3752,32 @@ final class UISmokeRuntime {
         try require(panel.isVisible, "completion alert did not reappear for timeout check")
         let presentedAt = ProcessInfo.processInfo.systemUptime
         try await waitFor("completion alert auto dismisses", timeout: 6) { !panel.isVisible }
-        try require(ProcessInfo.processInfo.systemUptime - presentedAt >= timerCompletionAlertDisplayDuration,
+        try require(ProcessInfo.processInfo.systemUptime - presentedAt >= TimerConfiguration.standard.completionAlertSeconds,
                     "completion alert auto dismissed too early")
         try require(finishedTimer.phase == .finished, "auto dismissal deleted the timer")
         try requireCompletionIconMotion(icon, running: false)
         pass("completion alert closes on its first click or after five seconds without changing timer state")
+
+        let configured = try JSONDecoder().decode(
+            TimerConfiguration.self, from: Data(#"{"completion_alert_seconds":2}"#.utf8)
+        )
+        let fasterPresenter = TimerCompletionAlertPresenter(
+            accessibilitySettings: accessibilitySettings,
+            appearanceSource: appearanceSource,
+            displayDuration: configured.completionAlertSeconds
+        )
+        defer { fasterPresenter.dismiss() }
+        let configuredPresentedAt = ProcessInfo.processInfo.systemUptime
+        fasterPresenter.present()
+        let configuredPanel = try requireValue(
+            NSApp.windows.first { $0.isVisible && $0.identifier?.rawValue == "timer.completion.alert" },
+            "configured completion alert panel"
+        )
+        try await waitFor("configured completion alert auto dismisses", timeout: 4) { !configuredPanel.isVisible }
+        try require(ProcessInfo.processInfo.systemUptime - configuredPresentedAt >= configured.completionAlertSeconds,
+                    "configured completion alert auto dismissed too early")
+        try require(finishedTimer.phase == .finished, "configured alert dismissal changed the timer")
+        pass("completion alert honors a configured display duration")
     }
 
     private func requireCompletionIcon(in content: NSView) throws -> NSImageView {
@@ -3743,7 +3798,7 @@ final class UISmokeRuntime {
                                         "visible completion icon keyframes")
         try require(animation.keyPath == "transform" && animation.repeatCount == Float.greatestFiniteMagnitude,
                     "completion icon loop is not a repeating native transform")
-        try require(animation.duration > 0 && animation.duration < timerCompletionAlertDisplayDuration
+        try require(animation.duration > 0 && animation.duration < TimerConfiguration.standard.completionAlertSeconds
                     && animation.timeOffset == 0,
                     "completion icon loop did not start with a fresh bounded cycle")
         try require((layer.animationKeys() ?? []).filter { $0 == timerCompletionIconAnimationKey }.count == 1,
@@ -3936,6 +3991,8 @@ final class UISmokeRuntime {
         try require(actualScheme == scheme, "isolated completion appearance was not applied to the panel")
         let content = try requireValue(panel.contentView, "completion alert palette content")
         let layer = try requireValue(content.layer, "completion alert background layer")
+        let palette = accessibilitySettings.palette.mini.withContrast(highContrast)
+        let appearance = content.effectiveAppearance
         let paletteContext = "panelAppearance=\(panel.effectiveAppearance.name.rawValue), "
             + "contentAppearance=\(content.effectiveAppearance.name.rawValue), expectedScheme=\(scheme), "
             + "expectedHighContrast=\(highContrast), systemHighContrast=\(NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast), "
@@ -3943,9 +4000,13 @@ final class UISmokeRuntime {
             + "borderWidth=\(layer.borderWidth)"
         try require(content.identifier?.rawValue == "timer.completion.background", "completion alert background identifier changed")
         try requireColor(layer.backgroundColor.flatMap { NSColor(cgColor: $0) },
-                         equals: NSColor(AuroraInstrument.canvas(for: scheme)), "completion background", context: paletteContext)
+                         equals: try expectedCompletionBackground(in: content, scheme: scheme, highContrast: highContrast),
+                         "completion background", context: paletteContext)
+        let border = palette.nativeLayerColor("timer.completion_alert.border", for: scheme, highContrast: highContrast,
+                                              drawingIn: appearance,
+                                              fallback: NSColor(palette.stroke(for: scheme, highContrast: highContrast)))
         try requireColor(layer.borderColor.flatMap { NSColor(cgColor: $0) },
-                         equals: NSColor(AuroraInstrument.stroke(for: scheme, highContrast: highContrast)),
+                         equals: try requireValue(NSColor(cgColor: border), "expected completion border"),
                          "completion border", context: paletteContext)
         try require(layer.borderWidth == (highContrast ? 1 : 0), "completion alert contrast border width is incorrect")
         let title = try requireValue(allSubviews(of: content).first {
@@ -3957,12 +4018,17 @@ final class UISmokeRuntime {
         let icon = try requireValue(allSubviews(of: content).first {
             $0.identifier?.rawValue == "timer.completion.icon"
         } as? NSImageView, "completion alarm icon")
-        try requireColor(title.textColor, equals: NSColor(AuroraInstrument.ink(for: scheme)), "completion title")
-        try requireColor(detail.textColor, equals: NSColor(highContrast
-            ? AuroraInstrument.ink(for: scheme) : AuroraInstrument.secondaryInk(for: scheme)), "completion detail")
-        try requireColor(icon.contentTintColor, equals: NSColor(AuroraInstrument.accent(
-            for: scheme, highContrast: highContrast
-        )), "completion alarm")
+        func component(_ role: String, fallback: Color) -> NSColor {
+            palette.native("timer.completion_alert." + role, for: scheme, highContrast: highContrast,
+                           drawingIn: appearance, fallback: NSColor(fallback))
+        }
+        let ink = palette.ink(for: scheme)
+        try requireColor(title.textColor, equals: component("title", fallback: ink), "completion title")
+        try requireColor(detail.textColor, equals: component("detail", fallback: highContrast ? ink : palette.secondaryInk(for: scheme)),
+                         "completion detail")
+        try requireColor(icon.contentTintColor,
+                         equals: component("icon", fallback: palette.accent(for: scheme, highContrast: highContrast)),
+                         "completion alarm")
         if accessibilitySettings.prefersReducedMotion {
             try requireCompletionIconMotion(icon, running: false)
         }
@@ -3974,6 +4040,13 @@ final class UISmokeRuntime {
             let frame = view.convert(view.bounds, to: content)
             try require(!frame.isEmpty && content.bounds.contains(frame), "completion alert content is clipped")
         }
+    }
+
+    private func expectedCompletionBackground(in content: NSView, scheme: ColorScheme, highContrast: Bool) throws -> NSColor {
+        let palette = accessibilitySettings.palette.mini.withContrast(highContrast)
+        let color = palette.nativeLayerColor("timer.completion_alert.background", for: scheme, highContrast: highContrast,
+                                             drawingIn: content.effectiveAppearance, fallback: NSColor(palette.canvas(for: scheme)))
+        return try requireValue(NSColor(cgColor: color), "expected completion background")
     }
 
     private func requireColor(
@@ -3994,7 +4067,7 @@ final class UISmokeRuntime {
             let normalizedComponents = normalizedExpected.map {
                 [$0.redComponent, $0.greenComponent, $0.blueComponent, $0.alphaComponent]
             }
-            throw Failure("\(description) does not use the shared Aurora color; actualRGBA=\(actualComponents), "
+            throw Failure("\(description) differs from the resolved palette color; actualRGBA=\(actualComponents), "
                 + "expectedRGBA=\(expectedComponents), sRGBDifference=\(difference), "
                 + "expectedCGColorRGBA=\(String(describing: normalizedComponents)), "
                 + "actualSource=\(String(describing: color)), expectedSource=\(expected), \(context)")
@@ -4024,7 +4097,8 @@ final class UISmokeRuntime {
         content.cacheDisplay(in: bounds, to: bitmap)
         let scale = Double(bitmap.pixelsWide) / Double(bounds.width)
         let canvasSample = try profiledPixelColor(in: bitmap, x: max(1, Int(12 * scale)), y: bitmap.pixelsHigh / 2)
-        try requireColor(canvasSample, equals: NSColor(AuroraInstrument.canvas(for: scheme)), "rendered completion background",
+        let canvas = try expectedCompletionBackground(in: content, scheme: scheme, highContrast: highContrast)
+        try requireColor(canvasSample, equals: canvas, "rendered completion background",
                          context: "bitmapColorSpace=\(String(describing: bitmap.colorSpace.localizedName))")
         let corners = [(0, 0), (bitmap.pixelsWide - 1, 0),
                        (0, bitmap.pixelsHigh - 1), (bitmap.pixelsWide - 1, bitmap.pixelsHigh - 1)]
@@ -4035,7 +4109,7 @@ final class UISmokeRuntime {
         try require(decoded.value(forProperty: .colorSyncProfileData) as? Data == profile,
                     "completion PNG did not preserve its sRGB ICC profile")
         try requireColor(try profiledPixelColor(in: decoded, x: max(1, Int(12 * scale)), y: decoded.pixelsHigh / 2),
-                         equals: NSColor(AuroraInstrument.canvas(for: scheme)), "encoded completion background")
+                         equals: canvas, "encoded completion background")
         let directory = configuration.homeURL.appendingPathComponent("Captures", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let file = "\(name).png"
@@ -4283,7 +4357,7 @@ extension UISmokeRuntime {
         await store.clearPrimary()
         try await requireMenuButton(title: "", icon: .mars)
         try require(store.primary?.id == nearest.id, "clearing menu favorite changed panel nearest behavior")
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         try await waitFor("actual running timer button") {
             self.timer.statusTitle?.isEmpty == false && self.statusButton()?.title == self.timer.statusTitle
         }
@@ -4327,7 +4401,7 @@ extension UISmokeRuntime {
             return abs(pose.m12) > 0.02
         }
         try require(NSApp.dockTile.contentView === previousDockContent, "panel opening modified the static Dock")
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         try await waitFor("timer interrupts Mars only") {
             button.layer?.animation(forKey: marsOpeningRotationKey) == nil
                 && button.layer?.animation(forKey: timerRunningPulseKey) != nil
@@ -4442,7 +4516,7 @@ extension UISmokeRuntime {
     }
 
     private func requireTimerRestoresFavorite(title: String, icon: StatusBarIcon?) async throws {
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         try await waitFor("timer replaces selected favorite") {
             self.statusButton()?.title == self.timer.statusTitle && self.statusButton()?.image != nil
         }

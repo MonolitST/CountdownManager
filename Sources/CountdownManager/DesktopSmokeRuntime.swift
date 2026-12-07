@@ -300,7 +300,7 @@ final class DesktopSmokeRuntime {
         note.insertText(draftNote, replacementRange: note.selectedRange())
         try await expect("editor.note", draftNote)
         let original = try Data(contentsOf: configuration.dataURL)
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         let deadline = timer.deadline
         defer {
             timer.delete()
@@ -683,7 +683,8 @@ final class DesktopSmokeRuntime {
         let roi = card.insetBy(dx: 6, dy: 6)
         let viewport = scroll.contentView.convert(scroll.contentView.bounds, to: root)
         try require(viewport.insetBy(dx: -1, dy: -1).contains(roi) && roi.contains(title), "stability card/title ROI is clipped")
-        let ink = try value(NSColor(AuroraInstrument.ink(for: scheme)).usingColorSpace(.sRGB), "stability expected title ink")
+        let palette = accessibilitySettings.palette.desktop.withContrast(accessibilitySettings.prefersHighContrast)
+        let ink = try value(NSColor(palette.ink(for: scheme)).usingColorSpace(.sRGB), "stability expected title ink")
         let scaleX = CGFloat(bitmap.pixelsWide) / root.bounds.width
         let scaleY = CGFloat(bitmap.pixelsHigh) / root.bounds.height
         let imageROI = root.isFlipped ? roi : CGRect(x: roi.minX, y: root.bounds.maxY - roi.maxY, width: roi.width, height: roi.height)
@@ -2573,7 +2574,7 @@ final class DesktopSmokeRuntime {
         try await verifyRecordChecklistDrag(record, first: task, second: secondTask, desktop: desktop, panel: panel)
         passed.append("Record checklist drag commits and reopens in the other surface in both directions")
         try await verifyRecordLinkLimit(record.id)
-        passed.append("An eleventh link dropped on a record is rejected without a durable change")
+        passed.append("An extra link dropped on a full record is rejected without a durable change")
         try await verifyLiveRecordOrder(desktop: desktop, panel: panel)
         passed.append("Record neighbors open a slot before mouse-up in grid, feed and mini-panel; dropping outside restores the saved order")
 
@@ -3016,7 +3017,7 @@ final class DesktopSmokeRuntime {
 
     private func verifyRecordLinkLimit(_ recordID: UUID) async throws {
         var record = try value(store.records.first { $0.id == recordID }, "record link limit fixture")
-        record.links = (0..<EventLink.maximumCount).map { EventLink(address: "https://example.com/existing/\($0)") }
+        record.links = (0..<store.limits.linksPerItem).map { EventLink(address: "https://example.com/existing/\($0)") }
         let saved = await store.saveRecord(record, requireExisting: true)
         try require(saved, "could not seed the record link limit")
         let recordURL = CountdownRepository.recordsFileURL(beside: configuration.dataURL)
@@ -3026,7 +3027,7 @@ final class DesktopSmokeRuntime {
         let provider = NSItemProvider(item: url as NSURL, typeIdentifier: UTType.url.identifier)
         try await wait("record link-limit target is ready") { self.controls.entries[target]?.isEnabled == true }
         try require(controls.drop([provider], on: target), "record did not accept the link provider for validation")
-        try await expect("application.error", AppText.string("link.error.limit"))
+        try await expect("application.error", AppText.string("link.error.limit", String(store.limits.linksPerItem)))
         let after = try Data(contentsOf: recordURL)
         try require(after == before && !store.hasPendingPersistence, "the overflow link changed record storage")
     }
@@ -3733,7 +3734,7 @@ final class DesktopSmokeRuntime {
             try self.require(self.controls.value(help) == "neutral", "Help drew an outline on ordinary first opening")
         }
         if !isDesktop {
-            try await expect("timer.duration", "30")
+            try await expect("timer.duration", "\(timer.configuration.defaultMinutes)")
             let focusedPreset = try value(controls.value("timer.duration.focus"), "first-open timer focus observation")
             try require(focusedPreset == "none", "inactive timer took focus on first mini-panel opening: \(focusedPreset)")
             passed.append("first mini-panel opening: 30 minutes selected with no timer preset focused")
@@ -4390,6 +4391,8 @@ final class DesktopSmokeRuntime {
 
     private func verifyOnboardingHelpAndTimer() async throws {
         let prefix = "desktop.onboarding.help"
+        let initialPreset = timer.configuration.defaultMinutes
+        let alternatePreset = timer.configuration.presetsMinutes.first { $0 != initialPreset } ?? initialPreset
         let window = try value(desktopWindow(), "desktop Help window")
         try await press("desktop.onboarding.help")
         try await filterHelpToRecord(prefix, in: window)
@@ -4415,7 +4418,7 @@ final class DesktopSmokeRuntime {
             self.panelWindow()?.isKeyWindow == true && self.controls.entries["timer.start"]?.isEnabled == true
                 && self.controls.entries["panel.onboarding.firstSteps.timer"]?.isEnabled != true
         }
-        try await expect("timer.duration.focus", "30")
+        try await expect("timer.duration.focus", "\(initialPreset)")
         let timerPanel = try value(panelWindow(), "timer lesson mini-panel")
         try await captureWindowThemes("onboarding-panel-timer-lesson", window: timerPanel)
         try await press("settings.open")
@@ -4428,7 +4431,7 @@ final class DesktopSmokeRuntime {
         try await press("panel.onboarding.help")
         try await press("panel.onboarding.help.topic.timer")
         try await press("panel.onboarding.help.open.timer")
-        try await expect("timer.duration.focus", "30")
+        try await expect("timer.duration.focus", "\(initialPreset)")
         try await press("panel.onboarding.help")
         try await expect("timer.duration.focus", "none")
         try await press("panel.onboarding.help.dismiss")
@@ -4442,19 +4445,20 @@ final class DesktopSmokeRuntime {
         try await expect("timer.duration.focus", "none")
         try await captureWindowThemes("onboarding-panel-replay-after-timer", window: timerPanel)
         try await press("panel.onboarding.firstSteps.timer")
-        try await expect("timer.duration.focus", "30")
+        try await expect("timer.duration.focus", "\(initialPreset)")
         try await press("panel.onboarding.tip.timer.dismiss")
         try await expect("timer.duration.focus", "none")
         try await press("panel.onboarding.firstSteps.timer")
-        try await expect("timer.duration.focus", "30")
+        try await expect("timer.duration.focus", "\(initialPreset)")
         try require(controls.frame("panel.onboarding.tip.timer.message") == nil, "dismissed timer hint returned")
-        try await press("timer.duration.10")
-        try await expect("timer.duration", "10")
+        try await press("timer.duration.\(alternatePreset)")
+        try await expect("timer.duration", "\(alternatePreset)")
         let start = Date()
         try await press("timer.start")
-        try await wait("ten-minute preset started the real timer") {
+        try await wait("chosen preset started the real timer") {
             guard let deadline = self.timer.deadline else { return false }
-            return (599...606).contains(deadline.timeIntervalSince(start))
+            let intendedDuration = TimeInterval(alternatePreset * 60)
+            return ((intendedDuration - 1)...(intendedDuration + 6)).contains(deadline.timeIntervalSince(start))
         }
         let runningDeadline = timer.deadline
         try await press("desktop.open")
@@ -4466,12 +4470,12 @@ final class DesktopSmokeRuntime {
         try await press("\(prefix).open.timer")
         try await wait("the timer lesson can return to a running timer") { self.panelWindow()?.isKeyWindow == true }
         try await press("timer.delete")
-        try await expect("timer.duration.focus", "10")
+        try await expect("timer.duration.focus", "\(alternatePreset)")
         try await press("desktop.open")
         try await wait("desktop is key after deleting the guided timer") { self.desktopWindow()?.isKeyWindow == true }
         try await press("desktop.panel")
         try await wait("ordinary mini-panel reopen after timer deletion") { self.panelWindow()?.isKeyWindow == true }
-        try await expect("timer.duration", "10")
+        try await expect("timer.duration", "\(alternatePreset)")
         try await expect("timer.duration.focus", "none")
         try await captureWindowThemes("onboarding-panel-reopen-after-timer-deletion", window: timerPanel)
         try await press("desktop.open")
@@ -4500,7 +4504,7 @@ final class DesktopSmokeRuntime {
             !self.editorSession.hasActiveEditor && !self.store.hasPendingPersistence
         }
         hideDesktop()
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         let runningDeadline = timer.deadline
         try await wait("mini panel and its status item finish native activation") {
             self.panelWindow()?.occlusionState.contains(.visible) == true
@@ -5971,7 +5975,7 @@ final class DesktopSmokeRuntime {
         try await wait("restore today selection after settings dismissal check") {
             self.controls.entries["desktop.detail.\(today.id)"] != nil
         }
-        timer.start(minutes: 5)
+        timer.start(minutes: timer.configuration.defaultMinutes)
         try require(timer.deadline != nil, "cannot start shared timer")
         try await wait("shared timer rendered in status item before panel interaction") {
             guard let button = self.statusButton(), let title = self.timer.statusTitle else { return false }
@@ -7190,7 +7194,10 @@ final class DesktopSmokeRuntime {
 
     private func verifyAttachmentThumbnails() async throws {
         let window = try value(desktopWindow(), "thumbnail desktop window")
-        let sources = try UISmokeAttachmentMedia.make(in: configuration.homeURL.appendingPathComponent("ThumbnailMedia"))
+        let limit = store.limits.attachmentsPerItem
+        try require(limit >= 6, "thumbnail coverage needs at least six attachment slots")
+        let sources = try UISmokeAttachmentMedia.make(in: configuration.homeURL.appendingPathComponent("ThumbnailMedia"),
+                                                       minimumCount: limit)
         let originalBytes = try sources.map { try Data(contentsOf: $0) }
         let token = UUID()
         let began = await store.beginAttachmentDraft(token)
@@ -7215,7 +7222,7 @@ final class DesktopSmokeRuntime {
         }
         try await press("desktop.open")
 
-        for count in [1, 3, 4, 6, 15] {
+        for count in [1, 3, 4, 6, limit] {
             event.attachments = Array(attachments.prefix(count))
             let saved = await store.save(event, primary: true, requireExisting: true)
             try require(saved, "cannot save thumbnail count boundary")
@@ -7257,18 +7264,28 @@ final class DesktopSmokeRuntime {
         let afterDesktopSearch = try Data(contentsOf: dataURL)
         try require(afterDesktopSearch == durableBytes && store.active.first(where: { $0.id == event.id }) == event,
                     "read-only desktop attachment search changed the event or preparation")
+        let dropTarget = "materials.drop.desktop.card.events.\(event.id)"
+        let text = NSItemProvider(item: "No room for another attachment" as NSString,
+                                  typeIdentifier: UTType.utf8PlainText.identifier)
+        try await wait("full card admits a drop for validation") { self.controls.entries[dropTarget]?.isEnabled == true }
+        try require(controls.drop([text], on: dropTarget), "full card did not read the dropped text for validation")
+        try await expect("desktop.error", AppText.string("store.attachmentLimit", String(limit)))
+        let afterRejectedText = try Data(contentsOf: dataURL)
+        try require(!editorSession.hasActiveEditor && afterRejectedText == durableBytes,
+                    "text dropped above the quota opened a composer or changed durable files")
+        try await press("desktop.error.dismiss")
 
         let alignmentFiles = [attachments[0], attachments[1], attachments[2], attachments[4], attachments[5]]
         try await press("desktop.detail.edit")
-        try await expect("editor.attachments", "15")
+        try await expect("editor.attachments", String(limit))
         try await expect("editor.note", event.note ?? "")
         try await expect("editor.subtasks", "1")
-        try await expect("editor.attachments.count", "15/15")
-        try await expect("editor.attachments.limit", "15")
+        try await expect("editor.attachments.count", "\(limit)/\(limit)")
+        try await expect("editor.attachments.limit", String(limit))
         try await wait("editor retains the attachment expiry policy") {
             self.controls.entries["editor.attachments.expiry"] != nil
         }
-        try await wait("attachment Add disabled at fifteen") { self.controls.entries["editor.attachments.add"]?.isEnabled == false }
+        try await wait("attachment Add disabled at the limit") { self.controls.entries["editor.attachments.add"]?.isEnabled == false }
         try require(!controls.press("editor.attachments.add"), "full attachment draft opened the native picker")
         try await requireAttachmentSectionOrder(eventID: event.id, surface: "editor")
         try await requireCompactAttachmentAlignment(attachments: alignmentFiles, prefix: "editor.attachment.label.")
@@ -7286,8 +7303,8 @@ final class DesktopSmokeRuntime {
         try await captureCompactAttachmentAlignment(attachments: alignmentFiles, prefix: "editor.attachment.label.",
                                                    viewportID: "editor.scroll", content: editorContent,
                                                    window: editor, name: "editor-attachment-alignment")
-        try await press("editor.attachments.remove.\(attachments[14].id)")
-        try await expect("editor.attachments.count", "14/15")
+        try await press("editor.attachments.remove.\(attachments[limit - 1].id)")
+        try await expect("editor.attachments.count", "\(limit - 1)/\(limit)")
         try await wait("removing a file restores attachment admission") {
             self.controls.entries["editor.attachments.add"]?.isEnabled == true
                 && self.controls.entries["editor.attachments.limit"] == nil
@@ -7296,7 +7313,7 @@ final class DesktopSmokeRuntime {
         let overflowBegan = await store.beginAttachmentDraft(overflowDraft)
         try require(overflowBegan, "cannot prepare isolated batch-rejection check")
         let rejected = await store.importAttachments(from: Array(sources.prefix(2)), draftID: overflowDraft,
-                                                    currentAttachments: Array(attachments.prefix(14)))
+                                                    currentAttachments: Array(attachments.prefix(limit - 1)))
         try require(rejected.isEmpty, "a two-file selection exceeded the single remaining slot")
         try await expect("desktop.error", "Выбрано файлов: 2. Свободных мест: 1. Ничего не добавлено — уменьшите выбор.")
         try await wait("foreground editor overflow banner laid out") {
@@ -7305,16 +7322,16 @@ final class DesktopSmokeRuntime {
         let foregroundError = try value(controls.frame("desktop.error"), "foreground editor overflow explanation")
         try require(foregroundError.width > 0 && foregroundError.width <= 430,
                     "batch overflow explanation belongs to the background desktop instead of the editor sheet")
-        try await expect("editor.attachments.count", "14/15")
+        try await expect("editor.attachments.count", "\(limit - 1)/\(limit)")
         try await captureWindowThemes("editor-batch-overflow", window: editor)
         try await press("desktop.error.dismiss")
         await store.discardAttachmentDraft(overflowDraft)
-        try await expect("editor.attachments.count", "14/15")
+        try await expect("editor.attachments.count", "\(limit - 1)/\(limit)")
         try await press("editor.cancel")
         try await wait("editor Cancel hides its retained sheet and restores the saved owner") {
             window.attachedSheet == nil && !editor.isVisible && !self.editorSession.hasActiveEditor
                 && window.isVisible && self.controls.value("desktop.inspector") == event.id.uuidString
-                && self.controls.value("desktop.attachments.\(event.id)") == "15"
+                && self.controls.value("desktop.attachments.\(event.id)") == String(limit)
         }
         let editorObservation: [String: Any] = [
             "sheetAttached": window.attachedSheet != nil, "retainedEditorVisible": editor.isVisible,
@@ -7325,12 +7342,12 @@ final class DesktopSmokeRuntime {
         try JSONSerialization.data(withJSONObject: editorObservation, options: [.prettyPrinted, .sortedKeys])
             .write(to: configuration.homeURL.appendingPathComponent("desktop-editor-cancel-observation.json"))
         let afterCancel = try Data(contentsOf: dataURL)
-        try require(afterCancel == durableBytes, "Cancel committed the fourteen-file draft")
-        try await expect("desktop.attachments.\(event.id)", "15")
+        try require(afterCancel == durableBytes, "Cancel committed the reduced draft")
+        try await expect("desktop.attachments.\(event.id)", String(limit))
         try await captureThemes("desktop-saved-no-expiry")
 
         try await press("desktop.panel")
-        try await expect("panel.attachments.\(event.id)", "15")
+        try await expect("panel.attachments.\(event.id)", String(limit))
         if controls.value("panel.attachments.toggle.\(event.id)") != "expanded" {
             try await press("panel.attachments.toggle.\(event.id)")
         }
@@ -7340,7 +7357,7 @@ final class DesktopSmokeRuntime {
         let mini = try value(panelWindow(), "attachment mini-panel")
         try await captureWindowThemes("mini-attachment-previews-three", window: mini)
         try await press("event.edit.\(event.id)")
-        try await expect("editor.attachments", "15")
+        try await expect("editor.attachments", String(limit))
         try await requireEditorThumbnails(attachments: Array(attachments.prefix(6)), surface: "mini")
         let miniContent = try value(mini.contentView, "mini editor thumbnail content")
         try await captureCompactAttachmentAlignment(attachments: alignmentFiles, prefix: "editor.attachment.label.",
@@ -7349,7 +7366,7 @@ final class DesktopSmokeRuntime {
         try await press("editor.cancel")
         try await wait("mini thumbnail editor Cancel preserves saved owner") {
             !self.editorSession.hasActiveEditor && !self.store.hasPendingPersistence
-                && self.controls.value("panel.attachments.\(event.id)") == "15"
+                && self.controls.value("panel.attachments.\(event.id)") == String(limit)
         }
         let afterMiniEditorCancel = try Data(contentsOf: dataURL)
         try require(afterMiniEditorCancel == durableBytes,
@@ -7361,7 +7378,7 @@ final class DesktopSmokeRuntime {
         try require(afterMiniSearch == durableBytes && store.active.first(where: { $0.id == event.id })?.subtasks == [task],
                     "Back from the mini file library lost the event or its preparation")
         try await press("panel.attachments.all.\(event.id)")
-        try await expect("panel.attachments.list.\(event.id)", "15/15")
+        try await expect("panel.attachments.list.\(event.id)", "\(limit)/\(limit)")
         let deleted = await store.delete(event.id)
         try require(deleted, "cannot delete the mini-library owner")
         try await wait("mini library closes when its owning event disappears") {
@@ -7372,48 +7389,49 @@ final class DesktopSmokeRuntime {
         try await verifyRemovedDesktopLibraryOwner(sources: Array(sources.prefix(5)))
         let unchanged = try sources.map { try Data(contentsOf: $0) }
         try require(originalBytes == unchanged, "thumbnail/list workflow modified source media")
-        passed.append("0/1/3/4/6/15 attachments: hidden empty sections, desktop two-column/mini three-column shelves and searchable desktop reader sidebar with close/reopen, mini Back and owner-removal cleanup")
-        passed.append("note/preparation/files order and matching headings; both editors show 36pt previews and aligned names, while editor15/15 admission guard, fourteen-file retry and Cancel preserve durable fifteen files")
+        passed.append("empty, shelf and full attachment boundaries: hidden empty sections, desktop two-column/mini three-column shelves and searchable desktop reader sidebar with close/reopen, mini Back and owner-removal cleanup")
+        passed.append("note/preparation/files order and matching headings; both editors show 36pt previews and aligned names, while editor admission guard, last-slot retry and Cancel preserve all saved files")
     }
 
     private func verifyDesktopAttachmentLibrary(event: Countdown, host: NSWindow) async throws {
+        let count = event.attachments.count
         let list = "desktop.attachments.list"
         let search = "\(list).search.\(event.id)"
         let first = try value(event.attachments.first, "first saved attachment")
         let last = try value(event.attachments.last, "matching saved attachment")
         try await press("desktop.attachments.all.\(event.id)")
-        try await requireDesktopReaderSelection(first, index: 0, count: 15, renderer: "image", host: host)
-        try await expect("\(list).\(event.id)", "15/15")
-        try await expect("\(list).summary.\(event.id)", "Файлов: 15")
+        try await requireDesktopReaderSelection(first, index: 0, count: count, renderer: "image", host: host)
+        try await expect("\(list).\(event.id)", "\(count)/\(count)")
+        try await expect("\(list).summary.\(event.id)", "Файлов: \(count)")
         let otherEvent = try value(store.active.first { $0.id != event.id }, "event behind attachment reader")
         try require(!controls.press("desktop.event.\(otherEvent.id)") && !controls.press("desktop.panel")
                     && !controls.press("desktop.settings") && !controls.press("desktop.detail.edit"),
                     "reader left background event, editor or navigation controls interactive")
         try await replaceFocusedText(control: search, text: "   ", inputWindow: host)
-        try await expect("\(list).\(event.id)", "15/15")
-        try await expect("\(list).summary.\(event.id)", "Файлов: 15")
-        try await replaceFocusedText(control: search, text: "материал 15", inputWindow: host)
-        try await expect("\(list).\(event.id)", "1/15")
-        try await expect("\(list).summary.\(event.id)", "Найдено: 1 из 15")
+        try await expect("\(list).\(event.id)", "\(count)/\(count)")
+        try await expect("\(list).summary.\(event.id)", "Файлов: \(count)")
+        try await replaceFocusedText(control: search, text: "материал \(count)", inputWindow: host)
+        try await expect("\(list).\(event.id)", "1/\(count)")
+        try await expect("\(list).summary.\(event.id)", "Найдено: 1 из \(count)")
         try await wait("desktop sidebar exposes the matching file row") {
             self.controls.entries["\(list).open.\(event.id).\(last.id)"]?.isEnabled == true
         }
-        try await verifyMissingReaderCopy(eventID: event.id, attachment: last, window: host)
+        try await verifyMissingReaderCopy(eventID: event.id, attachment: last, count: count, window: host)
         try await replaceFocusedText(control: search, text: "Несуществующий файл ZZZ", inputWindow: host)
-        try await expect("\(list).\(event.id)", "0/15")
-        try await expect("\(list).summary.\(event.id)", "Найдено: 0 из 15")
+        try await expect("\(list).\(event.id)", "0/\(count)")
+        try await expect("\(list).summary.\(event.id)", "Найдено: 0 из \(count)")
         try await wait("desktop sidebar shows the empty filename-search state") {
             self.controls.entries["\(list).empty.\(event.id)"] != nil
         }
         try await press("\(list).clear.\(event.id)")
         try await expect(search, "")
-        try await expect("\(list).\(event.id)", "15/15")
-        try await expect("\(list).summary.\(event.id)", "Файлов: 15")
+        try await expect("\(list).\(event.id)", "\(count)/\(count)")
+        try await expect("\(list).summary.\(event.id)", "Файлов: \(count)")
         let before = store.data
         try await press("desktop.attachment.preview.back")
         try await requireDesktopReaderReturn(host: host, ownerID: event.id)
         try await press("desktop.attachments.all.\(event.id)")
-        try await requireDesktopReaderSelection(first, index: 0, count: 15, renderer: "image", host: host)
+        try await requireDesktopReaderSelection(first, index: 0, count: count, renderer: "image", host: host)
         try await expect(search, "")
         try await press("desktop.attachment.preview.back")
         try await requireDesktopReaderReturn(host: host, ownerID: event.id)
@@ -7421,21 +7439,22 @@ final class DesktopSmokeRuntime {
     }
 
     private func verifyMiniAttachmentLibrary(event: Countdown, host: NSWindow) async throws {
+        let count = event.attachments.count
         let prefix = "panel.attachments.list"
         try await press("panel.attachments.all.\(event.id)")
-        try await expect("\(prefix).\(event.id)", "15/15")
-        try await expect("\(prefix).summary.\(event.id)", "Файлов: 15")
+        try await expect("\(prefix).\(event.id)", "\(count)/\(count)")
+        try await expect("\(prefix).summary.\(event.id)", "Файлов: \(count)")
         try await expect("\(prefix).title.\(event.id)", "Вложения")
         try require(controls.entries["\(prefix).back.\(event.id)"] != nil
                     && controls.entries["\(prefix).close.\(event.id)"] == nil,
                     "mini attachment header changed its title or Back navigation")
         try await captureWindowThemes("panel-attachment-library-all", window: host)
         try await replaceFocusedText(control: "\(prefix).search.\(event.id)", text: "   ")
-        try await expect("\(prefix).\(event.id)", "15/15")
-        try await expect("\(prefix).summary.\(event.id)", "Файлов: 15")
-        try await replaceFocusedText(control: "\(prefix).search.\(event.id)", text: "материал 15")
-        try await expect("\(prefix).\(event.id)", "1/15")
-        try await expect("\(prefix).summary.\(event.id)", "Найдено: 1 из 15")
+        try await expect("\(prefix).\(event.id)", "\(count)/\(count)")
+        try await expect("\(prefix).summary.\(event.id)", "Файлов: \(count)")
+        try await replaceFocusedText(control: "\(prefix).search.\(event.id)", text: "материал \(count)")
+        try await expect("\(prefix).\(event.id)", "1/\(count)")
+        try await expect("\(prefix).summary.\(event.id)", "Найдено: 1 из \(count)")
         let last = try value(event.attachments.last, "search target attachment")
         try await wait("mini search exposes the matching real file row") {
             self.controls.entries["\(prefix).open.\(event.id).\(last.id)"] != nil
@@ -7449,20 +7468,20 @@ final class DesktopSmokeRuntime {
                     "mini library thumbnail must retain its 36-point size")
         try await captureWindowThemes("panel-attachment-library-search", window: host)
         try await replaceFocusedText(control: "\(prefix).search.\(event.id)", text: "Несуществующий файл ZZZ")
-        try await expect("\(prefix).\(event.id)", "0/15")
-        try await expect("\(prefix).summary.\(event.id)", "Найдено: 0 из 15")
+        try await expect("\(prefix).\(event.id)", "0/\(count)")
+        try await expect("\(prefix).summary.\(event.id)", "Найдено: 0 из \(count)")
         try await wait("mini attachment-search empty result is visible") {
             self.controls.entries["\(prefix).empty.\(event.id)"] != nil
         }
         try await captureWindowThemes("panel-attachment-library-empty", window: host)
         try await press("\(prefix).clear.\(event.id)")
         try await expect("\(prefix).search.\(event.id)", "")
-        try await expect("\(prefix).\(event.id)", "15/15")
-        try await expect("\(prefix).summary.\(event.id)", "Файлов: 15")
+        try await expect("\(prefix).\(event.id)", "\(count)/\(count)")
+        try await expect("\(prefix).summary.\(event.id)", "Файлов: \(count)")
         try await press("\(prefix).back.\(event.id)")
     }
 
-    private func verifyMissingReaderCopy(eventID: UUID, attachment: EventAttachment, window: NSWindow) async throws {
+    private func verifyMissingReaderCopy(eventID: UUID, attachment: EventAttachment, count: Int, window: NSWindow) async throws {
         let manager = FileManager.default
         let ownedCopy = configuration.homeURL.appendingPathComponent("Application Support/CountdownManager/Attachments")
             .appendingPathComponent(attachment.id.uuidString).appendingPathComponent(attachment.name)
@@ -7494,8 +7513,8 @@ final class DesktopSmokeRuntime {
             try require(readerFrame.insetBy(dx: -1, dy: -1).contains(errorFrame),
                         "unavailable preview state must stay inside the visible reader")
             try await captureWindowThemes("desktop-attachment-preview-missing", window: window)
-            try await expect("desktop.attachments.list.\(eventID)", "1/15")
-            try await expect("desktop.attachments.list.search.\(eventID)", "материал 15")
+            try await expect("desktop.attachments.list.\(eventID)", "1/\(count)")
+            try await expect("desktop.attachments.list.search.\(eventID)", "материал \(count)")
         } catch {
             let verificationError = error
             do { try manager.moveItem(at: backup, to: ownedCopy) }
@@ -7510,7 +7529,7 @@ final class DesktopSmokeRuntime {
         try await press(row)
         try await expect("desktop.attachment.preview", attachment.id.uuidString)
         try await expect("desktop.attachment.preview.canvas", "ready")
-        try await expect("desktop.attachments.list.search.\(eventID)", "материал 15")
+        try await expect("desktop.attachments.list.search.\(eventID)", "материал \(count)")
     }
 
     private func verifyRemovedDesktopLibraryOwner(sources: [URL]) async throws {
@@ -8916,9 +8935,12 @@ final class DesktopSmokeRuntime {
         let headerTop = content.isFlipped ? inspectorFrame.minY : content.bounds.maxY - inspectorFrame.maxY
         let selectedID = try value(controls.value("desktop.inspector"), "detail palette selected event")
         let isFavorite = store.data.primaryID?.uuidString == selectedID
-        let ink = AuroraInstrument.ink(for: scheme)
+        let highContrast = accessibilitySettings.prefersHighContrast
+        let palette = accessibilitySettings.palette.desktop.withContrast(highContrast)
+        let ink = palette.ink(for: scheme)
         let favoriteColor = isFavorite
-            ? AuroraInstrument.accent(for: scheme, highContrast: accessibilitySettings.prefersHighContrast) : ink
+            ? palette.color("buttons.favorite_selected.icon", for: scheme, highContrast: highContrast,
+                            fallback: palette.accent(for: scheme, highContrast: highContrast)) : ink
         content.layoutSubtreeIfNeeded()
         let bitmap = try value(content.bitmapImageRepForCachingDisplay(in: content.bounds), "detail palette bitmap")
         content.cacheDisplay(in: content.bounds, to: bitmap)

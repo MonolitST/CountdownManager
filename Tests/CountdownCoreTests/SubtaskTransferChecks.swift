@@ -67,7 +67,7 @@ func testSubtaskTransferRejectionsPreserveWholeSnapshot() throws {
     let done = try Subtask(text: "Done", isCompleted: true)
     let source = Countdown(title: "Source", date: today, emoji: "", subtasks: [task, done])
     let target = Countdown(title: "Target", date: tomorrow, emoji: "",
-                           subtasks: try (1...10).map { try Subtask(text: "Done \($0)", isCompleted: true) })
+                           subtasks: try (1...Subtask.maximumCount).map { try Subtask(text: "Done \($0)", isCompleted: true) })
     let expired = Countdown(title: "Expired", date: past, emoji: "", subtasks: [try Subtask(text: "Old")])
     var baseline = CountdownData()
     baseline.items = [source, target, expired]
@@ -99,7 +99,7 @@ func testSubtaskTransferRejectionsPreserveWholeSnapshot() throws {
     capacity.items[1].subtasks.removeLast()
     let filled = try capacity.transferSubtask(from: source.id, subtaskID: task.id,
                                               to: target.id, on: tomorrow, today: today)
-    precondition(filled.subtasks.count == 10 && filled.subtasks.last == task)
+    precondition(filled.subtasks.count == Subtask.maximumCount && filled.subtasks.last == task)
     let completedSnapshot = capacity
     do {
         _ = try capacity.transferSubtask(from: source.id, subtaskID: task.id,
@@ -119,7 +119,7 @@ func testSubtaskTransferRejectionsPreserveWholeSnapshot() throws {
     } catch SubtaskTransferError.destinationContainsSubtask {
         precondition(legacyCollision == collisionSnapshot)
     }
-    print("PASS subtask transfer guards: completed/missing/foreign tasks, source expiry, occupied/date-changed destinations, same event, 9/10 capacity and retry")
+    print("PASS subtask transfer guards: completed/missing/foreign tasks, source expiry, occupied/date-changed destinations, same event, final-slot capacity and retry")
 }
 
 private func transferCheckDay(_ year: Int, _ month: Int, _ day: Int) -> Day {

@@ -1,7 +1,7 @@
 import Foundation
 
 public struct UndatedRecord: Identifiable, Codable, Equatable {
-    package static let maximumNoteLength = 500
+    package static let maximumNoteLength = ContentLimits.standard.recordDescriptionCharacters
 
     public let id: UUID
     public var title: String
@@ -26,42 +26,46 @@ public struct UndatedRecord: Identifiable, Codable, Equatable {
         self.links = links
     }
 
-    package static func isNoteAllowed(_ note: String) -> Bool {
-        note.count <= maximumNoteLength
+    package static func isNoteAllowed(_ note: String, savedNote: String? = nil, limits: ContentLimits = .standard) -> Bool {
+        note.count <= max(limits.recordDescriptionCharacters, savedNote?.count ?? 0)
     }
 
-    package func normalized() throws -> Self {
-        guard Self.isNoteAllowed(note ?? "") else { throw UndatedRecordError.note }
+    package var editableContent: EditableItemContent {
+        EditableItemContent(subtasks: subtasks, links: links, attachments: attachments)
+    }
+
+    package func normalized(limits: ContentLimits = .standard, preserving existing: Self? = nil) throws -> Self {
+        guard Self.isNoteAllowed(note ?? "", savedNote: existing?.note, limits: limits) else {
+            throw UndatedRecordError.note(limit: limits.recordDescriptionCharacters)
+        }
         var result = self
         result.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let cleanedNote = note?.trimmingCharacters(in: .whitespacesAndNewlines)
-        result.note = cleanedNote?.isEmpty == false ? cleanedNote : nil
-        for index in subtasks.indices {
-            try result.subtasks[index].normalizeAndValidate()
+        if note != existing?.note {
+            result.note = cleanedNote?.isEmpty == false ? cleanedNote : nil
         }
-        result.links = links.map { $0.normalized() }
-        try result.validateStoredValue()
+        let normalized = try editableContent.normalizedForSave(limits: limits, preserving: existing?.editableContent)
+        result.subtasks = normalized.subtasks
+        result.links = normalized.links
+        guard !result.title.isEmpty else { throw UndatedRecordError.title }
         return result
     }
 
     func validateStoredValue() throws {
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw UndatedRecordError.title }
-        guard Self.isNoteAllowed(note ?? "") else { throw UndatedRecordError.note }
-        guard subtasks.count <= Subtask.maximumCount else { throw CountdownError.subtaskCount }
         guard Set(subtasks.map(\.id)).count == subtasks.count else { throw UndatedRecordError.identity }
         for subtask in subtasks { try subtask.validateStoredValue() }
-        guard attachments.count <= EventAttachment.maximumCount else { throw EventAttachmentError.limitExceeded }
-        try EventLink.validate(links)
+        try EventLink.validateStoredLinks(links)
     }
 }
 
 package enum UndatedRecordError: LocalizedError {
-    case title, note, unavailable, identity
+    case title, note(limit: Int), unavailable, identity
 
     package var errorDescription: String? {
         switch self {
         case .title: AppText.string("record.error.titleRequired")
-        case .note: AppText.string("record.error.noteTooLong", "\(UndatedRecord.maximumNoteLength)")
+        case .note(let limit): AppText.string("record.error.noteTooLong", String(limit))
         case .unavailable: AppText.string("record.error.unavailable")
         case .identity: AppText.string("record.error.identity")
         }

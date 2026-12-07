@@ -88,7 +88,7 @@ func testRetainedCivilDayLifecycleAndValidation() throws {
 func testRetainedLegacyAllowances() throws {
     let eventDate = retentionDay(2026, 10, 27)
     let today = retentionDay(2026, 10, 29)
-    let files = try (1...17).map { try EventAttachment(name: "Existing \($0).txt", byteCount: 1) }
+    let files = try (1...(EventAttachment.maximumCount + 2)).map { try EventAttachment(name: "Existing \($0).txt", byteCount: 1) }
     var legacy = Countdown(title: "Legacy retained", note: String(repeating: "я", count: 180), date: eventDate,
                            emoji: "", keepsAfterDate: true, attachments: files)
     var data = CountdownData()

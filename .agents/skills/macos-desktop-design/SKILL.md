@@ -56,7 +56,10 @@ Do not add an archive, recurrence, reminders, categories, or calendar-replacemen
 
 ## Compose for desktop work
 
-Use the existing palette, calendar leaves, typography, semantic colors, and component roles. Carry identity into the new composition without copying every compact-panel dimension into a large window.
+Use the existing palette, calendar leaves, typography, semantic colors, and component roles.
+Read `Resources/config.yaml` for shipped colors, component bindings and mini/desktop overrides,
+and follow the resolved theme from the window through SwiftUI and app-owned AppKit. Validate the
+changed role with the shipped theme and a materially different isolated user override. Carry identity into the new composition without copying every compact-panel dimension into a large window.
 
 Choose a list, split view, detail area, or inspector when it serves actual content. Keep selection, the current task, and primary actions visible. Avoid navigation sections with no real destinations and decorative dashboard metrics.
 

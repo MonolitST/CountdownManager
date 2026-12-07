@@ -8,6 +8,7 @@ struct TextAttachmentRequest: Identifiable, Equatable {
 }
 
 struct TextAttachmentComposer: View {
+    @Environment(\.countdownPalette) private var palette
     let eventTitle: String
     let submit: (TextAttachment) async -> Bool
     let cancel: () -> Void
@@ -36,7 +37,7 @@ struct TextAttachmentComposer: View {
                 .padding(.horizontal, 16)
             Divider()
             VStack(alignment: .leading, spacing: 10) {
-                Text(AppText.string("textAttachment.destination", eventTitle)).font(.system(size: 12)).foregroundStyle(.secondary)
+                Text(AppText.string("textAttachment.destination", eventTitle)).font(.system(size: 12)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                     .lineLimit(2)
                 Text(AppText.string("textAttachment.filename")).font(.system(size: 12))
                 TextField(AppText.string("textAttachment.filename"), text: $draft.name)
@@ -50,12 +51,12 @@ struct TextAttachmentComposer: View {
                     .accessibilityIdentifier("materials.text.content")
                     .uiSmokeControl(id: "materials.text.content", value: { draft.text })
                 Text(AppText.string("textAttachment.plainTextHint"))
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                    .font(.system(size: 11)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 if let validationMessage {
-                    Text(validationMessage).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(validationMessage).font(.system(size: 12)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                         .accessibilityIdentifier("materials.text.validation")
                 }
-                if let failure { Text(failure).font(.system(size: 12)).foregroundStyle(.red) }
+                if let failure { Text(failure).font(.system(size: 12)).foregroundStyle(palette.error(for: colorScheme, highContrast: palette.highContrast)) }
             }
             .padding(16)
             .disabled(saving)
@@ -83,7 +84,7 @@ struct TextAttachmentComposer: View {
             .frame(height: 58)
         }
         .background(AuroraPanelCanvas())
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+        .foregroundStyle(palette.ink(for: colorScheme))
         .accessibilityIdentifier("materials.text.composer")
         .uiSmokeControl(id: "materials.text.composer")
     }

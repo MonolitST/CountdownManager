@@ -93,6 +93,10 @@ class NativeDesignContractChecks(unittest.TestCase):
         self.app = self.root / "Fixture.app"
         (self.app / "Contents/MacOS").mkdir(parents=True)
         (self.app / "Contents/MacOS/Fixture").touch()
+        resources = self.app / "Contents/Resources"
+        resources.mkdir()
+        source = self.root / self.contract["sourceAuthority"]["defaultConfiguration"]
+        (resources / source.name).write_bytes(source.read_bytes())
         self.info = {"CFBundleExecutable": "Fixture", "CFBundleIdentifier": "local.fixture",
                      "CFBundleShortVersionString": "1.18.1", "CFBundleVersion": "34",
                      "LSMinimumSystemVersion": "13.0"}
@@ -223,6 +227,12 @@ class NativeDesignContractChecks(unittest.TestCase):
         self.record()
         (self.app / "Contents/Resources" / contract_tool.CONTRACT_RESOURCE).write_text("{}")
         with self.assertRaisesRegex(contract_tool.ContractError, "Bundled native design contract drift"):
+            self.verify()
+
+    def test_bundled_configuration_drift_is_rejected(self):
+        self.record()
+        (self.app / "Contents/Resources/config.yaml").write_text("version: 2")
+        with self.assertRaisesRegex(contract_tool.ContractError, "Bundled default configuration drift"):
             self.verify()
 
     def test_signature_identifier_must_match_bundle(self):

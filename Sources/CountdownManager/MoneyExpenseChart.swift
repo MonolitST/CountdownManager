@@ -34,6 +34,7 @@ package struct MoneyChartScale {
 }
 
 struct MoneyExpenseChart: View {
+    @Environment(\.countdownPalette) private var palette
     private enum Lane: String, CaseIterable {
         case expenses, income
 
@@ -77,9 +78,9 @@ struct MoneyExpenseChart: View {
     private let labelHeight: CGFloat = 19
     private let columnSpacing: CGFloat = 2
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
-    private var accent: Color { AuroraInstrument.accent(for: colorScheme, highContrast: highContrast) }
-    private var secondary: Color { AuroraInstrument.secondaryInk(for: colorScheme) }
-    private var stroke: Color { AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast) }
+    private var accent: Color { palette.accent(for: colorScheme, highContrast: highContrast) }
+    private var secondary: Color { palette.secondaryInk(for: colorScheme) }
+    private var stroke: Color { palette.stroke(for: colorScheme, highContrast: highContrast) }
 
     var body: some View {
         let lanes = Lane.allCases.map { lane in
@@ -102,7 +103,7 @@ struct MoneyExpenseChart: View {
             }
         }
         .padding(14)
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast),
+        .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast),
                     in: RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius))
         .overlay {
             RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius)
@@ -209,7 +210,7 @@ struct MoneyExpenseChart: View {
                 Text(amount)
                     .monospacedDigit()
                     .foregroundStyle(lane == .income && point.income > 0
-                        ? ink(for: lane) : AuroraInstrument.ink(for: colorScheme))
+                        ? ink(for: lane) : palette.ink(for: colorScheme))
                     .uiSmokeControl(id: "desktop.money.chart.selected.\(lane.rawValue)", value: { amount })
             }
         }
@@ -300,7 +301,7 @@ struct MoneyExpenseChart: View {
                                height: plotHeight * CGFloat(plot.scale.fraction(for: amount)))
                 }
             }
-            .background(selected ? AuroraInstrument.accentSurface(for: colorScheme, highContrast: highContrast) : .clear,
+            .background(selected ? palette.accentSurface(for: colorScheme, highContrast: highContrast) : .clear,
                         in: RoundedRectangle(cornerRadius: 3))
         }
         .frame(height: plotHeight)
@@ -308,8 +309,11 @@ struct MoneyExpenseChart: View {
 
     private func ink(for lane: Lane) -> Color {
         switch lane {
-        case .expenses: return accent
-        case .income: return MoneyOperationPresentation.incomeInk(for: colorScheme, highContrast: highContrast)
+        case .expenses:
+            return palette.color("money.period_chart.expense", for: colorScheme, highContrast: highContrast, fallback: accent)
+        case .income:
+            return palette.color("money.period_chart.income", for: colorScheme, highContrast: highContrast,
+                                 fallback: palette.incomeInk(for: colorScheme, highContrast: highContrast))
         }
     }
 

@@ -135,8 +135,8 @@ extension Store {
 
     package func chooseAttachments(draftID: UUID, currentAttachments: [EventAttachment]) async -> [EventAttachment] {
         guard attachmentDrafts[draftID] != nil, attachmentPicker == nil, !isImportingAttachments else { return [] }
-        guard currentAttachments.count < EventAttachment.maximumCount else {
-            error = AppText.string("store.attachmentLimit", "\(EventAttachment.maximumCount)")
+        guard currentAttachments.count < limits.attachmentsPerItem else {
+            error = AppText.string("store.attachmentLimit", String(limits.attachmentsPerItem))
             return []
         }
         let host = NSApp.keyWindow
@@ -171,7 +171,7 @@ extension Store {
     package func importAttachments(from sources: [URL], draftID: UUID,
                                    currentAttachments: [EventAttachment]) async -> [EventAttachment] {
         guard !Task.isCancelled, attachmentDrafts[draftID] != nil else { return [] }
-        let remaining = max(0, EventAttachment.maximumCount - currentAttachments.count)
+        let remaining = max(0, limits.attachmentsPerItem - currentAttachments.count)
         guard sources.count <= remaining else {
             error = AppText.string("store.pickerFileLimit", "\(sources.count)", "\(remaining)")
             return []
@@ -304,13 +304,12 @@ extension Store {
 
     package func saveRecord(_ record: UndatedRecord, requireExisting: Bool = false) async -> Bool {
         let saved = await changeRecords { candidate in
-            let normalized = try record.normalized()
             if let index = candidate.firstIndex(where: { $0.id == record.id }) {
                 guard requireExisting else { throw UndatedRecordError.identity }
-                candidate[index] = normalized
+                candidate[index] = try record.normalized(limits: limits, preserving: candidate[index])
             } else {
                 guard !requireExisting else { throw UndatedRecordError.unavailable }
-                candidate.insert(normalized, at: 0)
+                candidate.insert(try record.normalized(limits: limits), at: 0)
             }
             return true
         }
@@ -471,6 +470,7 @@ package final class Store: ObservableObject {
     @Published package private(set) var loginStatus: SMAppService.Status
     package let loginItemManagementIsAvailable: Bool
     package let money: MoneyStore
+    package let limits: ContentLimits
     private let fileURL: URL
     private let repository: CountdownRepository
     private let persistenceSaveOverride: ((CountdownData, Int) async throws -> Bool)?
@@ -512,15 +512,18 @@ package final class Store: ObservableObject {
         persistenceSaveOverride: ((CountdownData, Int) async throws -> Bool)? = nil,
         now: @escaping () -> Date = Date.init,
         loginItemManagementIsAvailable: Bool = true,
+        limits: ContentLimits = .standard,
         openWebURL: @escaping (URL) -> Bool = { NSWorkspace.shared.open($0) },
         diagnosticRecord: @escaping @Sendable (String) -> Void = { DiagnosticLog.shared.record($0) }
     ) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         let resolvedURL = fileURL ?? support.appendingPathComponent("CountdownManager/countdowns.json")
         self.fileURL = resolvedURL
+        self.limits = limits
         today = Day(now())
         repository = CountdownRepository(fileURL: resolvedURL)
-        money = MoneyStore(fileURL: resolvedURL.deletingLastPathComponent().appendingPathComponent("money.json"), now: now)
+        money = MoneyStore(fileURL: resolvedURL.deletingLastPathComponent().appendingPathComponent("money.json"),
+                           now: now, noteLimit: limits.moneyOperationNoteCharacters)
         self.persistenceSaveOverride = persistenceSaveOverride
         self.openWebURL = openWebURL
         self.now = now
@@ -829,7 +832,7 @@ package final class Store: ObservableObject {
             error = AppText.string("store.missingEventEditor")
             return false
         }
-        do { try updated.save(countdown, primary: primary, today: today) }
+        do { try updated.save(countdown, primary: primary, today: today, limits: limits) }
         catch {
             recordDiagnostic("countdown.save rejected id=\(countdown.id.uuidString) \(DiagnosticPrivacy.errorFields(error))")
             self.error = error.localizedDescription
@@ -842,7 +845,8 @@ package final class Store: ObservableObject {
         return didSave
     }
 
-    package func saveCopy(_ countdown: Countdown, sourceID: UUID, draftID: UUID, primary: Bool) async -> Countdown? {
+    package func saveCopy(_ countdown: Countdown, sourceID: UUID, draftID: UUID, primary: Bool,
+                          inheritance: EventCopyInheritance? = nil) async -> Countdown? {
         guard !Task.isCancelled, attachmentDrafts[draftID] == .events,
               savingCopyDrafts.insert(draftID).inserted else { return nil }
         error = nil
@@ -863,7 +867,8 @@ package final class Store: ObservableObject {
                 throw CountdownError.eventNotFound
             }
             var candidate = data
-            try candidate.saveCopy(countdown, sourceID: sourceID, primary: primary, today: today)
+            try candidate.saveCopy(countdown, sourceID: sourceID, primary: primary, today: today,
+                                   limits: limits, inheritance: inheritance)
             let attachments = try await repository.copyEventAttachments(
                 countdown.attachments, inheritedFrom: source.attachments,
                 editorDraftID: draftID, copyDraftID: copyDraftID
@@ -877,7 +882,8 @@ package final class Store: ObservableObject {
                 throw CountdownError.eventNotFound
             }
             candidate = data
-            try candidate.saveCopy(countdown, sourceID: sourceID, primary: primary, today: today)
+            try candidate.saveCopy(countdown, sourceID: sourceID, primary: primary, today: today,
+                                   limits: limits, inheritance: inheritance)
             guard let index = candidate.items.firstIndex(where: { $0.id == countdown.id }) else {
                 throw CountdownError.eventNotFound
             }
@@ -933,7 +939,7 @@ package final class Store: ObservableObject {
         let destination: Countdown
         do {
             destination = try updated.transferSubtask(from: eventID, subtaskID: subtaskID,
-                                                     to: targetEventID, on: targetDay, today: today)
+                                                     to: targetEventID, on: targetDay, today: today, limits: limits)
         } catch {
             recordDiagnostic("subtask.transfer rejected event=\(eventID.uuidString) \(DiagnosticPrivacy.errorFields(error))")
             self.error = error.localizedDescription
@@ -961,7 +967,7 @@ package final class Store: ObservableObject {
         recordDiagnostic("subtask.add begin event=\(eventID.uuidString)")
         var updated = data
         do {
-            _ = try updated.addSubtask(to: eventID, text: text, today: Day(now()))
+            _ = try updated.addSubtask(to: eventID, text: text, today: Day(now()), limits: limits)
         } catch {
             recordDiagnostic("subtask.add rejected event=\(eventID.uuidString) \(DiagnosticPrivacy.errorFields(error))")
             self.error = error.localizedDescription
@@ -982,7 +988,7 @@ package final class Store: ObservableObject {
         recordDiagnostic("subtask.edit begin event=\(eventID.uuidString) id=\(subtaskID.uuidString)")
         var updated = data
         do {
-            try updated.editSubtask(eventID: eventID, subtaskID: subtaskID, text: text, today: Day(now()))
+            try updated.editSubtask(eventID: eventID, subtaskID: subtaskID, text: text, today: Day(now()), limits: limits)
         } catch {
             recordDiagnostic("subtask.edit rejected event=\(eventID.uuidString) id=\(subtaskID.uuidString) \(DiagnosticPrivacy.errorFields(error))")
             self.error = error.localizedDescription
@@ -1250,7 +1256,7 @@ extension Store {
             error = AppText.string("store.materialAdmissionBlocked")
             return nil
         }
-        do { try materials.validateCapacity(attachments: original.attachments, existingLinks: original.links) }
+        do { try materials.validateCapacity(attachments: original.attachments, existingLinks: original.links, limits: limits) }
         catch { self.error = error.localizedDescription; return nil }
         isReceivingMaterials = true
         return original
@@ -1280,7 +1286,7 @@ extension Store {
             if latestOwner == nil || error == nil { error = AppText.string("store.materialBecameUnavailable") }
             return false
         }
-        do { try materials.validateCapacity(attachments: latest.attachments, existingLinks: latest.links) }
+        do { try materials.validateCapacity(attachments: latest.attachments, existingLinks: latest.links, limits: limits) }
         catch {
             self.error = error.localizedDescription
             await discardAttachmentDraft(draftID)

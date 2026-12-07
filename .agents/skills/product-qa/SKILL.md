@@ -17,6 +17,15 @@ Identify the changed product contract and its credible failure modes. Then choos
 
 Do not treat a configured property, code path, screenshot, or internal test action as proof of an external macOS interaction that the selected driver cannot faithfully deliver.
 
+## Local configuration
+
+A change to `Resources/config.yaml`, its resolver or a configured component is a runtime
+change. Use an isolated profile and compare a fresh launch, a launch with existing overrides,
+a launch after a bundled-template update, and recovery from invalid YAML as applicable. Record
+that an existing override remains byte-identical and still takes effect. Exercise both windows
+when a shared limit or color changes. See the configuration acceptance section in
+`docs/VERIFICATION.md`.
+
 ## Check that the tests still protect the current contract
 
 Before selecting additional checks or accepting existing passes, inspect the affected test bodies,

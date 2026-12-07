@@ -10,7 +10,7 @@ func testAttachmentStoreLifecycle(in directory: URL) async throws {
     try await testAttachmentStoreExpiryFailure(in: directory.appendingPathComponent("expiry"))
     try await testAttachmentBatchLimit(in: directory.appendingPathComponent("limit"))
     try await testHistoricalAttachmentList(in: directory.appendingPathComponent("historical-limit"))
-    print("PASS attachment Store workflows: copy/Save/reload/removal, Cancel and active pins, failed Save retry, durable expiry cleanup, override refusal and fifteen-file batch limit")
+    print("PASS attachment Store workflows: copy/Save/reload/removal, Cancel and active pins, failed Save retry, durable expiry cleanup, override refusal and attachment batch limit")
 }
 
 @MainActor
@@ -24,9 +24,9 @@ private func testHistoricalAttachmentList(in directory: URL) async throws {
     let token = UUID()
     try await repository.beginAttachmentDraft(token)
     var files: [EventAttachment] = []
-    for _ in 0..<17 { files.append(try await repository.importAttachment(from: source, draftID: token)) }
+    for _ in 0..<(EventAttachment.maximumCount + 2) { files.append(try await repository.importAttachment(from: source, draftID: token)) }
     var raw = CountdownData()
-    var event = Countdown(title: "Historical seventeen", date: Day(Date()), emoji: "", attachments: files)
+    var event = Countdown(title: "Historical over-limit attachments", date: Day(Date()), emoji: "", attachments: files)
     raw.items = [event]
     raw.primaryID = event.id
     let seeded = try await repository.save(raw, revision: 1)
@@ -48,7 +48,7 @@ private func testHistoricalAttachmentList(in directory: URL) async throws {
         try requireAttachmentBytes(at: copy, expected: bytes)
     }
     try requireAttachmentBytes(at: source, expected: bytes)
-    print("PASS historical attachment limit: seventeen real copies survive load, unrelated Save and repository reload")
+    print("PASS historical attachment limit: existing over-limit copies survive load, unrelated Save and repository reload")
 }
 
 @MainActor
@@ -60,10 +60,11 @@ private func testAttachmentBatchLimit(in directory: URL) async throws {
     let firstDraft = UUID()
     let began = await store.beginAttachmentDraft(firstDraft)
     precondition(began)
-    let first = await store.importAttachments(from: Array(repeating: fixture.source, count: 14),
+    let limit = store.limits.attachmentsPerItem
+    let first = await store.importAttachments(from: Array(repeating: fixture.source, count: limit - 1),
                                               draftID: firstDraft, currentAttachments: [])
-    precondition(first.count == 14)
-    var event = Countdown(title: "Fifteen-file limit", date: fixture.today, emoji: "", attachments: first)
+    precondition(first.count == limit - 1)
+    var event = Countdown(title: "Attachment limit", date: fixture.today, emoji: "", attachments: first)
     let saved = await store.save(event, primary: true)
     precondition(saved)
     await store.discardAttachmentDraft(firstDraft)
@@ -85,8 +86,8 @@ private func testAttachmentBatchLimit(in directory: URL) async throws {
                                                 currentAttachments: event.attachments)
     precondition(fitting.count == 1)
     event.attachments += fitting
-    let savedFifteen = await store.save(event, primary: true, requireExisting: true)
-    precondition(savedFifteen)
+    let savedAtLimit = await store.save(event, primary: true, requireExisting: true)
+    precondition(savedAtLimit)
     await store.discardAttachmentDraft(draft)
 
     let replacementDraft = UUID()
@@ -95,14 +96,14 @@ private func testAttachmentBatchLimit(in directory: URL) async throws {
     let blocked = await store.importAttachments(from: [fixture.source], draftID: replacementDraft,
                                                 currentAttachments: event.attachments)
     precondition(blocked.isEmpty)
-    let reduced = Array(event.attachments.prefix(14))
+    let reduced = Array(event.attachments.prefix(limit - 1))
     let replacement = await store.importAttachments(from: [fixture.source], draftID: replacementDraft,
                                                     currentAttachments: reduced)
     precondition(replacement.count == 1, "Removing one draft row must free one place before Save")
     await store.discardAttachmentDraft(replacementDraft)
     precondition(!FileManager.default.fileExists(atPath: fixture.copyURL(replacement[0]).path))
     precondition(store.data.items[0].attachments == event.attachments,
-                 "Cancel preserves all fifteen saved attachments after a draft replacement")
+                 "Cancel preserves all saved attachments after a draft replacement")
     for attachment in event.attachments { try requireAttachmentBytes(at: fixture.copyURL(attachment), expected: fixture.bytes) }
     try requireAttachmentBytes(at: fixture.source, expected: fixture.bytes)
 }

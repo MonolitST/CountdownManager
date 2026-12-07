@@ -1,5 +1,5 @@
 {
-  "description": "Countdown Manager Swift edit and completion gates.",
+  "description": "Countdown Manager Swift edit and Swift/YAML completion gates.",
   "hooks": {
     "SessionStart": [
       {
@@ -8,7 +8,7 @@
             "type": "command",
             "command": "/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/swift_harness.py\" session-start",
             "timeout": 30,
-            "statusMessage": "Preparing Swift verification state"
+            "statusMessage": "Preparing Swift and app configuration verification state"
           }
         ]
       }
@@ -32,7 +32,7 @@
             "type": "command",
             "command": "/usr/bin/python3 \"$(git rev-parse --show-toplevel)/.codex/hooks/swift_harness.py\" stop",
             "timeout": 1200,
-            "statusMessage": "Running Swift completion gates"
+            "statusMessage": "Running Swift and app configuration completion gates"
           }
         ]
       }

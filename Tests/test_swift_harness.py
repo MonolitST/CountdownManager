@@ -29,6 +29,7 @@ VERIFICATION_INPUTS = (
     ".swiftlint.yml",
     "verify.sh",
     "Package.resolved",
+    "Resources/config.yaml",
     "Tests/test_native_design_system.py",
     "Tests/test_native_design_contract.py",
     "Tests/test_localization_resources.py",
@@ -411,6 +412,27 @@ class SwiftHarnessChecks(unittest.TestCase):
             lint.assert_not_called()
             run.assert_not_called()
             self.assertEqual(harness.load_state(path)["last_gate_pass"], gate)
+
+    def test_configuration_only_edit_requires_completion_gate_and_skips_incremental_swiftlint(self):
+        with tempfile.TemporaryDirectory(prefix="countdown-hook-check-") as directory:
+            root = Path(directory)
+            path = root / "state.json"
+            source = "Resources/config.yaml"
+            initial = {source: "before"}
+            current = {source: "after"}
+            harness.save_state(path, state_for(initial, touched=False))
+            success = subprocess.CompletedProcess([], 0, stdout="")
+            with (
+                patch.object(harness, "swift_snapshot", return_value=current),
+                patch.object(harness, "lint_command", return_value=(0, "")) as lint,
+                patch.object(harness, "run", return_value=success) as run,
+                contextlib.redirect_stdout(io.StringIO()),
+            ):
+                harness.post_tool_use(root, {}, path)
+                lint.assert_not_called()
+                harness.stop(root, {}, path)
+            lint.assert_called_once_with(root)
+            run.assert_called_once_with([str(root / "verify.sh"), "fast"], cwd=root)
 
     def test_verifier_changes_without_swift_work_do_not_run_app_checks(self):
         with tempfile.TemporaryDirectory(prefix="countdown-hook-check-") as directory:

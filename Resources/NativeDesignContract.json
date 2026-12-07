@@ -6,7 +6,9 @@
   "sourceAuthority": {
     "behavior": "docs/PRODUCT.md",
     "visual": "DESIGN.md",
-    "tokensAndComponents": "Sources/CountdownManager/AuroraInstrument.swift"
+    "tokensAndComponents": "Sources/CountdownManager/AuroraInstrument.swift",
+    "configurationResolver": "Sources/CountdownManager/ApplicationPalette.swift",
+    "defaultConfiguration": "Resources/config.yaml"
   },
   "requiredNativeReview": {
     "themes": ["light", "dark"],

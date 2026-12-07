@@ -183,6 +183,22 @@ internal event editor. Hidden screen content is disabled, excluded from hit test
 from accessibility. Settings navigation is separate from `EventEditorSession` and cannot become
 an updater editor blocker.
 
+### Local configuration
+
+`CountdownManagerApplication.run` selects the normal or marked isolated profile before opening
+AppKit. `ApplicationConfiguration` reads the bundled `Resources/config.yaml`, atomically seeds
+a missing local file without replacing an existing file, and resolves one typed snapshot using
+Yams. The local override is read only at process launch. The loader preserves the input file and
+reports affected keys to the shared Settings view. It keeps valid sibling sections when one is
+invalid. The local profile has its own YAML alongside its isolated event JSON in every test mode.
+
+`ContentLimits` belongs to the Core and governs mutations through Store and its domain owners.
+Repository decoding checks stored integrity independently of user quotas. Timer configuration
+governs the presenter and start requests; the stored absolute deadline has its own restore bound.
+`ApplicationPalette` resolves color and component roles by appearance, contrast and owning surface.
+The two window hierarchies pass the result through their native and SwiftUI presentations. The
+local YAML and typed configuration do not become part of the event, record or Money JSON.
+
 ### First steps
 
 `AppDelegate` takes the initial profile snapshot before initializing the Store, log or update

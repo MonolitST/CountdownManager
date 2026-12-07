@@ -4,8 +4,80 @@ import Foundation
 import SwiftUI
 import CountdownCore
 
-package let countdownTimerPresetMinutes = [5, 10, 15, 30, 40, 60, 120]
 package let countdownTimerMaximumMinutes = 120
+
+package func timerPresetAccessibilityLabel(_ minutes: Int) -> String {
+    let value = String(minutes)
+    switch AppText.pluralCategory(minutes) {
+    case .one: return AppText.string("timer.presetMinuteOne", value)
+    case .few: return AppText.string("timer.presetMinuteFew", value)
+    case .many: return AppText.string("timer.presetMinutes", value)
+    }
+}
+
+package struct TimerConfiguration: Decodable, Equatable, Sendable {
+    package static let standard = TimerConfiguration(
+        presetsMinutes: [3, 10, 15, 30, 40, 60, 120],
+        defaultMinutes: 30,
+        completionAlertSeconds: 5
+    )
+
+    // Nine 30-point targets and eight 2-point gaps fit beside Clock and Play in the mini-panel.
+    private static let maximumPresetCount = 9
+
+    package let presetsMinutes: [Int]
+    package let defaultMinutes: Int
+    package let completionAlertSeconds: TimeInterval
+
+    private enum CodingKeys: String, CodingKey {
+        case presetsMinutes = "presets_minutes"
+        case defaultMinutes = "default_minutes"
+        case completionAlertSeconds = "completion_alert_seconds"
+    }
+
+    private init(presetsMinutes: [Int], defaultMinutes: Int, completionAlertSeconds: TimeInterval) {
+        self.presetsMinutes = presetsMinutes
+        self.defaultMinutes = defaultMinutes
+        self.completionAlertSeconds = completionAlertSeconds
+    }
+
+    package init(from decoder: Decoder) throws {
+        try self.init(from: decoder, defaults: .standard)
+    }
+
+    init(from decoder: Decoder, defaults: Self) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let presets = try values.contains(.presetsMinutes)
+            ? values.decode([Int].self, forKey: .presetsMinutes) : defaults.presetsMinutes
+        guard let firstPreset = presets.first,
+              presets.count <= Self.maximumPresetCount,
+              Set(presets).count == presets.count,
+              presets.allSatisfy({ (1...countdownTimerMaximumMinutes).contains($0) }) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .presetsMinutes, in: values,
+                debugDescription: "Expected 1–9 distinct durations from 1 to 120 minutes."
+            )
+        }
+
+        let fallbackDefault = presets.contains(defaults.defaultMinutes) ? defaults.defaultMinutes : firstPreset
+        let selection = try values.contains(.defaultMinutes)
+            ? values.decode(Int.self, forKey: .defaultMinutes) : fallbackDefault
+        guard presets.contains(selection) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .defaultMinutes, in: values, debugDescription: "The default duration must be one of the presets."
+            )
+        }
+
+        let alertSeconds = try values.contains(.completionAlertSeconds)
+            ? values.decode(TimeInterval.self, forKey: .completionAlertSeconds) : defaults.completionAlertSeconds
+        guard (1...60).contains(alertSeconds) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .completionAlertSeconds, in: values, debugDescription: "Expected 1–60 seconds."
+            )
+        }
+        self.init(presetsMinutes: presets, defaultMinutes: selection, completionAlertSeconds: alertSeconds)
+    }
+}
 
 package enum TimerPresetSelectionMotion: Equatable {
     case immediate
@@ -40,12 +112,14 @@ final class CountdownTimer: ObservableObject {
     @Published private(set) var deadline: Date?
     @Published private(set) var now: Date
 
+    let configuration: TimerConfiguration
     private let defaults: UserDefaults
     private var ticker: AnyCancellable?
     private let completionSubject = PassthroughSubject<Void, Never>()
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, configuration: TimerConfiguration = .standard) {
         self.defaults = defaults
+        self.configuration = configuration
         now = Date()
         let storedValue = defaults.object(forKey: Self.deadlineKey)
         let storedDeadline = (storedValue as? Double).flatMap {
@@ -101,7 +175,7 @@ final class CountdownTimer: ObservableObject {
     }
 
     func start(minutes: Int) {
-        guard countdownTimerPresetMinutes.contains(minutes) else { return }
+        guard configuration.presetsMinutes.contains(minutes) else { return }
         let startedAt = Date()
         let newDeadline = startedAt.addingTimeInterval(TimeInterval(minutes) * 60)
         now = startedAt
@@ -169,6 +243,7 @@ struct CountdownManagerRootView: View {
         .frame(width: 390, height: 600)
         .background(AuroraPanelCanvas())
         .environmentObject(accessibilitySettings)
+        .environment(\.countdownPalette, accessibilitySettings.palette.mini.withContrast(accessibilitySettings.prefersHighContrast))
         .environmentObject(appPreferences)
         .environment(\.locale, appPreferences.language.locale)
         .environment(\.colorScheme,
@@ -222,10 +297,11 @@ enum CountdownTimerStripLayout {
 }
 
 struct CountdownTimerStrip: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var timer: CountdownTimer
     let layout: CountdownTimerStripLayout
     @ObservedObject var onboarding: OnboardingSession
-    @State private var selectedMinutes = 30
+    @State private var selectedMinutes: Int
     @FocusState private var countdownFocused: Bool
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
@@ -235,6 +311,7 @@ struct CountdownTimerStrip: View {
         self.timer = timer
         self.layout = layout
         self.onboarding = onboarding ?? .inactive
+        _selectedMinutes = State(initialValue: timer.configuration.defaultMinutes)
     }
 
     private var controlPrefix: String { layout == .desktop ? "desktop.timer" : "timer" }
@@ -273,7 +350,7 @@ struct CountdownTimerStrip: View {
                 Text(AppText.string("timer.finished"))
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(
-                        AuroraInstrument.finishedColor(
+                        palette.finishedColor(
                             for: colorScheme,
                             highContrast: accessibilitySettings.prefersHighContrast
                         )
@@ -329,7 +406,7 @@ struct CountdownTimerStrip: View {
         if timer.phase == .idle {
             Image(systemName: "clock")
                 .font(.system(size: 17, weight: .regular))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .frame(width: 20)
                 .accessibilityHidden(true)
         } else {
@@ -344,7 +421,7 @@ struct CountdownTimerStrip: View {
     private var idleControls: some View {
         HStack(spacing: 8) {
             AuroraTimerPresetSelector(
-                presets: countdownTimerPresetMinutes,
+                presets: timer.configuration.presetsMinutes,
                 selection: $selectedMinutes,
                 controlIDPrefix: controlPrefix + ".duration",
                 focusRequest: presetFocusRequest,
@@ -358,14 +435,14 @@ struct CountdownTimerStrip: View {
             Button(action: startTimer) {
                 Image(systemName: "play.fill")
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(colorScheme == .dark ? AuroraInstrument.canvas(for: colorScheme) : .white)
+                    .foregroundStyle(palette.color("timer.start_button.text", for: colorScheme, highContrast: palette.highContrast,
+                                                   fallback: palette.onAccent(for: colorScheme, highContrast: palette.highContrast)))
                     .frame(width: 32, height: 32)
                     .background(
                         RoundedRectangle(cornerRadius: 6)
-                            .fill(AuroraInstrument.accent(
-                                for: colorScheme,
-                                highContrast: accessibilitySettings.prefersHighContrast
-                            ))
+                            .fill(palette.color("timer.start_button.background", for: colorScheme,
+                                                highContrast: palette.highContrast,
+                                                fallback: palette.accent(for: colorScheme, highContrast: palette.highContrast)))
                     )
                     .contentShape(RoundedRectangle(cornerRadius: 6))
             }
@@ -392,7 +469,7 @@ struct CountdownTimerStrip: View {
         Button(role: .destructive, action: deleteTimer) {
             Image(systemName: "trash")
                 .font(.system(size: 14))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .frame(width: 32, height: 32)
                 .contentShape(Rectangle())
         }

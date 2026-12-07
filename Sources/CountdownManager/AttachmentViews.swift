@@ -128,6 +128,8 @@ final class EditorAttachmentSession: ObservableObject {
 }
 
 struct AttachmentFileLabel: View {
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
     let attachment: EventAttachment
     var thumbnailURL: (@MainActor () async -> URL?)?
     var thumbnailControlID: String?
@@ -171,12 +173,13 @@ struct AttachmentFileLabel: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(attachment.name).lineLimit(2).truncationMode(.middle)
             Text(attachmentSizeLabel(attachment.byteCount))
-                .font(.caption2).foregroundStyle(.secondary)
+                .font(.caption2).foregroundStyle(palette.nativeSecondary(for: colorScheme))
         }
     }
 }
 
 struct SavedAttachmentSection: View {
+    @Environment(\.countdownPalette) private var palette
     let owner: SavedMaterialOwner
     let compact: Bool
     let open: (EventAttachment) -> Void
@@ -203,13 +206,13 @@ struct SavedAttachmentSection: View {
                             Image(systemName: "chevron.right")
                                 .font(.system(size: 9, weight: .medium))
                                 .rotationEffect(.degrees(expanded ? 90 : 0))
-                                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                                 .accessibilityHidden(true)
                             heading
                             Spacer()
                             Text(String(owner.attachments.count))
                                 .font(.system(size: 11))
-                                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         }
                         .frame(minHeight: 22)
                         .contentShape(Rectangle())
@@ -245,7 +248,7 @@ struct SavedAttachmentSection: View {
                     if owner.attachments.count > summaryCount {
                         Button(AppText.string("attachment.showAll", "\(owner.attachments.count)"), action: showAll)
                             .buttonStyle(.plain)
-                            .foregroundStyle(AuroraInstrument.accent(
+                            .foregroundStyle(palette.accent(
                                 for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast
                             ))
                             .accessibilityIdentifier("\(surface).attachments.all.\(owner.id.uuidString)")
@@ -263,12 +266,13 @@ struct SavedAttachmentSection: View {
     private var heading: some View {
         Text(AppText.string("attachment.titlePlural"))
             .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+            .foregroundStyle(palette.ink(for: colorScheme))
             .uiSmokeControl(id: "\(surface).attachments.heading.\(owner.id.uuidString)")
     }
 }
 
 private struct AttachmentShelfTile: View {
+    @Environment(\.countdownPalette) private var palette
     let attachment: EventAttachment
     let compact: Bool
     let controlPrefix: String
@@ -306,21 +310,21 @@ private struct AttachmentShelfTile: View {
                 if !compact {
                     Text(metadata)
                         .font(.system(size: 10))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .lineLimit(1).truncationMode(.middle)
                 }
             }
             .padding(compact ? 0 : 8)
             .padding(.top, compact ? 6 : 0)
         }
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
-        .background(AuroraInstrument.surface(for: colorScheme, elevated: false,
+        .foregroundStyle(palette.ink(for: colorScheme))
+        .background(palette.surface(for: colorScheme, elevated: false,
                                              highContrast: accessibilitySettings.prefersHighContrast))
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay {
             if !compact || accessibilitySettings.prefersHighContrast {
                 RoundedRectangle(cornerRadius: 8)
-                    .stroke(AuroraInstrument.stroke(for: colorScheme,
+                    .stroke(palette.stroke(for: colorScheme,
                                                      highContrast: accessibilitySettings.prefersHighContrast), lineWidth: 1)
                     .allowsHitTesting(false)
             }
@@ -332,6 +336,7 @@ private struct AttachmentShelfTile: View {
 }
 
 struct AttachmentListView: View {
+    @Environment(\.countdownPalette) private var palette
     let owner: SavedMaterialOwner
     let compact: Bool
     let back: () -> Void
@@ -381,7 +386,7 @@ struct AttachmentListView: View {
                         .uiSmokeControl(id: "\(prefix).error.dismiss.\(owner.id)", action: dismissError)
                 }
                 .padding(12)
-                .background(Color.red.opacity(0.1))
+                .background(palette.materialErrorBackground(for: colorScheme))
                 .accessibilityIdentifier("\(prefix).error.\(owner.id)")
                 .uiSmokeControl(id: "\(prefix).error.\(owner.id)", value: { error })
             }
@@ -404,7 +409,7 @@ struct AttachmentListView: View {
             if filtered.isEmpty {
                 VStack(spacing: 8) {
                     Text(AppText.string("attachment.noSearchResults")).font(.system(size: 13, weight: .medium))
-                    Text(AppText.string("attachment.retrySearch")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(AppText.string("attachment.retrySearch")).font(.system(size: 12)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("\(prefix).empty.\(owner.id)")
@@ -434,13 +439,13 @@ struct AttachmentListView: View {
             }
             Divider()
             Text(summary)
-                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .font(.system(size: 11)).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)
                 .uiSmokeControl(id: "\(prefix).summary.\(owner.id)", value: { summary })
         }
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
-        .tint(AuroraInstrument.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+        .foregroundStyle(palette.ink(for: colorScheme))
+        .tint(palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
         .background(AuroraPanelCanvas())
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("\(prefix).\(owner.id)")
@@ -464,7 +469,9 @@ struct AttachmentListView: View {
 }
 
 struct EditorAttachmentSection: View {
+    @Environment(\.countdownPalette) private var palette
     @Binding var attachments: [EventAttachment]
+    let limit: Int
     let keepsAfterDate: Bool
     let isImporting: Bool
     let add: () -> Void
@@ -472,19 +479,19 @@ struct EditorAttachmentSection: View {
     var showsExpiryNotice = true
     @Environment(\.colorScheme) private var colorScheme
 
-    private var atLimit: Bool { attachments.count >= EventAttachment.maximumCount }
+    private var atLimit: Bool { attachments.count >= limit }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text(AppText.string("attachment.titlePlural")).font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                    .foregroundStyle(palette.ink(for: colorScheme))
                     .uiSmokeControl(id: "editor.attachments.heading")
                 Spacer()
-                Text("\(attachments.count)/\(EventAttachment.maximumCount)")
-                    .font(.caption2).foregroundStyle(.secondary)
+                Text("\(attachments.count)/\(limit)")
+                    .font(.caption2).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                     .uiSmokeControl(id: "editor.attachments.count", value: {
-                        "\(attachments.count)/\(EventAttachment.maximumCount)"
+                        "\(attachments.count)/\(limit)"
                     })
             }
             HStack {
@@ -494,14 +501,14 @@ struct EditorAttachmentSection: View {
                     .disabled(isImporting || atLimit)
                 if isImporting {
                     ProgressView().controlSize(.small)
-                    Text(AppText.string("attachment.copying")).font(.caption).foregroundStyle(.secondary)
+                    Text(AppText.string("attachment.copying")).font(.caption).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                 }
             }
             if atLimit {
-                Text(attachments.count > EventAttachment.maximumCount
-                     ? AppText.string("attachment.legacyLimit", "\(EventAttachment.maximumCount)")
-                     : AppText.string("attachment.fileLimit", "\(EventAttachment.maximumCount)"))
-                    .font(.caption2).foregroundStyle(.secondary)
+                Text(attachments.count > limit
+                     ? AppText.string("attachment.legacyLimit", String(limit))
+                     : AppText.string("attachment.fileLimit", String(limit)))
+                    .font(.caption2).foregroundStyle(palette.nativeSecondary(for: colorScheme))
                     .fixedSize(horizontal: false, vertical: true)
                     .uiSmokeControl(id: "editor.attachments.limit", value: { String(attachments.count) })
             }
@@ -528,7 +535,7 @@ struct EditorAttachmentSection: View {
                 }
             }
             if showsExpiryNotice {
-                attachmentExpiryFootnote(keepsAfterDate: keepsAfterDate)
+                attachmentExpiryFootnote(keepsAfterDate: keepsAfterDate, color: palette.nativeSecondary(for: colorScheme))
                     .uiSmokeControl(id: "editor.attachments.expiry", value: { keepsAfterDate ? "retained" : "expires" })
             }
         }
@@ -538,10 +545,10 @@ struct EditorAttachmentSection: View {
     }
 }
 
-private func attachmentExpiryFootnote(keepsAfterDate: Bool) -> some View {
+private func attachmentExpiryFootnote(keepsAfterDate: Bool, color: Color) -> some View {
     Text(keepsAfterDate
          ? AppText.string("attachment.retainNotice")
          : AppText.string("attachment.expiryNotice"))
-        .font(.caption2).foregroundStyle(.secondary)
+        .font(.caption2).foregroundStyle(color)
         .fixedSize(horizontal: false, vertical: true)
 }

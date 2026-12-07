@@ -59,6 +59,7 @@ struct SubtaskTransferButton: View {
 
 /// Both native surfaces keep the same small inline form beneath the chosen task.
 struct SubtaskTransferForm: View {
+    @Environment(\.countdownPalette) private var palette
     @ObservedObject var store: Store
     @ObservedObject var editorSession: EventEditorSession
     let eventID: UUID
@@ -96,12 +97,14 @@ struct SubtaskTransferForm: View {
 
     private func notice(for draft: SubtaskTransferDraft, targets: [Countdown], targetID: UUID?) -> String? {
         if draft.date < store.today { return AppText.string("transfer.invalidDate") }
+        let limit = store.limits.subtasksPerItem
+        if limit == 0 { return AppText.string("event.error.subtaskLimit", String(limit)) }
         if targets.isEmpty, store.active.contains(where: { $0.date == draft.date }) {
             return AppText.string("transfer.sameEventOnly")
         }
         if let targetID, let target = targets.first(where: { $0.id == targetID }) {
-            if target.subtasks.count >= Subtask.maximumCount {
-                return AppText.string("transfer.recipientFull")
+            if target.subtasks.count >= limit {
+                return AppText.string("transfer.recipientFull", String(limit))
             }
         } else if targetID != nil {
             return AppText.string("transfer.recipientUnavailable")
@@ -145,10 +148,10 @@ struct SubtaskTransferForm: View {
             if targets.isEmpty, notice == nil {
                 Text(AppText.string("transfer.createRecipient"))
                     .font(.system(size: 11))
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
             }
             if let notice {
-                Text(notice).font(.system(size: 11)).foregroundStyle(.red)
+                Text(notice).font(.system(size: 11)).foregroundStyle(palette.error(for: colorScheme, highContrast: palette.highContrast))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("subtask.transfer.notice")
                     .uiSmokeControl(id: "subtask.transfer.notice", value: { notice })

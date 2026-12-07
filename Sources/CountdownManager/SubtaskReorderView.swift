@@ -81,6 +81,7 @@ struct SubtaskReorderInteraction: ViewModifier {
 }
 
 struct SubtaskReorderRows<Row: View>: View {
+    @Environment(\.countdownPalette) private var palette
     private struct Drag {
         let move: SubtaskReorder
         let origin: CGRect
@@ -151,12 +152,12 @@ struct SubtaskReorderRows<Row: View>: View {
             .background {
                 if moving {
                     RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius)
-                        .fill(AuroraInstrument.surface(
+                        .fill(palette.surface(
                             for: colorScheme, elevated: false, highContrast: accessibilitySettings.prefersHighContrast
                         ))
                         .overlay {
                             RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius)
-                                .fill(AuroraInstrument.ink(for: colorScheme).opacity(
+                                .fill(palette.ink(for: colorScheme).opacity(
                                     accessibilitySettings.prefersHighContrast ? 0.10 : 0.035
                                 ))
                         }

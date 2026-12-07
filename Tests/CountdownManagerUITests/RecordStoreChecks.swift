@@ -113,6 +113,124 @@ func testRecordStore(in directory: URL) async throws {
         )
     }
     print("PASS record monkey storage: \(checked) checked actions across 3 seeds × 48 draws")
+    try await testContentAcrossQuotaChanges(in: directory.appendingPathComponent("quota-changes"), defaults: defaults)
+}
+
+@MainActor
+private func testContentAcrossQuotaChanges(in directory: URL, defaults: UserDefaults) async throws {
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let day = Day(Date())
+    let fileURL = directory.appendingPathComponent("countdowns.json")
+    let originalFile = directory.appendingPathComponent("Original.txt")
+    let bytes = Data("Owned copies survive configuration changes".utf8)
+    try bytes.write(to: originalFile)
+    let wide = ContentLimits(subtaskTextCharacters: 180, eventNoteCharacters: 180, recordDescriptionCharacters: 530,
+                             moneyOperationNoteCharacters: 110, subtasksPerItem: 21, attachmentsPerItem: 21,
+                             linksPerItem: 21)
+    let narrow = ContentLimits(subtaskTextCharacters: 3, eventNoteCharacters: 3, recordDescriptionCharacters: 3,
+                               moneyOperationNoteCharacters: 3, subtasksPerItem: 1, attachmentsPerItem: 1, linksPerItem: 1)
+    func openStore(_ limits: ContentLimits) async throws -> Store {
+        let store = Store(fileURL: fileURL, disclosureDefaults: defaults, now: { day.date() },
+                          loginItemManagementIsAvailable: false, limits: limits)
+        for _ in 0..<500 {
+            if !store.isLoading, !store.isLoadingRecords, !store.money.isLoading { return store }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        preconditionFailure("Isolated quota test stores did not finish loading")
+    }
+    let tasks = try (1...wide.subtasksPerItem).map {
+        try Subtask(text: String(repeating: "🧳", count: 155) + " \($0)", limits: wide)
+    }
+    let links = (1...wide.linksPerItem).map { EventLink(address: "https://example.test/\($0)") }
+    var event = Countdown(title: "Before config change", note: String(repeating: "🧳", count: 160),
+                          date: day, emoji: "", subtasks: tasks, links: links)
+    var record = UndatedRecord(title: "Before config change", note: String(repeating: "🧳", count: 520),
+                              subtasks: tasks, links: links)
+    let operation = try MoneyOperation(kind: .expense, day: day, amount: 100,
+                                       note: String(repeating: "🧳", count: 100), maximumNoteLength: 110)
+    do {
+        let firstLaunch = try await openStore(wide)
+        let eventDraft = UUID()
+        let recordDraft = UUID()
+        let eventReady = await firstLaunch.beginAttachmentDraft(eventDraft)
+        let recordReady = await firstLaunch.beginRecordAttachmentDraft(recordDraft)
+        precondition(eventReady && recordReady)
+        let files = Array(repeating: originalFile, count: wide.attachmentsPerItem)
+        event.attachments = await firstLaunch.importAttachments(from: files, draftID: eventDraft, currentAttachments: [])
+        record.attachments = await firstLaunch.importAttachments(from: files, draftID: recordDraft, currentAttachments: [])
+        precondition(event.attachments.count == files.count && record.attachments.count == files.count)
+        let eventSaved = await firstLaunch.save(event, primary: false)
+        let recordSaved = await firstLaunch.saveRecord(record)
+        let moneySaved = await firstLaunch.money.insert(operation)?.value ?? false
+        precondition(eventSaved && recordSaved && moneySaved)
+        await firstLaunch.discardAttachmentDraft(eventDraft)
+        await firstLaunch.discardAttachmentDraft(recordDraft)
+    }
+    let lower = try await openStore(narrow)
+    precondition(lower.eventCreationIsAvailable && lower.recordCreationIsAvailable && lower.money.canMutate)
+    precondition(lower.data.items == [event] && lower.records == [record] && lower.money.operations == [operation])
+    event.title = "Renamed under lower quota"
+    record.title = "Renamed under lower quota"
+    let eventRenamed = await lower.save(event, primary: false, requireExisting: true)
+    let recordRenamed = await lower.saveRecord(record, requireExisting: true)
+    let updatedOperation = try MoneyOperation(id: operation.id, kind: .expense, day: day, amount: 200,
+                                              note: operation.note, maximumNoteLength: operation.note.count)
+    let moneyRenamed = await lower.money.update(updatedOperation, replacing: operation)?.value ?? false
+    precondition(eventRenamed && recordRenamed && moneyRenamed)
+    var withNewTask = event
+    withNewTask.subtasks.append(try Subtask(text: "New"))
+    let blockedTask = await lower.save(withNewTask, primary: false, requireExisting: true)
+    let blockedFile = await lower.appendMaterials(EventMaterials(files: [originalFile]), to: event.id)
+    let blockedLink = await lower.appendMaterials(EventMaterials(links: [EventLink(address: "https://new.test")]),
+                                                  to: .record(record.id))
+    precondition(!blockedTask && !blockedFile && !blockedLink)
+
+    let copyDraft = UUID()
+    let copyReady = await lower.beginAttachmentDraft(copyDraft)
+    precondition(copyReady)
+    var copiedDraft = EventEditorDraft(copying: event, date: day)
+    copiedDraft.setTitle("Copied under lower quota")
+    copiedDraft.subtasks[0].text = "ABCD"
+    copiedDraft.subtasks[1].text = "New"
+    copiedDraft.links[0].name = "Renamed inherited link"
+    var copy = copiedDraft.countdown(id: UUID(), date: day)
+    let acceptedCopySubtasks = copy.subtasks
+    copy.subtasks[1] = Subtask(copying: tasks[0])
+    let rejected = await lower.saveCopy(copy, sourceID: event.id, draftID: copyDraft, primary: false,
+                                        inheritance: copiedDraft.copyInheritance)
+    precondition(rejected == nil, "Duplicating an inherited row cannot bypass a reduced quota")
+    copy.subtasks = acceptedCopySubtasks
+    let canSaveCopy = editorCanSave(title: copy.title, note: copy.note ?? "", date: day, emoji: copy.emoji,
+                                    subtasks: copy.subtasks, links: copy.links, attachments: copy.attachments,
+                                    today: day, savedNote: event.note, savedContent: event.editableContent,
+                                    inheritance: copiedDraft.copyInheritance, limits: narrow)
+    precondition(canSaveCopy, "The editor must enable Save after shortening inherited rows above their active quota")
+    let savedCopy = await lower.saveCopy(copy, sourceID: event.id, draftID: copyDraft, primary: false,
+                                         inheritance: copiedDraft.copyInheritance)
+    guard let savedCopy else { preconditionFailure("A copy must preserve its source allowance for inherited material") }
+    await lower.discardAttachmentDraft(copyDraft)
+    precondition(savedCopy.subtasks == copy.subtasks && savedCopy.links == copy.links)
+    precondition(savedCopy.attachments.count == copy.attachments.count && savedCopy.attachments != copy.attachments)
+
+    let destination = Countdown(title: "Vacant destination", date: day, emoji: "")
+    let destinationSaved = await lower.save(destination, primary: false)
+    precondition(destinationSaved)
+    let moved = await lower.transferSubtask(eventID: event.id, subtaskID: tasks[0].id, to: destination.id, on: day)
+    precondition(moved?.subtasks == [tasks[0]], "Transfer preserves the existing text and identity")
+    let blockedMove = await lower.transferSubtask(eventID: event.id, subtaskID: tasks[1].id, to: destination.id, on: day)
+    precondition(blockedMove == nil, "A second transfer cannot overfill the destination")
+
+    let reset = try await openStore(.standard)
+    precondition(reset.data == lower.data && reset.records == [record] && reset.money.operations == [updatedOperation])
+    guard let recordAttachment = record.attachments.first, let eventAttachment = savedCopy.attachments.first,
+          let recordCopy = await reset.attachmentThumbnailURL(recordAttachment, recordID: record.id),
+          let eventCopy = await reset.editorAttachmentThumbnailURL(eventAttachment, eventID: savedCopy.id, draftID: UUID()) else {
+        preconditionFailure("Both attachment collections must remain accessible after reset")
+    }
+    let locations = [originalFile, recordCopy, eventCopy]
+    let reloadedBytes = try locations.map { try Data(contentsOf: $0) }
+    precondition(reloadedBytes == [bytes, bytes, bytes])
+    print("PASS configured quotas: independent stores reopen after lowering/reset, preserve payload and files, reject growth, and keep copy and transfer usable")
 }
 
 @MainActor

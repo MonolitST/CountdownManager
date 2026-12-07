@@ -211,8 +211,8 @@
 "event.error.invalidIcon" = "Выберите один emoji или оставьте значок пустым.";
 "event.error.missingEvent" = "Событие больше недоступно.";
 "event.error.missingSubtask" = "Подзадача больше недоступна.";
-"event.error.noteTooLong" = "Новая заметка — до 150 символов. Старую длинную заметку можно сохранить или сократить.";
-"event.error.subtaskLimit" = "У события может быть не больше десяти подзадач.";
+"event.error.noteTooLong" = "Новая заметка — до %1$@ символов. Старую длинную заметку можно сохранить или сократить.";
+"event.error.subtaskLimit" = "Максимум подзадач: %1$@.";
 "event.error.subtaskOrderChanged" = "Список подзадач изменился. Повторите перестановку.";
 "event.error.subtaskTextRequired" = "Введите текст подзадачи.";
 "event.error.subtaskTooLong" = "Подзадача должна быть не длиннее %1$@ символов.";
@@ -262,8 +262,9 @@
 "link.editorHint" = "Название необязательно. Адрес начинается с https:// или http://.";
 "link.error.duplicateIdentity" = "Список ссылок содержит повторяющиеся идентификаторы.";
 "link.error.invalidAddress" = "Укажите полный адрес с http:// или https:// без пробелов и данных входа.";
-"link.error.limit" = "Можно добавить не больше десяти ссылок.";
-"link.limitHint" = "Добавлено 10 ссылок. Уберите одну, чтобы добавить другую.";
+"link.error.limit" = "Максимум ссылок: %1$@.";
+"link.limitHint" = "Лимит ссылок: %1$@. Уберите ссылки, чтобы освободить место.";
+"link.copyAddressLimitHint" = "Чтобы редактировать адреса, уменьшите количество ссылок в копии до лимита.";
 "link.missingAddress" = "без адреса";
 "link.name" = "Название ссылки";
 "link.namePrompt" = "Например, маршрут до отеля";
@@ -320,6 +321,8 @@
 "settings.loginItem" = "Запускать при входе в macOS";
 "settings.loginPermission" = "Разрешить в настройках macOS…";
 "settings.saveDiagnostics" = "Сохранить диагностику…";
+"settings.configuration.reveal" = "Показать config.yaml в Finder";
+"settings.configuration.issue" = "Для затронутых настроек используются штатные значения. Проверьте «%1$@».";
 "settings.service" = "Обслуживание";
 "settings.showWeather" = "Показывать погоду в днях";
 "settings.theme" = "Тема";
@@ -365,7 +368,6 @@
 "subtask.heading" = "Подзадачи";
 "subtask.markComplete" = "Отметить выполненной";
 "subtask.markIncomplete" = "Отметить невыполненной";
-"subtask.new" = "Новая подзадача";
 "subtask.progressSeparator" = " из ";
 "subtask.reorderDown" = "Переместить ниже";
 "subtask.reorderUp" = "Переместить выше";
@@ -386,6 +388,8 @@
 "timer.finished" = "Время вышло";
 "timer.oneHour" = "1 ч";
 "timer.presetLabel" = "Время таймера";
+"timer.presetMinuteOne" = "%1$@ минута";
+"timer.presetMinuteFew" = "%1$@ минуты";
 "timer.presetMinutes" = "%1$@ минут";
 "timer.remove" = "Удалить таймер";
 "timer.start" = "Запустить";
@@ -407,7 +411,7 @@
 "transfer.namedAction" = "Перенести подзадачу: %1$@";
 "transfer.opened" = "Выбор даты открыт";
 "transfer.recipient" = "В событие";
-"transfer.recipientFull" = "В событии уже 10 подзадач. Выберите другое событие или дату.";
+"transfer.recipientFull" = "В этом событии достигнут лимит подзадач (%1$@). Выберите другое событие или дату.";
 "transfer.recipientUnavailable" = "Выбранное событие недоступно. Выберите получателя заново.";
 "transfer.sameEventOnly" = "На этой дате есть только исходное событие. Выберите другую дату.";
 
@@ -457,10 +461,12 @@
 "week.planned" = "Будет создан";
 "week.remaining" = "До конца недели";
 
-"whatsNew.moneySearchHeading" = "Поиск по операциям в «Деньгах»";
-"whatsNew.moneySearchText" = "В большом окне можно искать по всему журналу по подписи или точной сумме. Отфильтруйте результаты по тратам или поступлениям и откройте нужную операцию для правки.";
-"whatsNew.moneyChartHeading" = "Выбор дня с первого клика";
-"whatsNew.moneyChartText" = "После ввода даты достаточно одного щелчка по столбцу графика, чтобы выбрать день и выйти из поля даты.";
+"whatsNew.configurationHeading" = "Настройка обоих окон";
+"whatsNew.configurationText" = "В настройках выберите «Показать config.yaml в Finder». Измените цвета, лимиты или пресеты таймера и перезапустите приложение. Обновления сохраняют ваш файл.";
+"whatsNew.limitsHeading" = "Больше места для подзадач и материалов";
+"whatsNew.limitsText" = "На событие или запись теперь можно добавить по 20 подзадач, файлов и ссылок. При снижении лимита уже сохранённые данные доступны.";
+"whatsNew.timerHeading" = "Таймер на 3 минуты";
+"whatsNew.timerText" = "Первый штатный пресет — 3 минуты. Порядок кнопок, начальный выбор и длительность уведомления можно менять в config.yaml.";
 "whatsNew.title" = "Что нового";
 
 "app.name" = "Countdown Manager";
@@ -649,7 +655,7 @@
 "money.amountPlaceholder" = "0,00";
 "money.note" = "Подпись · необязательно";
 "money.notePlaceholder" = "Например, бензин";
-"money.noteTooLong" = "До 80 символов.";
+"money.noteTooLong" = "До %1$@ символов.";
 "money.kind" = "Тип операции";
 "money.range" = "%1$@ — %2$@";
 "money.unavailableTitle" = "Журнал недоступен";

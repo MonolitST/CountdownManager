@@ -77,8 +77,15 @@ public enum CountdownManagerApplication {
             Darwin.exit(64)
         }
         AppText.prepareLaunch(defaults: configuration?.defaults ?? .standard)
+        let support = configuration?.dataURL.deletingLastPathComponent() ?? ApplicationConfiguration.productionDirectory
+        let configurationURL = ApplicationConfiguration.file(in: support)
+        let applicationConfiguration = ApplicationConfiguration.load(
+            in: support, template: Bundle.main.url(forResource: "config", withExtension: "yaml")
+        )
         let app = NSApplication.shared
-        let delegate = AppDelegate(uiSmokeConfiguration: configuration)
+        let delegate = AppDelegate(
+            uiSmokeConfiguration: configuration, configuration: applicationConfiguration, configurationURL: configurationURL
+        )
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
         withExtendedLifetime(delegate) { app.run() }
@@ -143,6 +150,8 @@ private final class StatusItemMarsGlyph: NSImageView {
 @MainActor
 private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
     private let uiSmokeConfiguration: UISmokeConfiguration?
+    private let configuration: ApplicationConfiguration
+    private let configurationURL: URL
     private var statusItem: NSStatusItem!
     private var panel: CountdownStatusPanel!
     private var hostingController: NSHostingController<CountdownManagerRootView>!
@@ -158,7 +167,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private let editorSession = EventEditorSession()
     private let moneyHandoff = MoneyHandoff()
     private var keepAwake: KeepAwakeController!
-    private let accessibilitySettings = AuroraAccessibilitySettings()
+    private let accessibilitySettings: AuroraAccessibilitySettings
     private let visualEnvironment = UISmokeVisualEnvironment()
     private let marsOpeningAnimation = MarsOpeningAnimation()
     private var regularStatusMarsGlyph: StatusItemMarsGlyph?
@@ -171,7 +180,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var weatherSubscription: AnyCancellable?
     private var weatherEnvironmentSubscriptions = Set<AnyCancellable>()
     private lazy var timerCompletionAlert = TimerCompletionAlertPresenter(
-        accessibilitySettings: accessibilitySettings, appearanceSource: panel
+        accessibilitySettings: accessibilitySettings, appearanceSource: panel,
+        displayDuration: configuration.timer.completionAlertSeconds
     )
     private var uiSmokeRuntime: UISmokeRuntime?
     private var desktopSmokeRuntime: DesktopSmokeRuntime?
@@ -190,8 +200,11 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var panelUsesNativeStatusSession = false
     private var isPanelRequestedVisible: Bool { panelPresentation.requestedVisible }
 
-    init(uiSmokeConfiguration: UISmokeConfiguration?) {
+    init(uiSmokeConfiguration: UISmokeConfiguration?, configuration: ApplicationConfiguration, configurationURL: URL) {
         self.uiSmokeConfiguration = uiSmokeConfiguration
+        self.configuration = configuration
+        self.configurationURL = configurationURL
+        accessibilitySettings = AuroraAccessibilitySettings(palette: configuration.palette)
         super.init()
     }
 
@@ -205,7 +218,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         automaticWhatsNewIsEnabled = uiSmokeConfiguration == nil
             || UISmokeConfiguration.onboardingScenario != nil
             || ProcessInfo.processInfo.arguments.contains("--ui-smoke-whats-new")
-        appPreferences = ApplicationPreferences(defaults: defaults)
+        appPreferences = ApplicationPreferences(
+            defaults: defaults, configurationURL: configurationURL, configurationIssues: configuration.issues
+        )
         whatsNewController = WhatsNewWindowController(defaults: defaults, accessibilitySettings: accessibilitySettings,
                                                       appPreferences: appPreferences) { [weak self] in
             guard let self, NSApp.isActive, self.canShowWhatsNew,
@@ -220,9 +235,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         store = Store(
             fileURL: uiSmokeConfiguration?.dataURL,
             disclosureDefaults: defaults,
-            loginItemManagementIsAvailable: uiSmokeConfiguration == nil
+            loginItemManagementIsAvailable: uiSmokeConfiguration == nil,
+            limits: configuration.limits
         )
-        timer = CountdownTimer(defaults: defaults)
+        timer = CountdownTimer(defaults: defaults, configuration: configuration.timer)
         if uiSmokeConfiguration != nil {
             weather = WeatherController(
                 defaults: defaults,
@@ -452,8 +468,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         let moneySmoke = UISmokeConfiguration.desktopWasRequested
             && ProcessInfo.processInfo.arguments.contains("--ui-smoke-money")
         guard uiSmokeConfiguration == nil || UISmokeConfiguration.onboardingScenario != nil || moneySmoke else { return }
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let eventFile = uiSmokeConfiguration?.dataURL ?? support.appendingPathComponent("CountdownManager/countdowns.json")
+        let support = ApplicationConfiguration.productionDirectory
+        let eventFile = uiSmokeConfiguration?.dataURL ?? support.appendingPathComponent("countdowns.json")
         let dataLocations = [eventFile, CountdownRepository.recordsFileURL(beside: eventFile)]
         onboarding = OnboardingSession(
             defaults: defaults,

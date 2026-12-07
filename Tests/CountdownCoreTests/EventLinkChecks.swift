@@ -35,15 +35,16 @@ func testEventLinkValidationAndCompatibility() throws {
         try data.save(invalid, primary: false, today: today)
         preconditionFailure("Duplicate identities must be rejected")
     } catch EventLinkError.duplicateIdentity {}
-    invalid.links = (0..<10).map { EventLink(name: "\($0)", address: "https://example.com/\($0)") }
+    let limit = EventLink.maximumCount
+    invalid.links = (0..<limit).map { EventLink(name: "\($0)", address: "https://example.com/\($0)") }
     try data.save(invalid, primary: true, today: today)
-    let ten = data
-    invalid.links.append(EventLink(address: "https://example.com/11"))
+    let full = data
+    invalid.links.append(EventLink(address: "https://example.com/overflow"))
     do {
         try data.save(invalid, primary: false, today: today)
-        preconditionFailure("Eleventh link must be rejected")
+        preconditionFailure("Link above the limit must be rejected")
     } catch EventLinkError.limit {}
-    precondition(data == ten)
+    precondition(data == full)
 
     let legacy = Countdown(title: "Legacy", date: today, emoji: "")
     let legacyBytes = try JSONEncoder().encode(legacy)
@@ -61,7 +62,7 @@ func testEventLinkValidationAndCompatibility() throws {
             preconditionFailure("Malformed link data must not silently become empty")
         } catch {}
     }
-    print("PASS links: URL schemes/Unicode/whitespace, normalization, 0/10/11, identities, legacy and malformed JSON")
+    print("PASS links: URL schemes/Unicode/whitespace, normalization, empty/full/overflow, identities, legacy and malformed JSON")
 }
 
 func testEventLinkRepositoryBoundaries() async throws {

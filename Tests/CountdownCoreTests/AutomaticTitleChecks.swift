@@ -114,7 +114,7 @@ private func verifyAutomaticTitleValidationAndExpiry() throws {
     invalid.subtasks[0].text = String(repeating: "я", count: 151)
     invalidCandidates.append(invalid)
     invalid = event
-    invalid.subtasks = try (1...11).map { try Subtask(text: "Task \($0)") }
+    invalid.subtasks = try (1...(Subtask.maximumCount + 1)).map { try Subtask(text: "Task \($0)") }
     invalidCandidates.append(invalid)
     for candidate in invalidCandidates {
         do {

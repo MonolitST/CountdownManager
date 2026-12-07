@@ -66,7 +66,7 @@ final class SubtaskTransferSmokeScenario {
         let receiver = Countdown(title: "Вторник", date: tomorrow, emoji: "",
                                  subtasks: [try Subtask(text: "Купить билеты")], keepsAfterDate: true)
         let full = Countdown(title: "Подготовка к поездке", date: tomorrow, emoji: "",
-                             subtasks: try (1...10).map { try Subtask(text: "Пункт \($0)") }, keepsAfterDate: true)
+                             subtasks: try (1...Subtask.maximumCount).map { try Subtask(text: "Пункт \($0)") }, keepsAfterDate: true)
         let writer = SubtaskTransferSmokeWriter(fileURL: fileURL)
         let fixture = Store(fileURL: fileURL, disclosureDefaults: defaults,
                             persistenceSaveOverride: { data, revision in try await writer.save(data, revision: revision) },
@@ -172,7 +172,7 @@ final class SubtaskTransferSmokeScenario {
         try require(window.attachedSheet == nil, "transfer added a desktop modal sheet")
         session.selectSubtaskTransferTarget(full.id)
         try await wait("full destination warning") {
-            self.controls.value(self.desktopScope + "subtask.transfer.notice")?.contains("10") == true
+            self.controls.value(self.desktopScope + "subtask.transfer.notice")?.contains(String(fixture.limits.subtasksPerItem)) == true
                 && self.controls.entries[self.desktopScope + "subtask.transfer.confirm"]?.isEnabled == false
         }
         session.selectSubtaskTransferTarget(receiver.id)

@@ -94,6 +94,7 @@ private struct OnboardingHelpButtonFocus: ViewModifier {
 }
 
 private struct AuroraKeyboardFocusHighlight: ViewModifier {
+    @Environment(\.countdownPalette) private var palette
     let focused: Bool
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
@@ -103,7 +104,7 @@ private struct AuroraKeyboardFocusHighlight: ViewModifier {
         content.overlay {
             if focused && isEnabled {
                 RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius)
-                    .fill(AuroraInstrument.accentSurface(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+                    .fill(palette.accentSurface(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -164,6 +165,7 @@ enum OnboardingHintKind: String, Hashable {
 }
 
 struct OnboardingFirstStepsView: View {
+    @Environment(\.countdownPalette) private var palette
     let onDesktop: Bool
     @ObservedObject var money: MoneyStore
     let isActive: Bool
@@ -248,11 +250,11 @@ struct OnboardingFirstStepsView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(action.title)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                    .foregroundStyle(palette.ink(for: colorScheme))
                 if let subtitle = action.subtitle(onDesktop: onDesktop) {
                     Text(subtitle)
                         .font(.system(size: 11))
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 }
             }
             .multilineTextAlignment(.leading)
@@ -269,6 +271,7 @@ struct OnboardingFirstStepsView: View {
 }
 
 private struct OnboardingChoiceButtonStyle: ButtonStyle {
+    @Environment(\.countdownPalette) private var palette
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isEnabled) private var isEnabled
@@ -276,16 +279,16 @@ private struct OnboardingChoiceButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let highContrast = accessibilitySettings.prefersHighContrast
         let shape = RoundedRectangle(cornerRadius: AuroraInstrument.controlCornerRadius)
-        let border = AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast)
+        let border = palette.stroke(for: colorScheme, highContrast: highContrast)
         return configuration.label
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(minHeight: 36)
-            .background(AuroraInstrument.surface(for: colorScheme, elevated: configuration.isPressed,
+            .background(palette.surface(for: colorScheme, elevated: configuration.isPressed,
                                                  highContrast: highContrast), in: shape)
             .overlay {
                 if configuration.isPressed {
-                    shape.fill(AuroraInstrument.accentSurface(for: colorScheme, highContrast: highContrast))
+                    shape.fill(palette.accentSurface(for: colorScheme, highContrast: highContrast))
                         .allowsHitTesting(false)
                 }
             }
@@ -296,6 +299,7 @@ private struct OnboardingChoiceButtonStyle: ButtonStyle {
 }
 
 struct OnboardingHintView: View {
+    @Environment(\.countdownPalette) private var palette
     let kind: OnboardingHintKind
     let controlPrefix: String
     var alignment = HorizontalAlignment.leading
@@ -305,7 +309,7 @@ struct OnboardingHintView: View {
     @Environment(\.colorScheme) private var colorScheme
 
     private var hintSurface: Color {
-        AuroraInstrument.accentSurface(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
+        palette.accentSurface(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
     }
 
     var body: some View {
@@ -330,7 +334,7 @@ struct OnboardingHintView: View {
         return HStack(alignment: .center, spacing: 8) {
             Text(kind.message)
                 .font(.system(size: 12))
-                .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+                .foregroundStyle(palette.ink(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("\(controlPrefix).message")
@@ -343,7 +347,7 @@ struct OnboardingHintView: View {
             }
             .buttonStyle(.borderless)
             .onboardingNativeButtonFocus()
-            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+            .foregroundStyle(palette.secondaryInk(for: colorScheme))
             .keyboardShortcut(.cancelAction)
             .accessibilityLabel(AppText.string("onboarding.hint.dismiss"))
             .help(AppText.string("onboarding.hint.dismiss"))
@@ -448,6 +452,7 @@ struct OnboardingHelpState {
 }
 
 struct OnboardingHelpView: View {
+    @Environment(\.countdownPalette) private var palette
     let onDesktop: Bool
     @ObservedObject var money: MoneyStore
     @Binding var state: OnboardingHelpState
@@ -485,7 +490,7 @@ struct OnboardingHelpView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     if visibleTopics.isEmpty {
                         Text(AppText.string("onboarding.help.noResults"))
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                             .accessibilityIdentifier("\(prefix).empty")
                             .uiSmokeControl(id: "\(prefix).empty")
                     } else {
@@ -582,10 +587,10 @@ struct OnboardingHelpView: View {
     private var searchField: some View {
         let shape = RoundedRectangle(cornerRadius: AuroraInstrument.inputCornerRadius)
         let highContrast = accessibilitySettings.prefersHighContrast
-        let border = AuroraInstrument.stroke(for: colorScheme, highContrast: highContrast)
+        let border = palette.stroke(for: colorScheme, highContrast: highContrast)
         return HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .accessibilityHidden(true)
             TextField("", text: $state.query)
                 .textFieldStyle(.plain)
@@ -593,7 +598,7 @@ struct OnboardingHelpView: View {
                 .overlay(alignment: .leading) {
                     if state.query.isEmpty {
                         Text(AppText.string("onboarding.help.search"))
-                            .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                            .foregroundStyle(palette.secondaryInk(for: colorScheme))
                             .lineLimit(1)
                             .padding(.leading, 2)
                             .allowsHitTesting(false)
@@ -607,7 +612,7 @@ struct OnboardingHelpView: View {
                 .uiSmokeControl(id: "\(prefix).search", action: { searchFocused = true }, value: { state.query })
             Button(action: clearSearch) {
                 Image(systemName: "xmark.circle.fill")
-                    .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
             }
@@ -626,9 +631,9 @@ struct OnboardingHelpView: View {
         .frame(minHeight: 30)
         .background {
             ZStack {
-                shape.fill(AuroraInstrument.surface(for: colorScheme, elevated: false, highContrast: highContrast))
+                shape.fill(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast))
                 if searchFocused {
-                    shape.fill(AuroraInstrument.accentSurface(for: colorScheme, highContrast: highContrast))
+                    shape.fill(palette.accentSurface(for: colorScheme, highContrast: highContrast))
                 }
             }
         }
@@ -664,7 +669,7 @@ struct OnboardingHelpView: View {
             if isExpanded {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(topic.message)
-                        .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                        .foregroundStyle(palette.secondaryInk(for: colorScheme))
                         .fixedSize(horizontal: false, vertical: true)
                         .uiSmokeControl(id: "\(id).answer")
                     if let action = topic.action {
@@ -751,6 +756,7 @@ struct OnboardingHelpView: View {
 }
 
 private struct OnboardingHelpActionButton: NSViewRepresentable {
+    @Environment(\.countdownPalette) private var palette
     let title: String
     let controlID: String
     let focusToken: UUID?
@@ -778,7 +784,7 @@ private struct OnboardingHelpActionButton: NSViewRepresentable {
     func updateNSView(_ button: HelpButton, context: Context) {
         button.title = title
         button.isEnabled = isEnabled
-        button.keyboardFocusColor = NSColor(AuroraInstrument.accentSurface(
+        button.keyboardFocusColor = NSColor(palette.accentSurface(
             for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
         let coordinator = context.coordinator
         coordinator.activate = activate
@@ -866,11 +872,15 @@ private struct OnboardingHelpActionButton: NSViewRepresentable {
 }
 
 struct OnboardingLaunchGuideView: View {
+    @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     var hasVisibleStatusAnchor = true
     let openPanel: () -> Void
     let openDesktop: () -> Void
     let dismiss: () -> Void
     @Environment(\.colorScheme) private var colorScheme
+    private var palette: WindowPalette {
+        accessibilitySettings.palette.mini.withContrast(accessibilitySettings.prefersHighContrast)
+    }
 
     private let prefix = "onboarding.launch"
 
@@ -894,7 +904,7 @@ struct OnboardingLaunchGuideView: View {
             }
             Text(hasVisibleStatusAnchor ? AppText.string("onboarding.launch.message") : AppText.string("onboarding.launch.fallback"))
                 .font(.system(size: 13))
-                .foregroundStyle(AuroraInstrument.secondaryInk(for: colorScheme))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("\(prefix).message")
                 .uiSmokeControl(id: "\(prefix).message")
@@ -914,7 +924,8 @@ struct OnboardingLaunchGuideView: View {
         .frame(width: 330)
         .fixedSize(horizontal: false, vertical: true)
         .background(AuroraPanelCanvas())
-        .foregroundStyle(AuroraInstrument.ink(for: colorScheme))
+        .foregroundStyle(palette.ink(for: colorScheme))
+        .environment(\.countdownPalette, palette)
     }
 
     private func launchButton(_ label: String, id: String, action: @escaping () -> Void) -> some View {
