@@ -99,4 +99,15 @@ private func testConfigurationFailures(file: URL, template: URL) throws {
     precondition(typo.issues.map(\.location) == ["limits.subtaks_per_item"])
     let duplicate = ApplicationConfiguration.parse(Data("version: 1\nversion: 1\n".utf8))
     precondition(!duplicate.issues.isEmpty, "Duplicate YAML keys must be reported")
+
+    let invalidSpendingTilePaint = ApplicationConfiguration.parse(Data("""
+        limits: {subtasks_per_item: 6}
+        palette:
+          components:
+            money:
+              spending_tiles:
+                terracotta: "#abc"
+        """.utf8))
+    precondition(invalidSpendingTilePaint.issues.map(\.location) == ["components.money.spending_tiles.terracotta"])
+    precondition(invalidSpendingTilePaint.limits.subtasksPerItem == 6)
 }

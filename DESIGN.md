@@ -310,6 +310,16 @@ For the longer periods the cash flow chart aligns
 terracotta expense bars above sage-green
 income bars on a common date axis. Each row names its own ruble scale and reports its exact
 selected amount. A shared date target spans both rows for click, focus and selection.
+The transaction map sits below the two charts in the left scroll area and uses the existing
+Money chart card. A native segmented control selects terracotta expenses or green income.
+The area of a date tile represents its total in the selected mode. Signed labels identify
+the amount independently of color. Hover and accessibility values expose the full date or
+transaction and amount.
+Date buttons animate to 99% while pressed and ease back on release. With Reduce Motion they
+dim briefly. Releasing outside the original hit area cancels activation. A dot identifies
+keyboard focus. Operation tiles are read-only. The smaller amounts disclosure shows every value
+that does not fit on its tile. Date tiles large enough to activate keep their usual button and
+appear in the disclosure as read-only amounts. Colors use the resolved `money.spending_tiles` bindings.
 History draws terracotta expenses and sage-green income on one zero-based scale. Round
 markers show the exact position of each month, including the current month. The selected
 month uses a vertical guide and larger markers. A labelled toggle shows or hides each

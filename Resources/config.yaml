@@ -133,6 +133,15 @@ palette:
         hover_fill_opacity: { normal: 0.13, high_contrast: 0.22 }
         focus_fill_opacity: { normal: 0.25, high_contrast: 0.34 }
       period_chart: { income: money_income, expense: accent }
+      # Терракотовая гамма показывает расходы, зелёная — поступления. Сумму показывает площадь.
+      spending_tiles:
+        clay: { light: "#EDC29C", dark: "#8B5739", light_high_contrast: "#F5D5B5", dark_high_contrast: "#78472D" }
+        terracotta: { light: "#E8A082", dark: "#A14E3D", light_high_contrast: "#F1B6A0", dark_high_contrast: "#84392E" }
+        brick: { light: "#D58B7D", dark: "#77382F", light_high_contrast: "#E4A396", dark_high_contrast: "#65271F" }
+        income_sage: { light: "#AFD3AF", dark: "#3D674B", light_high_contrast: "#C9E5BF", dark_high_contrast: "#31583D" }
+        income_fern: { light: "#99C6A7", dark: "#345C50", light_high_contrast: "#B6DEC5", dark_high_contrast: "#294E42" }
+        income_pine: { light: "#87B899", dark: "#2C5641", light_high_contrast: "#A7D5B9", dark_high_contrast: "#224534" }
+        text: { light: "#362118", dark: "#FFF4ED", light_high_contrast: "#24140E", dark_high_contrast: "#FFFFFF" }
       history_chart:
         income: money_income
         expense: accent_text

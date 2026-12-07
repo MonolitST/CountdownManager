@@ -431,6 +431,27 @@ The day field remains keyboard-editable when focused directly.
 Each row omits the bar when its amount is zero. A dot with a legend represents a small nonzero
 amount below that row's display scale. The selectable point still reports the exact amounts.
 
+Below both charts in **Income and expenses**, the transaction map defaults to terracotta
+**Expenses** and can switch to green **Income**. Each tile's area is proportional to its
+total for the selected type within the displayed map. Selecting a type affects only the map
+and preserves the current day, period, scroll position, and open drill-down. Signed amounts
+and accessibility values identify the type. The same period selector gives months for
+12 months, days for 7 or 30 days, and individual transactions for Today. Choosing a month opens
+its daily chart and map. Choosing a day on the chart or map shows its transactions below and
+opens the same day in the inspector. An empty day shows its date and an empty map in the same
+canvas area, keeping the chart in place when switching between days. Individual
+tiles display amounts and descriptions. The day inspector owns the
+operation actions. Releasing a pressed date tile outside its hit area preserves the current
+level and day. The overview scroll includes the map and its return actions. The smaller amounts
+list makes narrow date targets and transaction amounts available. In day details, an open
+smaller-amounts list keeps its space while switching days. When a new day's list ends above
+the visible area, a collapse action stays in view. An empty map also shows its empty message
+there. Returning to the previous day restores the open list at the same scroll position.
+A date appears when it has an operation of the selected type. A scope without such
+transactions shows an empty state. Search results and Help retain the
+right pane while active. Clearing search or closing Help restores the current day. Browsing
+uses the existing saved journal without writing to it.
+
 The desktop chart selector also offers **History**. Two lines on one ruble scale show monthly
 expenses and income. Each line can be shown or hidden independently. Every visible calendar
 month has a point, including zero months and the current month through today. The initial

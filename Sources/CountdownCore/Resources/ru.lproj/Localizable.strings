@@ -647,6 +647,15 @@
 "money.selectDay" = "Выберите день, чтобы увидеть операции.";
 "money.selectMonth" = "Выберите месяц, чтобы увидеть операции по дням.";
 "money.backToMonths" = "К месяцам";
+"money.spending.byMonth" = "Операции по месяцам";
+"money.spending.byDay" = "Операции по дням";
+"money.spending.byOperation" = "Отдельные операции";
+"money.spending.backToDays" = "К дням";
+"money.spending.emptyExpenses" = "За эти даты расходов нет.";
+"money.spending.emptyIncome" = "За эти даты поступлений нет.";
+"money.spending.smallTiles" = "Мелкие суммы";
+"money.spending.collapseSmallTiles" = "Свернуть мелкие суммы";
+"money.spending.noSmallTiles" = "В этом режиме мелких сумм нет.";
 "money.day" = "День";
 "money.previousDay" = "Предыдущий день";
 "money.nextDay" = "Следующий день";

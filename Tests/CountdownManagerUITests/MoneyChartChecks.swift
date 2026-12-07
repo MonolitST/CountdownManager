@@ -21,6 +21,67 @@ func testMoneyChartScale() {
     } catch {
         preconditionFailure("Could not create Today chart fixtures: \(error)")
     }
+    testMoneySpendingTreemap()
+}
+
+private func testMoneySpendingTreemap() {
+    let wide = CGSize(width: 530, height: 232)
+    let narrow = CGSize(width: 304, height: 240)
+    let amounts: [Int64] = [100, 2100, 0, 700, 700, -30, 400, 500, 900]
+    for size in [wide, narrow, CGSize(width: 152, height: 420)] {
+        let tiles = MoneySpendingTreemap.tiles(amounts: amounts, size: size)
+        precondition(tiles == MoneySpendingTreemap.tiles(amounts: amounts, size: size))
+        precondition(tiles.map(\.index) == [1, 8, 3, 4, 7, 6, 0], "Ties keep the original order")
+        checkTreemapAreas(tiles, amounts: amounts, size: size)
+    }
+
+    let square = CGSize(width: 200, height: 200)
+    let equalAmounts: [Int64] = [100, 100, 100, 100]
+    let equalTiles = MoneySpendingTreemap.tiles(amounts: equalAmounts, size: square)
+    checkTreemapAreas(equalTiles, amounts: equalAmounts, size: square)
+    for (index, tile) in equalTiles.enumerated() {
+        for neighbor in equalTiles.prefix(index) {
+            let contact = tile.frame.intersection(neighbor.frame)
+            if !contact.isNull && (contact.width > 0 || contact.height > 0) {
+                precondition(tile.toneIndex != neighbor.toneIndex, "An equal-size neighbor should have a distinct tone")
+            }
+        }
+    }
+
+    let extremeAmounts: [Int64] = [1, .max, 2, .max]
+    let extremeTiles = MoneySpendingTreemap.tiles(amounts: extremeAmounts, size: wide)
+    precondition(extremeTiles.count == extremeAmounts.count, "A tiny expense still has a tile for the small-amount fallback")
+    checkTreemapAreas(extremeTiles, amounts: extremeAmounts, size: wide)
+
+    let denseAmounts = (1...120).map(Int64.init)
+    let denseTiles = MoneySpendingTreemap.tiles(amounts: denseAmounts, size: narrow)
+    precondition(Set(denseTiles.map(\.index)) == Set(denseAmounts.indices))
+    checkTreemapAreas(denseTiles, amounts: denseAmounts, size: narrow)
+
+    precondition(MoneySpendingTreemap.tiles(amounts: [Int64](), size: wide).isEmpty)
+    precondition(MoneySpendingTreemap.tiles(amounts: [0, -1], size: wide).isEmpty)
+    precondition(MoneySpendingTreemap.tiles(amounts: [1], size: .zero).isEmpty)
+    precondition(MoneySpendingTreemap.tiles(amounts: [1], size: CGSize(width: CGFloat.infinity, height: 240)).isEmpty)
+    print("PASS Money spending map: proportional, deterministic geometry, nearby tones and exact small-item identities")
+}
+
+private func checkTreemapAreas(_ tiles: [MoneySpendingTreemap.Tile], amounts: [Int64], size: CGSize) {
+    let availableArea = size.width * size.height
+    let total = amounts.filter { $0 > 0 }.reduce(CGFloat.zero) { $0 + CGFloat($1) }
+    let tolerance = max(size.width, size.height) * 0.000_000_001
+    for (index, tile) in tiles.enumerated() {
+        let frame = tile.frame
+        precondition(frame.width > 0 && frame.height > 0, "Positive expenses keep a positive footprint")
+        precondition(frame.minX >= 0 && frame.maxX <= size.width + tolerance)
+        precondition(frame.minY >= 0 && frame.maxY <= size.height + tolerance)
+        let expectedArea = availableArea * (CGFloat(amounts[tile.index]) / total)
+        precondition(abs(frame.width * frame.height / expectedArea - 1) < 0.000_000_001)
+        precondition((0...2).contains(tile.toneIndex))
+        for previous in tiles.prefix(index) {
+            let overlap = frame.intersection(previous.frame)
+            precondition(overlap.isNull || overlap.width <= tolerance || overlap.height <= tolerance)
+        }
+    }
 }
 
 private func testMoneyTodayBreakdown() throws {

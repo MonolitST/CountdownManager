@@ -465,8 +465,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     private func configureOnboarding(defaults: UserDefaults) {
+        let arguments = ProcessInfo.processInfo.arguments
         let moneySmoke = UISmokeConfiguration.desktopWasRequested
-            && ProcessInfo.processInfo.arguments.contains("--ui-smoke-money")
+            && (arguments.contains("--ui-smoke-money") || arguments.contains("--ui-smoke-money-map"))
         guard uiSmokeConfiguration == nil || UISmokeConfiguration.onboardingScenario != nil || moneySmoke else { return }
         let support = ApplicationConfiguration.productionDirectory
         let eventFile = uiSmokeConfiguration?.dataURL ?? support.appendingPathComponent("countdowns.json")

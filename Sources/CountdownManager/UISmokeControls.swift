@@ -248,7 +248,7 @@ private struct UISmokeControlModifier: ViewModifier {
                     "editor.attachment.thumbnail.", "editor.attachment.label.",
                     "desktop.attachment.thumbnail.", "panel.attachment.thumbnail.",
                     "desktop.attachment.preview-area.", "panel.attachment.preview-area.",
-                    "desktop.attachment.tile.", "panel.attachment.tile.",
+                    "desktop.attachment.tile.", "panel.attachment.tile.", "desktop.money.spending.",
                     "desktop.attachments.shelf.", "panel.attachments.shelf.",
                     "desktop.attachments.list.open.", "panel.attachments.list.open.",
                     "desktop.attachments.open.", "panel.attachments.open."]
@@ -258,7 +258,7 @@ private struct UISmokeControlModifier: ViewModifier {
 
     private var measuresWindowInput: Bool {
         if id == "desktop.record.order-gap" || id == "panel.record.order-gap" { return true }
-        if id == "desktop.money.overview" || id.hasPrefix("desktop.money.chart.day.")
+        if id == "desktop.money.overview" || id.hasPrefix("desktop.money.chart.day.") || id.hasPrefix("desktop.money.spending.")
             || id.hasPrefix("panel.money.delete.") { return true }
         if id.hasPrefix("desktop.money.today.chart.operation.") || id.hasPrefix("desktop.money.today.chart.segment.")
             || id.hasPrefix("desktop.money.history.day.") { return true }

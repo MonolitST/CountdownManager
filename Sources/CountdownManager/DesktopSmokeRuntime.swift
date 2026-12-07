@@ -187,6 +187,17 @@ final class DesktopSmokeRuntime {
                     try await verifyRecords()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-money") {
                     try await verifyMoney()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-money-map") {
+                    try await wait("isolated money journal loaded") { self.store.money.canMutate }
+                    try require(store.money.operations.isEmpty, "money map requires an empty isolated journal")
+                    accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
+                    showDesktop()
+                    let window = try value(desktopWindow(), "money map desktop")
+                    try await wait("money map desktop is ready") {
+                        window.isKeyWindow && self.controls.entries["desktop.section.money"]?.isEnabled == true
+                    }
+                    try await press("desktop.section.money")
+                    try await verifyMoneySpendingTiles(in: window, today: store.today)
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-records-monkey") {
                     try await verifyRecordsMonkey()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-deletion") {
@@ -1293,8 +1304,428 @@ final class DesktopSmokeRuntime {
         try await verifyMoneyTodayChart(in: desktop, today: today)
         try await verifyDenseMoneyTodayChart(in: desktop, today: today)
         try await verifyMoneyChartIncomeOnly(in: desktop, today: today)
+        try await verifyMoneySpendingTiles(in: desktop, today: today)
         try await verifyMoneyMonthlyHistory(in: desktop, today: today)
         try await verifyMoneyBalanceAdjustment(desktop: desktop, panel: panel)
+    }
+
+    private func verifyMoneySpendingTiles(in window: NSWindow, today: Day) async throws {
+        let prefix = "desktop.money.spending"
+        let journal = configuration.dataURL.deletingLastPathComponent().appendingPathComponent("money.json")
+        let original = store.money.operations
+        let screenSize = try value(window.contentView?.bounds.size, "desktop size before spending tiles")
+        let previousCaptureFixture = captureFixture
+        captureFixture = ["scenario": "money-spending-tiles", "data": "Synthetic RUB transactions across 12 months in isolated Application Support"]
+        defer {
+            window.setContentSize(screenSize)
+            captureFixture = previousCaptureFixture
+        }
+        let currentMonth = MoneyMonth(today)
+        let earlierMonth = try value(currentMonth.adding(-2), "spending tiles drill-down month")
+        let earlierDay = earlierMonth.firstDay
+        let laterDay = try value(MoneyLedger.adjacentDay(earlierDay, by: 12), "second day in drill-down month")
+        let olderDay = try value(MoneyLedger.adjacentDay(today, by: -15), "day outside the weekly spending range")
+        let recentDay = try value(MoneyLedger.adjacentDay(today, by: -2), "recent spending day")
+        let incomeDay = try value(MoneyLedger.adjacentDay(today, by: -1), "income-only spending-map day")
+        let first = try MoneyOperation(kind: .expense, day: earlierDay, amount: 85_050, note: "Билеты")
+        let twin = try MoneyOperation(kind: .expense, day: earlierDay, amount: 85_050, note: "Билеты")
+        let dayIncome = try MoneyOperation(kind: .income, day: earlierDay, amount: 1_000_000, note: "Перевод")
+        let later = try MoneyOperation(kind: .expense, day: laterDay, amount: 420_000, note: "Мастерская")
+        let older = try MoneyOperation(kind: .expense, day: olderDay, amount: 153_400, note: "Пополнение проездного")
+        let recent = try MoneyOperation(kind: .expense, day: recentDay, amount: 300_000, note: "Аптека")
+        let income = try MoneyOperation(kind: .income, day: incomeDay, amount: 200_000, note: "Возврат")
+        let recentIncome = try MoneyOperation(kind: .income, day: recentDay, amount: 100_000, note: "Компенсация")
+        let todayOperations = [
+            try MoneyOperation(kind: .expense, day: today, amount: 450_000, note: "Продукты"),
+            try MoneyOperation(kind: .expense, day: today, amount: 100_000, note: "Такси"),
+            try MoneyOperation(kind: .expense, day: today, amount: 50_000, note: "Обед")
+        ]
+        let otherMonths = try (1...11).filter { $0 != 2 }.map { offset in
+            let month = try value(currentMonth.adding(-offset), "spending-map fixture month")
+            let amount = Int64(360_000 + (offset * 98_761) % 560_000)
+            return try MoneyOperation(kind: .expense, day: month.firstDay, amount: amount, note: "Оплата услуг")
+        }
+        try await replaceMoneyFixture(with: todayOperations + [first, twin, dayIncome, later, older, recent, income, recentIncome] + otherMonths)
+        let bytes = try Data(contentsOf: journal)
+        window.setContentSize(NSSize(width: 1120, height: 720))
+        try await press("desktop.money.chart.expenses")
+        try await press("desktop.money.period.sevenDays")
+        let scroll = try await moneySpendingScroll(in: window)
+        try scrollBrowser(scroll, toEnd: false)
+        let todayID = "\(prefix).day.\(spendingDayKey(today))"
+        let recentID = "\(prefix).day.\(spendingDayKey(recentDay))"
+        let olderID = "\(prefix).day.\(spendingDayKey(olderDay))"
+        let incomeID = "\(prefix).day.\(spendingDayKey(incomeDay))"
+        let locale = AppText.language.locale
+        try await expect("\(prefix).kind.expense", "expense")
+        try await captureMoneyAppearance("desktop-money-spending-week-initial", window: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile(todayID, expenses: 600_000)
+        try await expectSpendingTile(recentID, expenses: 300_000)
+        try await wait("weekly expenses omit out-of-period and income-only dates") {
+            self.controls.entries[olderID] == nil && self.controls.entries[incomeID] == nil
+        }
+        let todayFrame = try value(controls.frame(todayID), "today spending tile frame")
+        let recentFrame = try value(controls.frame(recentID), "recent spending tile frame")
+        let areaRatio = (todayFrame.width * todayFrame.height) / (recentFrame.width * recentFrame.height)
+        try require(abs(areaRatio - 2) < 0.12, "weekly tile areas do not reflect the 2:1 spending ratio: \(areaRatio)")
+        try await captureWindowThemes("desktop-money-spending-week-tiles", window: window)
+        try await cancelSpendingTilePress(todayID, in: window, capturePress: true)
+        try await expectSpendingTile(todayID, expenses: 600_000)
+        let weeklyOrigin = scroll.contentView.bounds.minY
+        try await selectSpendingKind(.income)
+        try await expectSpendingTile(incomeID, income: income.amount)
+        try await expectSpendingTile(recentID, income: recentIncome.amount)
+        try await wait("weekly income omits the expense-only day") { self.controls.entries[todayID] == nil }
+        let incomeFrame = try value(controls.frame(incomeID), "weekly income tile")
+        let recentIncomeFrame = try value(controls.frame(recentID), "second weekly income tile")
+        let incomeRatio = incomeFrame.width * incomeFrame.height / (recentIncomeFrame.width * recentIncomeFrame.height)
+        try require(abs(incomeRatio - 2) < 0.12, "weekly areas must compare the two income totals")
+        try require(abs(scroll.contentView.bounds.minY - weeklyOrigin) < 1, "switching map type moved the weekly chart")
+        try await clickMoneyControl(incomeID, in: window)
+        try await expectMoneyPickerDay(incomeDay, in: window, after: "income-only tile opens day")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expect("\(prefix).operation.\(income.id.uuidString)", "+" + MoneyAmount.format(income.amount, locale: locale))
+        try await clickMoneyControl("\(prefix).back", in: window)
+        try await selectSpendingKind(.expense)
+        try scrollBrowser(scroll, toEnd: false)
+        try await clickMoneyControl("desktop.money.chart.day.\(MoneyChartPoint.key(recentDay))", in: window)
+        try await expectMoneyPickerDay(recentDay, in: window, after: "weekly chart selection")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expect("\(prefix).operation.\(recent.id.uuidString)", MoneyAmount.format(-recent.amount, locale: locale))
+        let emptyDay = try value(MoneyLedger.adjacentDay(today, by: -3), "empty date on the weekly chart")
+        try await verifySpendingDayScroll(scroll, in: window, filled: recentDay, empty: emptyDay)
+
+        try scrollBrowser(scroll, toEnd: false)
+        try await press("desktop.money.period.thirtyDays")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile(olderID, expenses: older.amount)
+        try await selectSpendingKind(.income)
+        try await expectSpendingTile(incomeID, income: income.amount)
+        try await wait("30-day income excludes the expense-only date") { self.controls.entries[olderID] == nil }
+        try await selectSpendingKind(.expense)
+        try scrollBrowser(scroll, toEnd: false)
+        try await press("desktop.money.period.twelveMonths")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        let monthID = "\(prefix).month.\(String(format: "%04d-%02d", earlierMonth.year, earlierMonth.month))"
+        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await captureMoneyAppearance("desktop-money-spending-year", window: window)
+        try await selectSpendingKind(.income)
+        try await expectSpendingTile(monthID, income: dayIncome.amount)
+        try await captureMoneyAppearance("desktop-money-spending-year-income", window: window)
+        try await selectSpendingKind(.expense)
+        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await cancelSpendingTilePress(monthID, in: window)
+        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await clickMoneyControl(monthID, in: window)
+        let dayID = "\(prefix).day.\(spendingDayKey(earlierDay))"
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile(dayID, expenses: 170_100)
+        try await cancelSpendingTilePress(dayID, in: window)
+        try await expectMoneyPickerDay(laterDay, in: window, after: "spending tile opens month")
+        let root = try value(window.contentView, "Money content before spending day click")
+        let picker = try value(copyDatePicker(in: root), "Money date field before spending day click")
+        try require(window.makeFirstResponder(picker), "the Money date field did not accept focus")
+        try await wait("the native Money date field is focused before the tile click") {
+            self.moneyDateFieldHasFocus(picker, in: window)
+        }
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl(dayID, in: window)
+        try await expectMoneyPickerDay(earlierDay, in: window, after: "spending tile opens day")
+        try await wait("one tile click opens the selected day and leaves native date editing") {
+            guard let activePicker = self.copyDatePicker(in: root) else { return false }
+            return !self.moneyDateFieldHasFocus(activePicker, in: window)
+        }
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await verifySpendingOperationTiles([first, twin, dayIncome], scroll: scroll, in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl("\(prefix).back", in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile(dayID, expenses: 170_100)
+        try await clickMoneyControl("\(prefix).back", in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile(monthID, expenses: 590_100)
+
+        try scrollBrowser(scroll, toEnd: false)
+        try await press("desktop.money.period.today")
+        let todayOperation = try value(todayOperations.first, "the largest expense today")
+        let todayOperationID = "\(prefix).operation.\(todayOperation.id.uuidString)"
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expect(todayOperationID, MoneyAmount.format(-todayOperation.amount, locale: locale))
+        let afterBrowsing = try Data(contentsOf: journal)
+        try require(bytes == afterBrowsing, "browsing the spending tiles rewrote the journal")
+
+        let todayIncome = try MoneyOperation(kind: .income, day: today, amount: 96_500, note: "Возврат")
+        try await replaceMoneyFixture(with: [todayIncome])
+        try await revealMoneySpendingTiles(moneySpendingScroll(in: window), in: window)
+        try await wait("a day with income only shows the expenses empty state") {
+            self.controls.frame("\(prefix).empty") != nil && self.controls.ids(withPrefix: "\(prefix).operation.").isEmpty
+        }
+        try await selectSpendingKind(.income)
+        try await expect("\(prefix).operation.\(todayIncome.id.uuidString)", "+" + MoneyAmount.format(todayIncome.amount, locale: locale))
+        try await replaceMoneyFixture(with: [])
+        try await wait("empty Today leaves the section mounted without operation tiles") {
+            self.controls.frame("\(prefix).tiles") != nil
+                && self.controls.ids(withPrefix: "\(prefix).operation.").isEmpty
+        }
+        try await revealMoneySpendingTiles(moneySpendingScroll(in: window), in: window)
+        try capture("desktop-money-spending-empty", window: window)
+        try await selectSpendingKind(.expense)
+        try await verifyExpandedSpendingScroll(in: window, expense: recent, empty: emptyDay)
+        try await verifyNarrowSpendingTile(in: window, today: today)
+        try await replaceMoneyFixture(with: original)
+        try await selectSpendingKind(.expense)
+        try await press("desktop.money.period.sevenDays")
+        try await scrollBrowser(moneySpendingScroll(in: window), toEnd: false)
+        passed.append("Chart and tile selection show the same day, including income-only and empty dates, without changing journal bytes")
+        passed.append("Expenses and income size their tiles independently across all periods and preserve the selected day")
+    }
+
+    private func verifySpendingDayScroll(_ scroll: NSScrollView, in window: NSWindow, filled: Day, empty: Day) async throws {
+        let clip = scroll.contentView
+        let document = try value(scroll.documentView, "scrollable Money document")
+        let origin = clip.bounds.minY
+        let top = document.isFlipped ? 0 : max(0, document.bounds.height - clip.bounds.height)
+        try require(abs(origin - top) > 40, "fixture must start scrolled down before choosing another date")
+
+        for day in [empty, filled, empty, filled] {
+            let id = "desktop.money.chart.day.\(MoneyChartPoint.key(day))"
+            let column = try value(controls.inputFrame(id, in: window), "weekly chart column")
+            let clipFrame = clip.convert(clip.bounds, to: nil)
+            let viewport = CGRect(x: clipFrame.minX, y: window.frame.height - clipFrame.maxY,
+                                  width: clipFrame.width, height: clipFrame.height)
+            let visible = column.intersection(viewport)
+            try require(visible.width > 10 && visible.height > 10, "chart column must be clickable without scrolling up")
+            let click = CGPoint(x: visible.midX, y: visible.midY)
+            try postReorderMouse(.leftMouseDown, at: click, in: window)
+            try postReorderMouse(.leftMouseUp, at: click, in: window)
+            let expected = MoneyOperationPresentation.date(day, locale: AppText.language.locale)
+            try await waitForStableSpendingScroll(clip, from: origin) {
+                let isEmpty = self.controls.frame("desktop.money.spending.empty") != nil
+                return self.controls.value("desktop.money.spending.date") == expected && isEmpty == (day == empty)
+            }
+            try await expectMoneyPickerDay(day, in: window, after: "clicking a date on the already-scrolled chart")
+        }
+        passed.append("Alternating populated and empty dates from the visible scrolled chart preserves its viewport")
+    }
+
+    private func verifyExpandedSpendingScroll(in window: NSWindow, expense: MoneyOperation, empty: Day) async throws {
+        let pennies = try (1...80).map {
+            try MoneyOperation(kind: .expense, day: expense.day, amount: Int64($0), note: "Мелкий расход")
+        }
+        let scroll = try await openSpendingDisclosureFixture(in: window, expense: expense, pennies: pennies)
+        let clip = scroll.contentView
+        let document = try value(scroll.documentView, "day map document")
+        let collapsedHeight = document.bounds.height
+        let collapsedOrigin = clip.bounds.minY
+        try await expandSpendingDisclosure()
+        try await wait("expanding the disclosure adds scrollable height") {
+            document.bounds.height > collapsedHeight + 32
+        }
+        let beyondCollapsedEnd = collapsedOrigin + (document.isFlipped ? 24 : -24)
+        clip.scroll(to: CGPoint(x: clip.bounds.minX, y: beyondCollapsedEnd))
+        scroll.reflectScrolledClipView(clip)
+        try require(abs(clip.bounds.minY - collapsedOrigin) > 20,
+                    "expanded case must be scrolled beyond the collapsed content")
+        try await verifySpendingDayScroll(scroll, in: window, filled: expense.day, empty: empty)
+        passed.append("Date selection preserves scroll position with the smaller amounts disclosure open")
+
+        let lastRow = try value(pennies.first, "smallest transaction at the end of the disclosure")
+        let lastRowID = "desktop.money.spending.operation.\(lastRow.id.uuidString)"
+        try await wait("the end of the long list is visible below the collapsed range") {
+            try? self.scrollBrowser(scroll, toEnd: true)
+            guard let row = self.controls.inputFrame(lastRowID, in: window) else { return false }
+            return document.bounds.height > collapsedHeight + clip.bounds.height
+                && self.moneyViewport(clip, in: window).contains(row)
+        }
+        let bottom = clip.bounds.minY
+        let collapseID = "desktop.money.spending.small.collapse"
+        try await press("desktop.money.day.previous")
+        try await waitForStableSpendingScroll(clip, from: bottom) {
+            guard let button = self.controls.inputFrame(collapseID, in: window) else { return false }
+            return self.moneyViewport(clip, in: window).contains(button)
+        }
+        try await expectMoneyPickerDay(empty, in: window, after: "leaving a long open smaller amounts list")
+        try capture("desktop-money-spending-empty-from-end", window: window)
+        try await press("desktop.money.day.next")
+        try await waitForStableSpendingScroll(clip, from: bottom) {
+            self.controls.frame(collapseID) == nil && self.controls.value("desktop.money.spending.small") == "expanded"
+                && self.controls.frame("desktop.money.spending.empty") == nil
+        }
+        try await expectMoneyPickerDay(expense.day, in: window, after: "returning to the long open smaller amounts list")
+        try await press("desktop.money.day.previous")
+        try await press(collapseID)
+        try await wait("explicitly collapsing restores the normal empty map") {
+            guard let empty = self.controls.inputFrame("desktop.money.spending.empty", in: window) else { return false }
+            return self.moneyViewport(clip, in: window).contains(empty) && abs(document.bounds.height - collapsedHeight) < 2
+        }
+        passed.append("At the end of a long disclosure, an empty day stays readable and offers an explicit collapse")
+    }
+
+    private func openSpendingDisclosureFixture(
+        in window: NSWindow, expense: MoneyOperation, pennies: [MoneyOperation]
+    ) async throws -> NSScrollView {
+        let operations = [expense] + pennies
+        try await replaceMoneyFixture(with: operations)
+        try await press("desktop.money.period.sevenDays")
+        try await scrollBrowser(moneySpendingScroll(in: window), toEnd: false)
+        try await clickMoneyControl("desktop.money.chart.day.\(MoneyChartPoint.key(expense.day))", in: window)
+        let locale = AppText.language.locale
+        try await expectMoneyPickerDay(expense.day, in: window, after: "opening the day for the disclosure fixture")
+        try await expect("desktop.money.day.spent", MoneyAmount.format(MoneyTotals(operations).expenses, locale: locale))
+        try await expect("desktop.money.spending.date", MoneyOperationPresentation.date(expense.day, locale: locale))
+        try await expectSpendingTile("desktop.money.spending.operation.\(expense.id.uuidString)", expenses: expense.amount)
+        try await expect("desktop.money.spending.small", "collapsed")
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        return scroll
+    }
+
+    private func waitForStableSpendingScroll(_ clip: NSClipView, from origin: CGFloat, ready: () -> Bool) async throws {
+        let deadline = ProcessInfo.processInfo.systemUptime + 6
+        var stableSince: TimeInterval?
+        while ProcessInfo.processInfo.systemUptime < deadline {
+            let now = ProcessInfo.processInfo.systemUptime
+            try require(abs(clip.bounds.minY - origin) < 1,
+                        "date selection moved the scroll position from \(origin) to \(clip.bounds.minY)")
+            if ready() {
+                if let stableSince, now - stableSince >= 0.3 { return }
+                stableSince = stableSince ?? now
+            } else {
+                stableSince = nil
+            }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        throw Failure("timeout: the spending map did not settle at the original scroll position")
+    }
+
+    private func verifyNarrowSpendingTile(in window: NSWindow, today: Day) async throws {
+        let previous = try value(MoneyLedger.adjacentDay(today, by: -1), "narrow spending tile date")
+        let income = try MoneyOperation(kind: .income, day: previous, amount: 60_000, note: "Возврат")
+        let largerIncome = try MoneyOperation(kind: .income, day: today, amount: 940_000, note: "Поступление")
+        try await replaceMoneyFixture(with: [income, largerIncome])
+        try await selectSpendingKind(.income)
+        try await press("desktop.money.period.sevenDays")
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        let id = "desktop.money.spending.day.\(spendingDayKey(previous))"
+        try await expectSpendingTile(id, income: income.amount)
+        let tile = try value(controls.frame(id), "narrow tile frame")
+        try require(tile.width < 58, "fixture must exercise a clickable tile without enough room for its amount")
+        try await expandSpendingDisclosure()
+        try await expectSpendingTile(id + ".amounts", income: income.amount)
+        try capture("desktop-money-spending-narrow-amounts", window: window)
+        try await clickMoneyControl(id, in: window)
+        try await expectMoneyPickerDay(previous, in: window, after: "clicking the narrow tile")
+        passed.append("A clickable narrow tile also shows its exact amount in the smaller-amounts disclosure")
+    }
+
+    private func expandSpendingDisclosure() async throws {
+        let disclosureID = "desktop.money.spending.small"
+        // Prepare the expanded layout; pointer activation is checked separately in the packaged app.
+        if controls.value(disclosureID) != "expanded" { try await press(disclosureID) }
+        try await expect(disclosureID, "expanded")
+    }
+
+    private func moneyViewport(_ clip: NSClipView, in window: NSWindow) -> CGRect {
+        let frame = clip.convert(clip.bounds, to: nil)
+        return CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
+    }
+
+    private func expectSpendingTile(_ id: String, expenses: Int64 = 0, income: Int64 = 0) async throws {
+        let locale = AppText.language.locale
+        let signed = income > 0 ? "+" + MoneyAmount.format(income, locale: locale) : MoneyAmount.format(-expenses, locale: locale)
+        try await expect(id, signed)
+    }
+
+    private func selectSpendingKind(_ kind: MoneyOperation.Kind) async throws {
+        try await press("desktop.money.spending.kind.\(kind.rawValue)")
+        try await expect("desktop.money.spending.kind.expense", kind.rawValue)
+    }
+
+    private func verifySpendingOperationTiles(
+        _ operations: [MoneyOperation], scroll: NSScrollView, in window: NSWindow
+    ) async throws {
+        let prefix = "desktop.money.spending"
+        let locale = AppText.language.locale
+        for operation in operations where operation.kind == .expense {
+            try await expect("\(prefix).operation.\(operation.id.uuidString)", MoneyOperationPresentation.signedAmount(operation, locale: locale))
+        }
+        let root = try value(window.contentView, "desktop content at the operation level")
+        let size = root.bounds.size
+        defer { window.setContentSize(size) }
+        let minimum = DesktopWindowController.minimumContentSize
+        window.setContentSize(minimum)
+        try await wait("spending tiles reach the desktop minimum size") { root.bounds.size == minimum }
+        try await revealMoneySpendingTiles(scroll, in: window)
+        let operation = try value(operations.first, "operation in the day map")
+        try await clickMoneyControl("\(prefix).operation.\(operation.id.uuidString)", in: window)
+        try await expectMoneyPickerDay(operation.day, in: window, after: "clicking a read-only operation tile")
+        try await captureMoneyAppearance("desktop-money-spending-operation-minimum", window: window)
+        let origin = scroll.contentView.bounds.minY
+        try await selectSpendingKind(.income)
+        let incoming = try value(operations.first { $0.kind == .income }, "income on the selected day")
+        try await expect("\(prefix).operation.\(incoming.id.uuidString)", MoneyOperationPresentation.signedAmount(incoming, locale: locale))
+        try await wait("the income view hides the expense tile and retains the journal row") {
+            self.controls.entries["\(prefix).operation.\(operation.id.uuidString)"] == nil &&
+                self.controls.frame("desktop.money.edit.\(operation.id.uuidString)") != nil
+        }
+        try await expectMoneyPickerDay(operation.day, in: window, after: "switching the day map to income")
+        try require(abs(scroll.contentView.bounds.minY - origin) < 1, "switching map type moved the day chart")
+        try await selectSpendingKind(.expense)
+        passed.append("Releasing a month or day tile outside cancels navigation; operation tiles show signed amounts without selecting a row")
+    }
+
+    private func cancelSpendingTilePress(_ id: String, in window: NSWindow, capturePress: Bool = false) async throws {
+        let frame = try value(controls.inputFrame(id, in: window), "spending tile before pressing")
+        let inside = CGPoint(x: frame.midX, y: frame.midY)
+        let outside = CGPoint(x: frame.minX - 11, y: frame.midY)
+        if capturePress {
+            accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
+        }
+        defer {
+            if capturePress {
+                accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
+            }
+        }
+        if capturePress { try capture("desktop-money-spending-press-initial", window: window) }
+        try postReorderMouse(.leftMouseDown, at: inside, in: window)
+        try await Task.sleep(nanoseconds: capturePress ? 150_000_000 : 75_000_000)
+        if capturePress { try capture("desktop-money-spending-press-held", window: window) }
+        try postReorderMouse(.leftMouseDragged, at: outside, in: window)
+        try await Task.sleep(nanoseconds: capturePress ? 150_000_000 : 75_000_000)
+        try postReorderMouse(.leftMouseUp, at: outside, in: window)
+        try await Task.sleep(nanoseconds: capturePress ? 150_000_000 : 75_000_000)
+        if capturePress { try capture("desktop-money-spending-press-canceled", window: window) }
+    }
+
+    private func spendingDayKey(_ day: Day) -> String {
+        String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+    }
+
+    private func moneySpendingScroll(in window: NSWindow) async throws -> NSScrollView {
+        let root = try value(window.contentView, "Money window content")
+        func matches() -> NSScrollView? {
+            guard let overview = controls.inputFrame("desktop.money.overview", in: window) else { return nil }
+            return nativeViews(NSScrollView.self, in: root).first { scroll in
+                let frame = scroll.convert(scroll.bounds, to: nil)
+                return abs(frame.midX - overview.midX) < 2 && abs(frame.width - overview.width) < 20
+            }
+        }
+        try await wait("the Money overview mounts its native scroll view") { matches() != nil }
+        return try value(matches(), "Money overview native scroll view")
+    }
+
+    private func revealMoneySpendingTiles(_ scroll: NSScrollView, in window: NSWindow) async throws {
+        try scrollBrowser(scroll, toEnd: true)
+        try await wait("spending tiles are fully inside the native Money overview viewport") {
+            guard let grid = self.controls.inputFrame("desktop.money.spending.tiles", in: window) else { return false }
+            let clip = scroll.contentView.convert(scroll.contentView.bounds, to: nil)
+            let viewport = CGRect(x: clip.minX, y: window.frame.height - clip.maxY, width: clip.width, height: clip.height)
+            if viewport.insetBy(dx: -1, dy: -1).contains(grid) { return true }
+            try? self.scrollBrowser(scroll, toEnd: true)
+            return false
+        }
     }
 
     private func verifyMoneySearch(in desktop: NSWindow, today: Day) async throws {

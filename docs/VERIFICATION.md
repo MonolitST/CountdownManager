@@ -822,6 +822,31 @@ totals, counts and a compact card. The day inspector retains the editable list t
 operation. Capture the compact chart at standard and minimum window sizes.
 The longer income and expenses periods check both rows and
 their exact selected amounts across daily and monthly views, including the annual drill-down.
+The desktop transaction map in the Money smoke checks the four periods, both directions,
+independent area proportions, exact totals for mixed dates, first-click handoff from the date field, month and day
+drill-down, read-only operation tiles, return navigation, the minimum window, an empty
+scope and untouched journal bytes. Check the full window before scrolling and after opening
+a day. The deterministic geometry checks include heavily skewed and dense amounts.
+Run only these scenarios on an existing native package through LaunchServices with
+`--ui-smoke-desktop --ui-smoke-money-map` and a fresh, empty, marked smoke home.
+With the Money overview already scrolled down and the chart still visible, alternate actual
+chart clicks between a populated and an empty day. The map must show each day without moving
+the chart or resetting the overview's scroll position. Check both directions during relayout,
+including a dense day with «Мелкие суммы» collapsed and expanded.
+At the end of a long expanded list, switch days via the inspector arrows. For an empty day,
+the stationary left viewport shows the empty message and an explicit collapse action.
+Returning to the populated day restores the list at that offset. Collapsing explicitly removes
+the reserved space and leaves the empty map in view.
+Switch between expenses and income on a scrolled map and in day details. Verify that the same
+day stays selected and that only the map's signed amounts, tile areas and colors change.
+Drag a pressed date tile outside its hit area and release. Compare the resting, held and canceled
+captures for the 99% press state, preserved date and absence of pointer-induced focus decoration.
+Inspect signed labels, color sections and focus using the standard and
+increased-contrast Light and Dark captures. For a palette override, use an isolated config
+and check the desktop binding in both appearances.
+In the isolated desktop preview, use Tab and Space to open a month and a day and use Return on
+the back control. Focus moves to the map's return action after drill-down and back to a visible
+tile on return. Open the smaller amounts disclosure to inspect signed values and thin date targets.
 The History scenario selects months from both lines, verifies exact monthly and daily totals,
 and checks 3-month, 6-month and all-history ranges. It checks empty and current months, returns
 from Help, and verifies the day anchor when switching charts. It uses plot clicks and both arrow
@@ -846,7 +871,9 @@ The external historical handoff test checks that a dated request clears prior se
 requested day, and that the mini-panel continues to show its usual daily list.
 
 The Money XCUITests exercise ordinary keyboard and pointer input, persistent edits and the
-system Save panel. The chart scenario edits the native date segment before the first plot click
+system Save panel. The transaction-map scenario scrolls the overview, opens a month and day,
+checks independent totals on a mixed date and restores the current day after clearing search. The chart
+scenario edits the native date segment before the first plot click
 and again after returning from the selected point. The first-click regression repeats day editing
 and confirms a single click changes the day and subsequent arrow input leaves that day intact.
 The History scenario switches both chart modes and ranges during search, then checks that clearing

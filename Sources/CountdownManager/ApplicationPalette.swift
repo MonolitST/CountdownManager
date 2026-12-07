@@ -49,6 +49,52 @@ package enum PaletteAppearance: String, CaseIterable, Sendable {
     }
 }
 
+package enum MoneySpendingTileTone: String, CaseIterable, Sendable {
+    case clay, terracotta, brick
+    case sage = "income_sage"
+    case fern = "income_fern"
+    case pine = "income_pine"
+
+    fileprivate var paintKey: String { "money.spending_tiles." + rawValue }
+
+    fileprivate func standard(_ appearance: PaletteAppearance) -> Color {
+        let rgb: UInt32
+        switch (self, appearance) {
+        case (.clay, .light): rgb = 0xEDC29C
+        case (.terracotta, .light): rgb = 0xE8A082
+        case (.brick, .light): rgb = 0xD58B7D
+        case (.clay, .dark): rgb = 0x8B5739
+        case (.terracotta, .dark): rgb = 0xA14E3D
+        case (.brick, .dark): rgb = 0x77382F
+        case (.clay, .lightContrast): rgb = 0xF5D5B5
+        case (.terracotta, .lightContrast): rgb = 0xF1B6A0
+        case (.brick, .lightContrast): rgb = 0xE4A396
+        case (.clay, .darkContrast): rgb = 0x78472D
+        case (.terracotta, .darkContrast): rgb = 0x84392E
+        case (.brick, .darkContrast): rgb = 0x65271F
+        case (.sage, .light): rgb = 0xAFD3AF
+        case (.fern, .light): rgb = 0x99C6A7
+        case (.pine, .light): rgb = 0x87B899
+        case (.sage, .dark): rgb = 0x3D674B
+        case (.fern, .dark): rgb = 0x345C50
+        case (.pine, .dark): rgb = 0x2C5641
+        case (.sage, .lightContrast): rgb = 0xC9E5BF
+        case (.fern, .lightContrast): rgb = 0xB6DEC5
+        case (.pine, .lightContrast): rgb = 0xA7D5B9
+        case (.sage, .darkContrast): rgb = 0x31583D
+        case (.fern, .darkContrast): rgb = 0x294E42
+        case (.pine, .darkContrast): rgb = 0x224534
+        }
+        return spendingTileColor(rgb)
+    }
+}
+
+private func spendingTileColor(_ rgb: UInt32) -> Color {
+    Color(red: Double((rgb >> 16) & 0xff) / 255,
+          green: Double((rgb >> 8) & 0xff) / 255,
+          blue: Double(rgb & 0xff) / 255)
+}
+
 private enum PaletteRole: String, CaseIterable, Sendable {
     case canvas = "window_background"
     case surface = "card_background"
@@ -248,7 +294,7 @@ private struct PaletteInput {
 }
 
 private enum PaletteComponents {
-    static let paints: Set<String> = [
+    static let paints = Set([
         "accent_fill", "accent_outline",
         "buttons.primary.background", "buttons.primary.text", "buttons.secondary.tint",
         "buttons.toolbar.text", "buttons.selected_segment.tint", "buttons.favorite_selected.icon",
@@ -266,8 +312,10 @@ private enum PaletteComponents {
         "material_error.color", "note_editor.background", "note_editor.text", "note_editor.placeholder",
         "attachment_thumbnail.fallback_icon", "attachment_thumbnail.background", "text_attachment_reader.text",
         "text_attachment_reader.search_match", "attachment_pdf.background", "emoji.page_selected", "emoji.page_unselected",
-        "money.history_chart.range_selected_background", "money.history_chart.range_selected_text"
-    ]
+        "money.history_chart.range_selected_background", "money.history_chart.range_selected_text",
+        "money.spending_tiles.text",
+        "money.spending_tiles.selection_outline" // Accepted for profiles from the earlier preview.
+    ]).union(MoneySpendingTileTone.allCases.map(\.paintKey))
     static let opacities: Set<String> = [
         "money.today_chart.hover_fill_opacity", "money.today_chart.focus_fill_opacity",
         "money.history_chart.guide_opacity", "money.balance_button.disabled_opacity",
@@ -565,6 +613,26 @@ package struct WindowPalette: Sendable {
               fallback: error(for: scheme, highContrast: highContrast))
             .opacity(opacity("material_error.border_opacity", for: scheme, highContrast: highContrast, fallback: 0.45))
     }
+}
+
+extension WindowPalette {
+    package func spendingTileFill(_ tone: MoneySpendingTileTone, for scheme: ColorScheme, highContrast: Bool) -> Color {
+        color(tone.paintKey, for: scheme, highContrast: highContrast,
+              fallback: tone.standard(PaletteAppearance(scheme, highContrast: highContrast)))
+    }
+
+    package func spendingTileInk(for scheme: ColorScheme, highContrast: Bool) -> Color {
+        let rgb: UInt32
+        switch PaletteAppearance(scheme, highContrast: highContrast) {
+        case .light: rgb = 0x362118
+        case .dark: rgb = 0xFFF4ED
+        case .lightContrast: rgb = 0x24140E
+        case .darkContrast: rgb = 0xFFFFFF
+        }
+        return color("money.spending_tiles.text", for: scheme, highContrast: highContrast,
+                     fallback: spendingTileColor(rgb))
+    }
+
 }
 
 private struct CountdownWindowPaletteKey: EnvironmentKey {

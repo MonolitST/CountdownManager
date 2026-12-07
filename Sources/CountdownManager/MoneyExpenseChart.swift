@@ -68,6 +68,7 @@ struct MoneyExpenseChart: View {
     let back: () -> Void
 
     @FocusState private var focused: String?
+    @State private var restorePlotFocus = false
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -111,8 +112,8 @@ struct MoneyExpenseChart: View {
                 .allowsHitTesting(false)
         }
         .onChange(of: expandedMonth) { _ in
-            // A keyboard drill-down or return keeps a sensible point as the next action.
-            guard DeletionConfirmationFocus.keyboardEventIsCurrent || focused != nil else { return }
+            guard restorePlotFocus else { return }
+            restorePlotFocus = false
             focused = points.first(where: isSelected)?.id ?? points.last?.id
         }
     }
@@ -139,7 +140,10 @@ struct MoneyExpenseChart: View {
             }
             Spacer(minLength: 0)
             if expandedMonth != nil {
-                Button(action: back) {
+                Button {
+                    restorePlotFocus = DeletionConfirmationFocus.keyboardEventIsCurrent || focused != nil
+                    back()
+                } label: {
                     Label(AppText.string("money.backToMonths"), systemImage: "chevron.left")
                 }
                 .buttonStyle(.borderless)
@@ -195,6 +199,7 @@ struct MoneyExpenseChart: View {
         let index = Int(x / pitch)
         guard points.indices.contains(index), x - CGFloat(index) * pitch < pitch - columnSpacing else { return }
         let point = points[index]
+        restorePlotFocus = isMonthly
         select(point)
         focused = point.id
     }
@@ -259,7 +264,10 @@ struct MoneyExpenseChart: View {
         let spent = MoneyAmount.format(point.expenses, locale: locale)
         let received = MoneyAmount.format(point.income, locale: locale)
         let summary = AppText.string("money.chart.amounts", spent, received)
-        return Button { select(point) } label: {
+        return Button {
+            if isMonthly { restorePlotFocus = DeletionConfirmationFocus.keyboardEventIsCurrent || focused == point.id }
+            select(point)
+        } label: {
             VStack(spacing: 0) {
                 ForEach(lanes) { lane in
                     if lane.lane != .expenses { Color.clear.frame(height: spaceBeforePlot(lane.lane)) }

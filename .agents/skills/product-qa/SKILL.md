@@ -134,6 +134,14 @@ executing a raw Cocoa executable is not equivalent evidence for status-item/pane
 
 When a changed flow includes asynchronous saves, pending controls, or redraws, observe representative actions during the transition as well as after completion. Include rapid repeated input when relevant. Look for brief flashes, unrelated controls dimming or disabling together, blank frames, layout jumps, and lost focus. A passing end-state assertion or settled screenshot cannot establish that a transition is visually stable.
 
+Treat an unexplained jump of visible content or scroll position as a potential defect.
+When an affected transition changes the height of scrollable content, start partway down
+and near the end. Switch between the relevant populated, empty, or collapsed states using
+the ordinary controls and repeat in reverse. Track a fixed visible landmark or the scroll
+offset during the transition and after it settles. Record unexpected movement as a finding
+even when the final content is correct. Separate movement the user explicitly requested
+from an unintended reset or abrupt repositioning.
+
 For a reported visual transient, inspect the supplied recording around the action frame by frame when available. Identify the affected region and timestamps, and distinguish unintended flashes from expected press feedback or modal dimming. Reproduce with isolated data; do not mutate the user's production data to investigate.
 
 Add focused regression coverage for the actual intermediate failure state. Prefer controlled asynchronous boundaries over timing-dependent sleeps. Pair state assertions with bounded render observation or a specific manual transition check when the driver cannot faithfully capture the effect; internal flags alone do not prove the absence of flicker. Preserve persistence, editor ownership, and rapid-input semantics rather than masking the symptom by removing safety guards or silently dropping input.

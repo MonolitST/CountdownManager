@@ -766,6 +766,10 @@ calendar month and generates the PDF for the explicit save destination.
 History derives read-only daily spending and income totals from the selected civil month and
 saved operations. The ledger accumulates by civil day before filling the chart's date range.
 The selected day remains available to the toolbar and the day inspector.
+The desktop transaction map reuses the cash-flow chart's period buckets and the inspector's day.
+`MoneySpendingTreemap` derives weighted rectangles and assigns adjacent tones. `MoneySpendingTiles`
+renders the desktop's selected transaction type and opens months or days through existing
+desktop selection. Individual operations are read-only tiles built from the same saved journal.
 A mini-panel handoff with a saved date opens the Income and expenses inspector on that day.
 Help and First Steps cover the inspector inside its existing split. The chart stays mounted and
 interactive, and the window retains the period and selection.

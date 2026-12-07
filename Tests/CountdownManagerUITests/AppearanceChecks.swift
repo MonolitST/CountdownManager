@@ -173,6 +173,70 @@ func testConfiguredWindowPalette() throws {
             precondition(error.localizedDescription.contains(":"), "Palette errors identify the failing key")
         }
     }
+
+    try testSpendingTilePalette()
+}
+
+@MainActor
+private func testSpendingTilePalette() throws {
+    let defaults: [String: ConfigurationValue] = [
+        "components": .mapping(["money": .mapping(["spending_tiles": .mapping([
+            "clay": .mapping([
+                "light": .string("#EEEEDD"), "dark": .string("#223344"),
+                "light_high_contrast": .string("#FFFFEE"), "dark_high_contrast": .string("#112233")
+            ]),
+            "terracotta": .string("#884444"),
+            "brick": .string("#773322"),
+            "income_sage": .mapping(["light": .string("#C1D9BA"), "dark": .string("#365D47")]),
+            "text": .string("#F0EEDD")
+        ])])])
+    ]
+    let palette = try ApplicationPalette.resolve([
+        "desktop": .mapping(["components": .mapping(["money": .mapping(["spending_tiles": .mapping([
+            "clay": .mapping(["dark": .string("#27596A")]),
+            "income_sage": .mapping(["dark": .string("#286053")]),
+            "selection_outline": .string("#DDCCBB"),
+            "text": .mapping(["dark": .string("#FBF8F0")])
+        ])])])])
+    ], defaults: defaults)
+
+    requireSwatch(palette.desktop.spendingTileFill(.clay, for: .dark, highContrast: false), 0x27596A)
+    requireSwatch(palette.mini.spendingTileFill(.clay, for: .dark, highContrast: false), 0x223344)
+    requireSwatch(palette.desktop.spendingTileFill(.clay, for: .light, highContrast: false), 0xEEEEDD)
+    requireSwatch(palette.desktop.spendingTileFill(.clay, for: .light, highContrast: true), 0xFFFFEE)
+    requireSwatch(palette.desktop.spendingTileFill(.clay, for: .dark, highContrast: true), 0x112233)
+    requireSwatch(palette.desktop.spendingTileFill(.terracotta, for: .dark, highContrast: false), 0x884444)
+    requireSwatch(palette.desktop.spendingTileFill(.brick, for: .dark, highContrast: false), 0x773322)
+    requireSwatch(palette.desktop.spendingTileInk(for: .dark, highContrast: false), 0xFBF8F0)
+    requireSwatch(palette.desktop.spendingTileInk(for: .light, highContrast: true), 0xF0EEDD)
+    requireSwatch(palette.desktop.spendingTileFill(.sage, for: .dark, highContrast: false), 0x286053)
+    requireSwatch(palette.desktop.spendingTileFill(.sage, for: .light, highContrast: false), 0xC1D9BA)
+    requireSwatch(palette.mini.spendingTileFill(.sage, for: .dark, highContrast: false), 0x365D47)
+
+    let shipped = ApplicationPalette.standard.desktop
+    requireSwatch(shipped.spendingTileFill(.clay, for: .light, highContrast: false), 0xEDC29C)
+    requireSwatch(shipped.spendingTileFill(.clay, for: .dark, highContrast: true), 0x78472D)
+    requireSwatch(shipped.spendingTileInk(for: .light, highContrast: true), 0x24140E)
+    requireSwatch(shipped.spendingTileFill(.fern, for: .light, highContrast: true), 0xB6DEC5)
+    requireSwatch(shipped.spendingTileFill(.pine, for: .dark, highContrast: true), 0x224534)
+
+    let earlierPreview = ApplicationConfiguration.parse(Data("""
+        palette:
+          desktop:
+            components:
+              money:
+                spending_tiles:
+                  selection_outline: "#DDCCBB"
+                  income_sage: "#426B4A"
+        """.utf8))
+    precondition(earlierPreview.issues.isEmpty)
+}
+
+@MainActor
+private func requireSwatch(_ color: Color, _ rgb: UInt32) {
+    requireChannels(color, expected: [Double((rgb >> 16) & 0xff) / 255,
+                                      Double((rgb >> 8) & 0xff) / 255,
+                                      Double(rgb & 0xff) / 255, 1])
 }
 
 @MainActor

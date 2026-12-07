@@ -647,6 +647,15 @@
 "money.selectDay" = "Choose a day to see transactions.";
 "money.selectMonth" = "Choose a month to see transactions by day.";
 "money.backToMonths" = "Back to months";
+"money.spending.byMonth" = "Transactions by month";
+"money.spending.byDay" = "Transactions by day";
+"money.spending.byOperation" = "Individual transactions";
+"money.spending.backToDays" = "Back to days";
+"money.spending.emptyExpenses" = "No expenses for these dates.";
+"money.spending.emptyIncome" = "No income for these dates.";
+"money.spending.smallTiles" = "Smaller amounts";
+"money.spending.collapseSmallTiles" = "Collapse smaller amounts";
+"money.spending.noSmallTiles" = "No smaller amounts for this selection.";
 "money.day" = "Day";
 "money.previousDay" = "Previous day";
 "money.nextDay" = "Next day";
