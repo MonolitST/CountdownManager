@@ -1,0 +1,43 @@
+{
+  "status": "published",
+  "version": "1.39.0",
+  "build": "73",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.39.0",
+  "publishedAtUTC": "2026-12-07T21:28:31Z",
+  "tag": "v1.39.0",
+  "tagObject": "6ecafd65c0b496eb579388847f04040270689e78",
+  "tagTarget": "8d4f93746b3f5374b200025d08b8b8f3e7192c8d",
+  "buildSourceCommit": "adc15b2f374693942e00901ee36b38d18bd66118",
+  "latestVerified": true,
+  "defaultBranchReadmeMatches": true,
+  "readmeImagesVerifiedSHA256": {
+    "desktop-money-spending-year-dark.png": "c9f8f65e9fc34dc351d68b9b930293a23b0c8c4e9647b1f40f8fe26d248f58ce",
+    "desktop-money-spending-operation-minimum-light.png": "5198812d1212e07a0f5feb232f9426a045990a156423bbd498a714b45ada819c"
+  },
+  "readmeImagesLoadedInBrowser": [
+    "desktop-money-spending-year-dark.png",
+    "desktop-money-spending-operation-minimum-light.png"
+  ],
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "1d0753418d9821c73fba1616c65d08a6de8ac2e5c456fd8604366646d2acf5f6",
+      "bytes": 147331
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "41aefde30481d8d04a5e7f8804d547c3e36e37831e8553b67db1a3885ac38809",
+      "bytes": 10286863
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "b0bd97fef6ce94890de8d43bdef6e9cd69171b0e1c4706c57c9dea38cf499c22",
+      "bytes": 3544
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "b0bd97fef6ce94890de8d43bdef6e9cd69171b0e1c4706c57c9dea38cf499c22",
+      "bytes": 3544
+    }
+  }
+}
