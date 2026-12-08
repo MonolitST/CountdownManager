@@ -302,7 +302,7 @@ struct MoneyDesktopView<Guidance: View>: View {
 
     private var currentDay: Day { min(selectedDay ?? today, today) }
     private var start: Day { period.firstDay(through: today) }
-    private var chartIsMonthly: Bool { period == .twelveMonths && chartMonth == nil }
+    private var chartIsMonthly: Bool { period.usesMonthlyBuckets && chartMonth == nil }
     private var journalNeedsAttention: Bool { store.isLoading || store.isUnavailable }
     private var segmentedPickerTint: Color {
         palette.selectedSegment(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
@@ -539,6 +539,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         .uiSmokeControl(id: "desktop.money.period.today", action: { changePeriod(.today) }, value: { period.rawValue })
         .uiSmokeControl(id: "desktop.money.period.sevenDays", action: { changePeriod(.sevenDays) })
         .uiSmokeControl(id: "desktop.money.period.thirtyDays", action: { changePeriod(.thirtyDays) })
+        .uiSmokeControl(id: "desktop.money.period.sixMonths", action: { changePeriod(.sixMonths) })
         .uiSmokeControl(id: "desktop.money.period.twelveMonths", action: { changePeriod(.twelveMonths) })
     }
 
@@ -547,6 +548,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         case .today: AppText.string("money.period.today")
         case .sevenDays: AppText.string("money.period.sevenDays")
         case .thirtyDays: AppText.string("money.period.thirtyDays")
+        case .sixMonths: AppText.string("money.period.sixMonths")
         case .twelveMonths: AppText.string("money.period.twelveMonths")
         }
     }

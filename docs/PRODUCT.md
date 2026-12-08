@@ -410,7 +410,7 @@ An accepted journal write finishes before Quit completes. A failed write leaves 
 so its error remains available.
 
 The desktop reports expenses, income and their difference for Today, the last 7 or 30 calendar
-days, or the last 12 calendar months including the current partial month. In **Today**, two
+days, or the last 6 or 12 calendar months including the current partial month. In **Today**, two
 horizontal bars show what was spent and what came in on one zero-based ruble scale. With up to
 12 operations that day, each saved operation has a directly visible signed amount and its label
 when present.
@@ -422,10 +422,10 @@ operation count for each type. The day inspector keeps the complete editable lis
 for days with 13 or more operations. A nonzero total that is smaller than one display pixel is
 represented by a thin mark.
 
-For 7 days, 30 days and 12 months, **Income and expenses** displays expense bars above income bars,
+For 7 days, 30 days, 6 months and 12 months, **Income and expenses** displays expense bars above income bars,
 sharing one date axis. Each row has its own ruble scale.
 Selecting a date highlights the same column in both rows and shows both amounts. Daily bars open
-the day's operations. Monthly bars open the month's daily chart and provide a return to the year.
+the day's operations. Monthly bars open the month's daily chart and provide a return to the selected period.
 Using the chart, period selector, or day arrows ends any active editing of the day field.
 The day field remains keyboard-editable when focused directly.
 Each row omits the bar when its amount is zero. A dot with a legend represents a small nonzero
@@ -436,7 +436,7 @@ Below both charts in **Income and expenses**, the transaction map defaults to te
 total for the selected type within the displayed map. Selecting a type affects only the map
 and preserves the current day, period, scroll position, and open drill-down. Signed amounts
 and accessibility values identify the type. The same period selector gives months for
-12 months, days for 7 or 30 days, and individual transactions for Today. Choosing a month opens
+6 or 12 months, days for 7 or 30 days, and individual transactions for Today. Choosing a month opens
 its daily chart and map. Choosing a day on the chart or map shows its transactions below and
 opens the same day in the inspector. An empty day shows its date and an empty map in the same
 canvas area, keeping the chart in place when switching between days. Individual

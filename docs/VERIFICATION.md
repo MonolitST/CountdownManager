@@ -820,9 +820,10 @@ at the desktop minimum size. The dense Today scenario crosses the 12-operation b
 directions, clears the prior chart selection, and exercises a 100-operation day with two exact
 totals, counts and a compact card. The day inspector retains the editable list through its last
 operation. Capture the compact chart at standard and minimum window sizes.
-The longer income and expenses periods check both rows and
-their exact selected amounts across daily and monthly views, including the annual drill-down.
-The desktop transaction map in the Money smoke checks the four periods, both directions,
+The longer income and expenses periods check both rows and their exact selected amounts across
+daily and monthly views. The six-month map scenario checks the calendar boundaries, both map
+modes, a month-to-operation drill-down, and return to the selected period.
+The desktop transaction map in the Money smoke checks all five periods, both directions,
 independent area proportions, exact totals for mixed dates, first-click handoff from the date field, month and day
 drill-down, read-only operation tiles, return navigation, the minimum window, an empty
 scope and untouched journal bytes. Check the full window before scrolling and after opening

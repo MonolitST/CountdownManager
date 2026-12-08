@@ -1404,6 +1404,7 @@ final class DesktopSmokeRuntime {
         try await expectSpendingTile(incomeID, income: income.amount)
         try await wait("30-day income excludes the expense-only date") { self.controls.entries[olderID] == nil }
         try await selectSpendingKind(.expense)
+        try await verifySixMonthSpendingMap(in: window, scroll: scroll, today: today, expense: first, income: dayIncome)
         try scrollBrowser(scroll, toEnd: false)
         try await press("desktop.money.period.twelveMonths")
         try await revealMoneySpendingTiles(scroll, in: window)
@@ -1478,7 +1479,56 @@ final class DesktopSmokeRuntime {
         try await press("desktop.money.period.sevenDays")
         try await scrollBrowser(moneySpendingScroll(in: window), toEnd: false)
         passed.append("Chart and tile selection show the same day, including income-only and empty dates, without changing journal bytes")
-        passed.append("Expenses and income size their tiles independently across all periods and preserve the selected day")
+        passed.append("The map filters expenses and income in all periods; tile areas follow the selected amounts in the weekly chart")
+    }
+
+    private func verifySixMonthSpendingMap(
+        in window: NSWindow, scroll: NSScrollView, today: Day, expense: MoneyOperation, income: MoneyOperation
+    ) async throws {
+        let month = MoneyMonth(expense.day)
+        let monthPrefix = "desktop.money.spending.month."
+        let monthID = monthPrefix + String(format: "%04d-%02d", month.year, month.month)
+        let expectedChartIDs = try (0...5).map { offset in
+            let included = try value(MoneyMonth(today).adding(-offset), "month in the six-month range")
+            return "desktop.money.chart.month.\(included.year)-\(included.month)"
+        }.sorted()
+        try scrollBrowser(scroll, toEnd: false)
+        try await press("desktop.money.period.sixMonths")
+        try await expect("desktop.money.period.today", MoneyPeriod.sixMonths.rawValue)
+        try await wait("six-month cash flow contains exactly the six most recent calendar months") {
+            self.controls.ids(withPrefix: "desktop.money.chart.month.") == expectedChartIDs
+                && self.controls.ids(withPrefix: monthPrefix).count == 6
+        }
+        let root = try value(window.contentView, "six-month desktop window")
+        let previous = root.bounds.size
+        let minimum = DesktopWindowController.minimumContentSize
+        window.setContentSize(minimum)
+        try await wait("six-month period is visible at minimum desktop width") {
+            root.bounds.size == minimum && self.controls.frame("desktop.money.period.sixMonths") != nil
+        }
+        try await captureMoneyAppearance("desktop-money-six-months-minimum", window: window)
+        window.setContentSize(previous)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await selectSpendingKind(.income)
+        try await expectSpendingTile(monthID, income: income.amount)
+        try await selectSpendingKind(.expense)
+        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await clickMoneyControl(monthID, in: window)
+        let dayID = "desktop.money.spending.day.\(spendingDayKey(expense.day))"
+        try await expectSpendingTile(dayID, expenses: 170_100)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl(dayID, in: window)
+        try await expectMoneyPickerDay(expense.day, in: window, after: "six-month day tile opens operations")
+        try await expectMoneyChartAmounts(expenses: 170_100, income: income.amount)
+        let operationID = "desktop.money.spending.operation.\(expense.id.uuidString)"
+        try await expectSpendingTile(operationID, expenses: expense.amount)
+        try await clickMoneyControl("desktop.money.spending.back", in: window)
+        try await expectSpendingTile(dayID, expenses: 170_100)
+        try await clickMoneyControl("desktop.money.spending.back", in: window)
+        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await expect("desktop.money.period.today", MoneyPeriod.sixMonths.rawValue)
+        passed.append("Six calendar months include the current month and return to the same range after drill-down")
     }
 
     private func verifySpendingDayScroll(_ scroll: NSScrollView, in window: NSWindow, filled: Day, empty: Day) async throws {
