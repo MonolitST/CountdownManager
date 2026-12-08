@@ -1,0 +1,7 @@
+DesktopSmoke
+✓ mode changes snap to complete rows and retain the same calendar, title, metadata and completion owners
+✓ ordinary native events have ordered monthly and weekly headings in both views; favorite remains separate
+✓ rapid alternating modes accept the final tap and Reduce Motion uses the same immediate layout switch
+✓ search no-results removes empty month headings and restoration preserves events, favorite and split position
+✓ forty additional events remain scrollable through the final month in grid/list, selectable at the end and retain favorite and divider
+PASS: 5/5

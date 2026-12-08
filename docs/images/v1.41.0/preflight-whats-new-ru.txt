@@ -1,0 +1,2 @@
+DesktopSmoke
+FAIL after 0 scenarios: mini floats over highlights

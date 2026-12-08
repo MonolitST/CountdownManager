@@ -17,12 +17,12 @@
 
 Недельные секции в «Событиях» и связанная подсветка плитки и строки «Мелкие суммы» в «Деньгах».
 
-<img src="docs/images/v1.40.1/weeks-and-money/desktop-events-weeks-grid.png" alt="Сетка событий с недельными секциями внутри месяцев" width="900">
-<img src="docs/images/v1.40.1/weeks-and-money/desktop-money-linked-small-amount.png" alt="Выделенная плитка поступления и соответствующая строка в списке «Мелкие суммы»" width="900">
+<img src="docs/images/v1.41.0/desktop-events-weeks-feed.png" alt="Лента событий с недельными секциями внутри месяцев" width="900">
+<img src="docs/images/v1.41.0/desktop-money-linked-small-amount.png" alt="Выделенная плитка поступления и соответствующая строка в списке «Мелкие суммы»" width="900">
 
-На снимках рабочая ветка после 1.40.1 с демонстрационными данными.
-[Недельные секции в ленте](docs/images/v1.40.1/weeks-and-money/desktop-events-weeks-feed.png) ·
-[Как получены снимки](docs/images/v1.40.1/weeks-and-money/PROVENANCE.md)
+На снимках 1.41.0 с демонстрационными данными.
+[Недельные секции в сетке](docs/images/v1.41.0/desktop-events-weeks-grid.png) ·
+[Как получены снимки](docs/images/v1.41.0/PROVENANCE.md)
 
 ## Установка и обновления
 
@@ -171,9 +171,6 @@
 до конца, сообщение о пустом дне и кнопка сворачивания остаются видны.
 Оттенки плиток и цвет текста можно задать в `palette.components.money.spending_tiles`
 локального `config.yaml`.
-
-[Годовая карта поступлений](docs/images/v1.40.1/desktop-money-spending-year-income-dark.png) ·
-[Пустой день после прокрутки длинного списка](docs/images/v1.40.1/desktop-money-spending-empty-from-end.png)
 
 В режиме **«История»** две линии показывают месячные расходы и поступления
 на одной шкале. Выберите последние 3 или 6 месяцев либо весь период. Каждую

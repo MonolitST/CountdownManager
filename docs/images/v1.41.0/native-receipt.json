@@ -1,0 +1,58 @@
+{
+  "status": "passed",
+  "version": "1.41.0",
+  "build": "76",
+  "executableSHA256": "f447f7a7d7666134eb374289981373c1405d4c699a2a502d5f66e8dd4eda90e4",
+  "archiveSHA256": "1063de54a2704a372b66c43435f563bdb07cdeec3864a0b58f779a4b9743ca0c",
+  "macOS": "27.2.1",
+  "profiles": "isolated synthetic",
+  "runs": {
+    "weeks-ru": {
+      "passed": 5,
+      "total": 5,
+      "result": "weeks-ru-smoke.txt"
+    },
+    "money-ru": {
+      "passed": 11,
+      "total": 11,
+      "result": "money-ru-smoke.txt"
+    },
+    "money-en": {
+      "passed": 11,
+      "total": 11,
+      "result": "money-en-smoke.txt"
+    },
+    "whats-new-ru": {
+      "passed": 1,
+      "total": 1,
+      "result": "whats-new-ru-smoke.txt"
+    },
+    "whats-new-en": {
+      "passed": 1,
+      "total": 1,
+      "result": "whats-new-en-smoke.txt"
+    }
+  },
+  "images": {
+    "desktop-events-weeks-grid.png": {
+      "scenario": "weeks-ru",
+      "sha256": "337c7afa5f5a83b893e686d83f60157125405e803fb3111270939ecd939b7084"
+    },
+    "desktop-events-weeks-feed.png": {
+      "scenario": "weeks-ru",
+      "sha256": "eef59d746e53eb4a5c4f425b7ee57984309a05e3296f474b48e1c8bd6226a208"
+    },
+    "desktop-money-linked-small-amount.png": {
+      "scenario": "money-ru",
+      "sha256": "38e39caa27325acf554bf384aa035973bbfb9e3d162d751b4da64283d3e04610"
+    },
+    "whats-new-ru-light.png": {
+      "scenario": "whats-new-ru",
+      "sha256": "dbf6a7e21e36b6ae7cb10cc2122b02b14a5df03125b63b36862cab10dd3b6bc5"
+    },
+    "whats-new-en-light.png": {
+      "scenario": "whats-new-en",
+      "sha256": "a3c102ab6ffc21a5de713d02b9194c5d7ca3fd291e36a3299b15c71a2c89b487"
+    }
+  }
+}
