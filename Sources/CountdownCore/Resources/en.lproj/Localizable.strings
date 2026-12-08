@@ -461,10 +461,8 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneySixMonthsHeading" = "Six months in Money";
-"whatsNew.moneySixMonthsText" = "Choose 6 months to compare expenses and income by month. The chart and map cover the current month through today and the five previous months.";
-"whatsNew.moneyDrillDownHeading" = "From months to individual transactions";
-"whatsNew.moneyDrillDownText" = "Select a month and then a day to open its transactions. Going back returns to the six-month period.";
+"whatsNew.moneySmallerAmountsHeading" = "Click anywhere on the Smaller amounts row";
+"whatsNew.moneySmallerAmountsText" = "Below the transaction map in Money, click anywhere on the Smaller amounts row to expand or collapse the list. The label, chevron, and space between them all respond.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

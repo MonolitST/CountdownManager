@@ -5,8 +5,8 @@
 локальные вложения доступны без интернета и учётной записи. Опциональный прогноз погоды
 требует сети.
 
-**1.40.0 · сборка 74 · Apple Silicon · macOS 13+.**
-[Заметки выпуска](docs/releases/v1.40.0-notes.md) · [Проверки выпуска](docs/releases/v1.40.0.md)
+**1.40.1 · сборка 75 · Apple Silicon · macOS 13+.**
+[Заметки выпуска](docs/releases/v1.40.1-notes.md) · [Проверки выпуска](docs/releases/v1.40.1.md)
 
 Язык по умолчанию — английский. Выберите **Settings → Language → Русский**,
 чтобы переключить интерфейс.
@@ -15,13 +15,13 @@
 
 ## Как выглядит приложение
 
-Полугодовой обзор и отдельные операции выбранного дня.
+Полугодовой обзор и строка «Мелкие суммы» под картой операций дня.
 
-<img src="docs/images/v1.40.0/desktop-money-six-months-minimum-dark.png" alt="Период «6 мес.» и график по месяцам в минимальном окне раздела «Деньги»" width="900">
-<img src="docs/images/v1.40.0/desktop-money-spending-operation-minimum-light.png" alt="Отдельные расходы выбранного дня и операции в правой панели" width="900">
+<img src="docs/images/v1.40.1/desktop-money-six-months-minimum-dark.png" alt="Период «6 мес.» и график по месяцам в минимальном окне раздела «Деньги»" width="900">
+<img src="docs/images/v1.40.1/desktop-money-spending-smaller-amounts-row-light.png" alt="Строка «Мелкие суммы» со стрелкой под картой операций дня" width="900">
 
 На снимках показаны демонстрационные данные из изолированного профиля.
-[Как получены снимки](docs/images/v1.40.0/PROVENANCE.md)
+[Как получены снимки](docs/images/v1.40.1/PROVENANCE.md)
 
 ## Установка и обновления
 
@@ -169,9 +169,8 @@
 Оттенки плиток и цвет текста можно задать в `palette.components.money.spending_tiles`
 локального `config.yaml`.
 
-[Годовая карта поступлений](docs/images/v1.40.0/desktop-money-spending-year-income-dark.png) ·
-[Пустой день после прокрутки длинного списка](docs/images/v1.40.0/desktop-money-spending-empty-from-end.png) ·
-[Строка «Мелкие суммы»](docs/images/v1.40.0/money-disclosure-hit-area/PROVENANCE.md)
+[Годовая карта поступлений](docs/images/v1.40.1/desktop-money-spending-year-income-dark.png) ·
+[Пустой день после прокрутки длинного списка](docs/images/v1.40.1/desktop-money-spending-empty-from-end.png)
 
 В режиме **«История»** две линии показывают месячные расходы и поступления
 на одной шкале. Выберите последние 3 или 6 месяцев либо весь период. Каждую

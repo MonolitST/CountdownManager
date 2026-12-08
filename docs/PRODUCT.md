@@ -37,8 +37,8 @@ Native system controls and the content of attached files retain their own render
 
 ## What's new
 
-Release 1.40.0 uses the read-only `What’s New` / `Что нового` screen to describe
-the six-month Money overview and navigation from a month to its transactions.
+Release 1.40.1 uses the read-only `What’s New` / `Что нового` screen to describe
+the full-row click target for the smaller amounts list in Money.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
