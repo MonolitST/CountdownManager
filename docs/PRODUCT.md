@@ -37,8 +37,8 @@ Native system controls and the content of attached files retain their own render
 
 ## What's new
 
-Release 1.40.1 uses the read-only `What’s New` / `Что нового` screen to describe
-the full-row click target for the smaller amounts list in Money.
+Release 1.41.0 uses the read-only `What’s New` / `Что нового` screen to describe
+desktop week sections, immediate grid/feed switching, and linked highlights for smaller amounts in Money.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
@@ -223,15 +223,17 @@ fragments and color highlighting. Search itself changes no saved event content.
 There is no separate favorite-only filter: only one event can be
 favorite, and both views already show the same featured favorite card above ordinary events;
 the nearest event never substitutes for an absent favorite. Ordinary events follow stable date
-order, preserving existing order for equal dates, grouped under month-and-year headings in both
-views. Retained past ordinary events follow all future sections in one final `Прошедшие` section,
+order, preserving existing order for equal dates. In both desktop views, month-and-year headings
+contain groups for Monday–Sunday weeks. Each group shows the localized date range of its week.
+Only weeks with events in that month appear, and each event belongs to its own calendar month
+when a week crosses a month or year boundary. Retained past ordinary events follow all future
+sections in one final `Прошедшие` section,
 most recent first and stable for equal dates. A retained past favorite remains above all groups and
-is not duplicated in `Прошедшие`. The mini-panel uses the same favorite/future/past order without month or past section headings. Empty months are omitted; a favorite is not duplicated inside its month. Switching views
-reflows the same event identities in a short, approximately 0.15-second non-spring animation;
-the calendar, title and metadata retain their visual identities instead of instantly replacing
-one card composition with another. Month headings and cards move in the same layout transaction.
-Text is not scaled and the whole list is not faded out. Reduce Motion changes layouts immediately.
-Rapid switching follows the latest selection without changing saved data or the divider.
+is not duplicated in `Прошедшие`. The mini-panel uses the same favorite/future/past order without
+month or past section headings. Empty months are omitted, and a favorite appears only in its
+featured card. In Events, the grid/feed selector immediately applies the chosen layout to the
+same month headings, week headings and cards. The selected event and divider position are retained.
+Rapid switching follows the latest choice and leaves saved data intact.
 When the event or record browser is resized, collection cards keep their width and wrap into
 the available columns. Feed rows follow the browser width.
 The featured favorite places its date and eligible forecast together on a full-width metadata
@@ -444,7 +446,10 @@ tiles display amounts and descriptions. The day inspector owns the
 operation actions. Releasing a pressed date tile outside its hit area preserves the current
 level and day. The overview scroll includes the map and its return actions. Click anywhere on the
 smaller amounts row to open or close the list. It makes narrow date targets and transaction amounts
-available. In day details, an open
+available. With the list open, hovering a row or its tile highlights that pair until the pointer
+leaves it. This works on month, day and operation maps for both expenses and income. Keyboard
+focus on an existing date target also highlights its pair. The highlight preserves layout,
+scroll position, and the current selection. In day details, an open
 smaller-amounts list keeps its space while switching days. When a new day's list ends above
 the visible area, a collapse action stays in view. An empty map also shows its empty message
 there. Returning to the previous day restores the open list at the same scroll position.

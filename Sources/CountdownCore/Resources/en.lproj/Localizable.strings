@@ -461,8 +461,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneySmallerAmountsHeading" = "Click anywhere on the Smaller amounts row";
-"whatsNew.moneySmallerAmountsText" = "Below the transaction map in Money, click anywhere on the Smaller amounts row to expand or collapse the list. The label, chevron, and space between them all respond.";
+"whatsNew.eventWeeksHeading" = "Events grouped by week";
+"whatsNew.eventWeeksText" = "Upcoming events in the desktop grid and feed are grouped by Monday–Sunday weeks within each month. The grid and feed switch immediately and keep the selected event.";
+"whatsNew.moneyLinkedAmountsHeading" = "See which tile matches a smaller amount";
+"whatsNew.moneyLinkedAmountsText" = "Expand Smaller amounts below the transaction map in Money. Hover over a row or its tile to highlight both.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

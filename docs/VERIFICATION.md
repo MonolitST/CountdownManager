@@ -849,7 +849,13 @@ In the isolated desktop preview, use Tab and Space to open a month and a day and
 the back control. Focus moves to the map's return action after drill-down and back to a visible
 tile on return. Verify actual pointer clicks on the smaller amounts title, chevron, the gap between
 them and the trailing edge. Check the collapse label at the end of a long list. Open the disclosure
-to inspect signed values and thin date targets.
+to inspect signed values and thin date targets. In each map scope, hover a small tile and then
+its matching row, including the space between the title and value. Check several adjacent pairs,
+including an unlabeled tile without a click target. Confirm that the highlighted pair tracks the
+pointer and clears on exit. Sweep across the map and list in both directions while watching for
+flashes, jumping rows, or scroll movement. Repeat across both transaction types and after
+resizing, drilling down, and switching sections. The narrow date-tile smoke check exercises
+focus-driven highlighting and compares the tile, row and overview viewport at rest.
 The History scenario selects months from both lines, verifies exact monthly and daily totals,
 and checks 3-month, 6-month and all-history ranges. It checks empty and current months, returns
 from Help, and verifies the day anchor when switching charts. It uses plot clicks and both arrow
@@ -1433,14 +1439,13 @@ failed-save rollback with explicit cancellation of queued follow-ups. These are 
 observations of the reported transient, not proof about every frame or all external interactions.
 
 A separate synthetic monthly-browsing fixture checks ordered month/year headings, a favorite-only
-month without an empty section, search empty/restored state, rapid alternating modes, Reduce Motion
-and live reversal. Forty additional events exercise native scrolling, visible final-event selection
+month without an empty section, search empty/restored state and rapid alternating modes.
+Forty additional events exercise native scrolling, visible final-event selection
 and divider retention in both modes. A content-owner regression checks that calendar, title,
 metadata, completion and remaining-label hosts survive mode changes; it catches structural
-replacement, not perceived smoothness. Native cache-display series record actual sample uptimes and
-requested offsets around mode changes; they are not compositor recordings or proof of perceived
-smoothness. Inspect intermediate renders and exercise real pointer mode switching on an isolated
-preview before claiming external acceptance. The full desktop runtime has a 120-second hard
+replacement. Native cache-display series record actual sample uptimes around mode changes.
+Use a compositor recording of real pointer mode switching on an isolated preview to check for
+intermediate card geometry, text overlap and flashing. The full desktop runtime has a 120-second hard
 deadline and a 125-second launch wrapper. Other routes use the limits in `verify.sh`.
 
 Desktop checklist completion/reopening also captures bounded normal and Reduce Motion render
@@ -1546,6 +1551,14 @@ executable SHA-256, bitmap dimensions and synthetic-data scope. These captures i
 exercised source build; they do not by themselves establish publication or a match to a released
 package. The [1.15.0/30 release evidence](images/v1.15.0/PROVENANCE.md) separately identifies
 the exact published candidate and its native captures.
+The monthly browser scenario compares native coordinates of week headings and event cards
+in both modes. Run it on an existing native package through LaunchServices with
+`--ui-smoke-desktop --ui-smoke-desktop-monthly-browsing` and a fresh, empty, marked smoke home.
+In the isolated desktop preview, switch between grid and feed near a week
+boundary, both once and rapidly. Resize across a column threshold and check the selected event,
+inspector and scroll position. Confirm that the complete layout changes together in one frame,
+including the week headings, and that no frame shows hybrid card widths or overlapping text.
+Repeat with a filtered list that omits an entire week.
 Inspect the actual images before using them in README and preserve historical release captures.
 
 For human acceptance, launch the retained test bundle with both `--visual-preview --desktop-preview`

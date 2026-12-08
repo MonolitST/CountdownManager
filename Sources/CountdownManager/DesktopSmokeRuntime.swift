@@ -212,6 +212,11 @@ final class DesktopSmokeRuntime {
                     try await verifyDesktopNote()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-desktop-title-alignment") {
                     try await verifyDesktopTitleAlignment()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-desktop-monthly-browsing") {
+                    try await wait("isolated event store loaded") { !self.store.isLoading }
+                    showDesktop()
+                    try await wait("monthly browsing desktop is ready") { self.desktopWindow()?.isKeyWindow == true }
+                    try await verifyMonthlyBrowsing()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-attachment-preview") {
                     try await runAttachmentFocusedChecks()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-attachment-reader-capture") {
@@ -1675,10 +1680,22 @@ final class DesktopSmokeRuntime {
         try clickSpendingDisclosure(.title, row: collapsedSpendingDisclosureRow(in: window), scroll: scroll, in: window)
         try await expect("desktop.money.spending.small", "expanded")
         try await expectSpendingTile(id + ".amounts", income: income.amount)
+        let highlighted = "desktop.money.spending.tiles.highlight"
+        try await expect(highlighted, "")
+        let origin = scroll.contentView.bounds.minY
+        let rowFrame = try value(controls.frame(id + ".amounts"), "supplemental amount frame")
+        let currentDate = controls.value("desktop.money.day.date")
+        try await press("desktop.money.spending.tiles.focus." + id)
+        try await expect(highlighted, id)
+        try require(controls.frame(id) == tile && controls.frame(id + ".amounts") == rowFrame
+                    && abs(scroll.contentView.bounds.minY - origin) < 1 && controls.value("desktop.money.day.date") == currentDate,
+                    "highlighting the narrow tile changed chart geometry, viewport or selected date")
         try capture("desktop-money-spending-narrow-amounts", window: window)
         try await clickMoneyControl(id, in: window)
         try await expectMoneyPickerDay(previous, in: window, after: "clicking the narrow tile")
+        try await expect(highlighted, "")
         passed.append("A clickable narrow tile also shows its exact amount in the smaller-amounts disclosure")
+        passed.append("Keyboard focus links a tile and its disclosed amount without moving the map, row or selected date")
     }
 
     private enum SpendingDisclosureClick {
@@ -8691,9 +8708,11 @@ final class DesktopSmokeRuntime {
         let favorite = Countdown(title: "Главная поездка", note: "Отдельная карточка, не ещё одна группа месяца.",
                                  date: try future(1, 12), emoji: "🏍️")
         let sparse = [
-            Countdown(title: "Планы на сегодня", date: fixture.today, emoji: ""),
+            Countdown(title: "Подготовить материалы для обсуждения итогов и планов на следующую рабочую неделю",
+                      date: fixture.today, emoji: ""),
             Countdown(title: "Вечер с друзьями", date: fixture.today, emoji: "☕️"),
             Countdown(title: "Зимняя прогулка", date: try future(2, 10), emoji: "❄️"),
+            Countdown(title: "Семейный обед", date: try future(2, 24), emoji: ""),
             Countdown(title: "Путешествие в новом году", date: try future(14, 15), emoji: "✈️")
         ]
         for event in sparse + [favorite] {
@@ -8722,9 +8741,11 @@ final class DesktopSmokeRuntime {
         let divider = try await positionDivider(in: window, fraction: 0.61, controlScope: scope)
         let expected = DesktopEventCollection(orderedEvents: fixture.active, today: fixture.today, primaryID: favorite.id, query: "")
         try require(expected.monthSections.count == 3, "sparse fixture does not cross three months and years")
+        try require(expected.monthSections.contains { $0.weeks.count == 2 }, "fixture lacks two weeks in one month")
         for section in expected.monthSections {
             try await expect(scope + "desktop.month.\(section.id)", section.title)
         }
+        try await requireWeekHeadings(expected.monthSections, scope: scope)
         try await wait("favorite precedes chronologically ordered month headings") {
             let frames = expected.monthSections.compactMap { self.controls.frame(scope + "desktop.month.\($0.id)") }
             guard frames.count == expected.monthSections.count,
@@ -8740,16 +8761,19 @@ final class DesktopSmokeRuntime {
         try await expect(scope + "desktop.presentation.\(favorite.id)", "favorite")
         try await captureMonthlyThemes("desktop-monthly-collection", window: window)
         accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
-        try await captureModeSequence("desktop-mode-to-feed", window: window, events: sparse, controlScope: scope)
-        passed.append("mode changes retain the same calendar, title, metadata and completion view owners instead of replacing card contents")
+        try await captureModeSwitch("desktop-mode-to-feed", window: window, events: sparse, controlScope: scope)
+        try await expect(scope + "desktop.presentation.\(favorite.id)", "favorite")
+        try require(controls.entries[scope + "desktop.detail.\(favorite.id)"] != nil, "mode switch changed the selected event")
+        passed.append("mode changes snap to complete rows and retain the same calendar, title, metadata and completion owners")
         try await captureMonthlyThemes("desktop-monthly-feed", window: window)
         for section in expected.monthSections {
             try await expect(scope + "desktop.month.\(section.id)", section.title)
         }
+        try await requireWeekHeadings(expected.monthSections, scope: scope)
         try await requireDivider(divider, in: window, after: "monthly collection/feed transition", controlScope: scope)
-        passed.append("ordinary native events have month/year headings in both views; favorite remains separate without an empty favorite-only month")
+        passed.append("ordinary native events have ordered monthly and weekly headings in both views; favorite remains separate")
 
-        try await captureModeSequence("desktop-mode-to-collection", window: window, events: sparse, controlScope: scope)
+        try await captureModeSwitch("desktop-mode-to-collection", window: window, events: sparse, controlScope: scope)
         for _ in 0..<7 {
             try require(controls.press(scope + "desktop.mode"), "rapid view switch rejected")
             try await Task.sleep(nanoseconds: 20_000_000)
@@ -8759,26 +8783,18 @@ final class DesktopSmokeRuntime {
         try capture("desktop-mode-rapid-last-feed", window: window)
         accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
         try require(accessibilitySettings.prefersReducedMotion, "monthly Reduce Motion override was not applied")
-        try await captureModeSequence("desktop-mode-reduced", window: window, events: sparse, controlScope: scope)
-        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
-        try require(controls.press(scope + "desktop.mode"), "live motion mode switch rejected")
-        try await Task.sleep(nanoseconds: 35_000_000)
-        try capture("desktop-mode-live-before-reduced", window: window)
-        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: true)
-        try capture("desktop-mode-live-after-reduced", window: window)
-        try await Task.sleep(nanoseconds: 35_000_000)
-        try capture("desktop-mode-live-reduced-35ms", window: window)
-        try require(controls.press(scope + "desktop.mode"), "live Reduce Motion reverse switch rejected")
-        try await requireBrowsingMode("collection", events: sparse, controlScope: scope)
-        try capture("desktop-mode-live-reduced", window: window)
-        try await requireDivider(divider, in: window, after: "live Reduce Motion reversal", controlScope: scope)
-        passed.append("rapid alternating modes accept the final tap; reduced-motion and live mid-transition reversal retain event identities, favorite and native divider")
+        try await captureModeSwitch("desktop-mode-reduced", window: window, events: sparse, controlScope: scope)
+        try await requireDivider(divider, in: window, after: "Reduce Motion mode switch", controlScope: scope)
+        passed.append("rapid alternating modes accept the final tap and Reduce Motion uses the same immediate layout switch")
 
         let beforeSearch = fixture.data
         try await replaceFocusedText(control: scope + "desktop.search", text: "Не существующая группа месяца")
         try await wait("monthly search removes fixture cards and headings") {
             (sparse + [favorite]).allSatisfy { self.controls.entries[scope + "desktop.event.\($0.id)"] == nil }
-                && expected.monthSections.allSatisfy { self.controls.entries[scope + "desktop.month.\($0.id)"] == nil }
+                && expected.monthSections.allSatisfy { month in
+                    self.controls.entries[scope + "desktop.month.\(month.id)"] == nil
+                        && month.weeks.allSatisfy { self.controls.entries[scope + month.headingID(for: $0)] == nil }
+                }
         }
         try await requireDivider(divider, in: window, after: "monthly search no results", controlScope: scope)
         try capture("desktop-monthly-search-empty", window: window)
@@ -8810,7 +8826,8 @@ final class DesktopSmokeRuntime {
         try await wait("last long-list event selected") { self.controls.entries[scope + "desktop.detail.\(last.id)"] != nil }
         try capture("desktop-monthly-long-end-collection", window: window)
         accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
-        try await captureModeSequence("desktop-mode-long-to-feed", window: window, events: ordinary, controlScope: scope)
+        try await captureModeSwitch("desktop-mode-long-to-feed", window: window, events: ordinary, controlScope: scope)
+        try require(controls.entries[scope + "desktop.detail.\(last.id)"] != nil, "mode switch lost the last selected event")
         try await waitForFeedLayoutBeforeScrolling(lastID: last.id, scroll: scroll, controlScope: scope)
         try scrollBrowser(scroll, toEnd: true)
         try await requireVisibleBrowserEvent(last.id, window: window, scroll: scroll, controlScope: scope)
@@ -8825,6 +8842,30 @@ final class DesktopSmokeRuntime {
         try scrollBrowser(scroll, toEnd: false)
         try await expect(scope + "desktop.presentation.\(favorite.id)", "favorite")
         passed.append("forty additional events remain scrollable through the final month in grid/list, selectable at the end and retain favorite and divider")
+    }
+
+    private func requireWeekHeadings(_ months: [DesktopEventMonthSection], scope: String) async throws {
+        for month in months {
+            for week in month.weeks {
+                try await expect(scope + month.headingID(for: week), week.title)
+            }
+        }
+        try await wait("weekly headings precede their own cards in separate rows") {
+            for month in months {
+                guard let monthFrame = self.controls.frame(scope + "desktop.month.\(month.id)") else { return false }
+                var previousBottom = monthFrame.maxY
+                for week in month.weeks {
+                    guard let heading = self.controls.frame(scope + month.headingID(for: week)),
+                          heading.minY > previousBottom else { return false }
+                    let cards = week.items.compactMap { self.controls.frame(scope + "desktop.event.\($0.id)") }
+                    guard cards.count == week.items.count,
+                          cards.allSatisfy({ $0.minY > heading.maxY }),
+                          let bottom = cards.map(\.maxY).max() else { return false }
+                    previousBottom = bottom
+                }
+            }
+            return true
+        }
     }
 
     private func captureMonthlyThemes(_ name: String, window: NSWindow) async throws {
@@ -8860,22 +8901,47 @@ final class DesktopSmokeRuntime {
         }
     }
 
-    private func captureModeSequence(_ name: String, window: NSWindow, events: [Countdown], controlScope: String) async throws {
-        let expected = controls.value(controlScope + "desktop.mode") == "collection" ? "feed" : "collection"
+    private func captureModeSwitch(_ name: String, window: NSWindow, events: [Countdown], controlScope: String) async throws {
+        let current = controls.value(controlScope + "desktop.mode") == "collection" ? "collection" : "feed"
+        let expected = current == "collection" ? "feed" : "collection"
         let owners = try cardContentOwners(events, controlScope: controlScope)
+        let content = try value(window.contentView, "mode switch content")
+        let split = try value(nativeSplit(in: content), "mode switch split")
+        let scroll = try value(nativeScroll(in: split.arrangedSubviews[0]), "mode switch browser")
         let started = ProcessInfo.processInfo.systemUptime
+        var observedModes: [[String: Any]] = []
+        var lastObservedMode = current
         try require(controls.press(controlScope + "desktop.mode"), "sampled mode switch rejected")
-        for milliseconds in [0, 100, 240] {
+        for milliseconds in [0, 16, 32, 48, 80, 150] {
             let delay = started + Double(milliseconds) / 1_000 - ProcessInfo.processInfo.systemUptime
             try await Task.sleep(nanoseconds: UInt64(max(0.001, delay) * 1_000_000_000))
             let currentOwners = try cardContentOwners(events, controlScope: controlScope)
             try require(currentOwners == owners, "view mode replaced a card's content hierarchy")
-            try capture("\(name)-\(milliseconds)ms", window: window)
-            captures[captures.count - 1]["requestedOffsetMilliseconds"] = milliseconds
-            let capturedAt = captures[captures.count - 1]["observationUptime"] as? Double ?? started
-            captures[captures.count - 1]["elapsedMilliseconds"] = (capturedAt - started) * 1_000
+            let cardFrames = try events.map { event in
+                try value(controls.frame(controlScope + "desktop.event.\(event.id)"), "mode switch frame \(event.id)")
+            }
+            let feedWidth = scroll.contentView.bounds.width - 48
+            let gridWidth = min(180, feedWidth)
+            try require(feedWidth > gridWidth + 10, "mode-switch fixture must distinguish grid and feed widths")
+            let widths = ["collection": gridWidth, "feed": feedWidth]
+            let mode = widths.first { _, width in cardFrames.allSatisfy { abs($0.width - width) < 1 } }?.key
+            let sampled = try value(mode, "complete layout width at the sampled \(milliseconds) ms offset")
+            try require(lastObservedMode != expected || sampled == expected,
+                        "a sampled layout returned to the old mode after the switch")
+            lastObservedMode = sampled
+            for (index, frame) in cardFrames.enumerated() {
+                try require(cardFrames.dropFirst(index + 1).allSatisfy {
+                    let overlap = frame.intersection($0)
+                    return overlap.isNull || overlap.width <= 1 || overlap.height <= 1
+                }, "event cards overlap during \(name) at the sampled \(milliseconds) ms offset")
+            }
+            observedModes.append(["mode": sampled, "requestedOffsetMilliseconds": milliseconds,
+                                  "elapsedMilliseconds": (ProcessInfo.processInfo.systemUptime - started) * 1_000])
         }
         try await requireBrowsingMode(expected, events: events, controlScope: controlScope)
+        try require(lastObservedMode == expected, "mode switch never reached the requested geometry")
+        try capture(name, window: window)
+        captures[captures.count - 1]["modeGeometrySamples"] = observedModes
     }
 
     private func cardContentOwners(_ events: [Countdown], controlScope: String) throws -> [String: ObjectIdentifier] {
@@ -8906,7 +8972,7 @@ final class DesktopSmokeRuntime {
         var previousHeight: CGFloat?
         var stableSamples = 0
         var samples: [[String: Any]] = []
-        // The mode value changes before animated row widths and the document extent reach their final layout.
+        // Wait for the native scroll view to publish the new extent before scrolling to its end.
         try await wait("full-width feed rows and stable scroll extent") {
             guard let height = scroll.documentView?.bounds.height,
                   let row = self.controls.frame(controlScope + "desktop.event.\(lastID)") else { return false }

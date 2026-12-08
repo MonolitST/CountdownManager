@@ -23,6 +23,16 @@ package enum DesktopEventViewMode: String, CaseIterable {
 package struct DesktopEventMonthSection: Equatable, Identifiable {
     package let id: Int
     package let title: String
+    package let weeks: [DesktopEventWeekSection]
+
+    package func headingID(for week: DesktopEventWeekSection) -> String {
+        "desktop.week.\(id).\(week.id.year)-\(week.id.month)-\(week.id.day)"
+    }
+}
+
+package struct DesktopEventWeekSection: Equatable, Identifiable {
+    package let id: Day
+    package let title: String
     package let items: [Countdown]
 }
 
@@ -155,21 +165,48 @@ package struct DesktopEventCollection: Equatable {
     }
 
     private static func groupedByMonth(_ items: [Countdown]) -> [DesktopEventMonthSection] {
-        let formatter = DateFormatter()
-        formatter.locale = AppText.language.locale
-        formatter.calendar = Day.calendar
-        formatter.timeZone = Day.calendar.timeZone
-        formatter.dateFormat = "LLLL yyyy"
+        guard !items.isEmpty else { return [] }
+        let locale = AppText.language.locale
+        var calendar = Day.calendar
+        // Use the saved civil dates even if a local offset transition skipped midnight or an entire day.
+        calendar.timeZone = .gmt
+        calendar.firstWeekday = 2
+
+        let monthFormatter = DateFormatter()
+        monthFormatter.locale = locale
+        monthFormatter.calendar = calendar
+        monthFormatter.timeZone = calendar.timeZone
+        monthFormatter.dateFormat = "LLLL yyyy"
+
+        let weekFormatter = DateIntervalFormatter()
+        weekFormatter.locale = locale
+        weekFormatter.calendar = calendar
+        weekFormatter.timeZone = calendar.timeZone
+        weekFormatter.dateTemplate = "MMMMd"
+
         return Dictionary(grouping: items) { $0.date.year * 12 + $0.date.month }
             .sorted { $0.key < $1.key }
             .map { entry in
-                let label = formatter.string(from: entry.value[0].date.date())
+                let label = monthFormatter.string(from: entry.value[0].date.date(calendar: calendar))
                 return DesktopEventMonthSection(
                     id: entry.key,
                     title: label.prefix(1).uppercased() + label.dropFirst(),
-                    items: entry.value
+                    weeks: groupedByWeek(entry.value, calendar: calendar, formatter: weekFormatter)
                 )
             }
+    }
+
+    private static func groupedByWeek(_ items: [Countdown], calendar: Calendar,
+                                      formatter: DateIntervalFormatter) -> [DesktopEventWeekSection] {
+        let weeks = Dictionary(grouping: items) { item in
+            let date = item.date.date(calendar: calendar)
+            return calendar.dateInterval(of: .weekOfYear, for: date) ?? DateInterval(start: date, duration: 0)
+        }
+        return weeks.sorted { $0.key.start < $1.key.start }.map { interval, events in
+            let lastDay = max(interval.start, interval.end.addingTimeInterval(-1))
+            return DesktopEventWeekSection(id: Day(interval.start, calendar: calendar),
+                                           title: formatter.string(from: interval.start, to: lastDay), items: events)
+        }
     }
 }
 

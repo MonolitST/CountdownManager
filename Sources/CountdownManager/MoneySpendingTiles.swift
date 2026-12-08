@@ -6,6 +6,7 @@ struct MoneySpendingTiles: View {
     static let scrollSpace = "money-overview"
     static let cardInset: CGFloat = 14
     static let smallerAmountsRowHeight: CGFloat = 28
+    private static let tileGap: CGFloat = 2
 
     enum Scope: Hashable {
         case months
@@ -13,7 +14,7 @@ struct MoneySpendingTiles: View {
         case operations(Day)
     }
 
-    struct Entry: Identifiable {
+    struct Entry: Identifiable, Equatable {
         enum ID: Hashable {
             case month(MoneyMonth)
             case day(Day)
@@ -54,6 +55,7 @@ struct MoneySpendingTiles: View {
     @Environment(\.countdownPalette) private var palette
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @State private var width: CGFloat = 0
     @State private var showsSmallAmounts = false
@@ -61,6 +63,9 @@ struct MoneySpendingTiles: View {
     @State private var disclosureHeight: CGFloat = 0
     @State private var focusNavigation: FocusNavigation?
     @State private var keyboardFocus: FocusTarget?
+    @State private var hovered: HoverTarget?
+    @State private var canvasPointer = CanvasPointer()
+    @State private var placementCache = PlacementCache()
     @FocusState private var focus: FocusTarget?
 
     private enum FocusTarget: Hashable {
@@ -74,6 +79,43 @@ struct MoneySpendingTiles: View {
         case goBack
     }
 
+    private enum HoverTarget: Equatable {
+        case tile(Entry.ID)
+        case amount(Entry.ID)
+
+        var id: Entry.ID {
+            switch self {
+            case let .tile(id), let .amount(id): return id
+            }
+        }
+    }
+
+    private final class CanvasPointer {
+        private var frame = CGRect.zero
+        // Keep the last window-local position without updating SwiftUI for each mouse movement.
+        private var position: CGPoint?
+
+        func move(to location: CGPoint) -> CGPoint? {
+            position = location
+            return canvasLocation
+        }
+
+        func updateFrame(_ frame: CGRect) -> CGPoint? {
+            self.frame = frame
+            if canvasLocation == nil { clear() }
+            return canvasLocation
+        }
+
+        private var canvasLocation: CGPoint? {
+            guard let position, frame.contains(position) else { return nil }
+            return CGPoint(x: position.x - frame.minX, y: position.y - frame.minY)
+        }
+
+        func clear() {
+            position = nil
+        }
+    }
+
     private struct PlacedEntry: Identifiable {
         let entry: Entry
         let frame: CGRect
@@ -83,6 +125,36 @@ struct MoneySpendingTiles: View {
 
         var id: Entry.ID { entry.id }
         var hasClickTarget: Bool { frame.width >= 32 && frame.height >= 28 }
+
+        var paintedFrame: CGRect {
+            let edge = MoneySpendingTiles.tileGap / 2
+            return hasClickTarget ? frame.insetBy(dx: edge, dy: edge) : frame
+        }
+    }
+
+    private struct PlacementInput: Equatable {
+        let scope: Scope
+        let kind: MoneyOperation.Kind
+        let entries: [Entry]
+        let size: CGSize
+        let locale: Locale
+
+        func signedAmount(_ value: Int64) -> String {
+            if kind == .income { return "+" + MoneyAmount.format(value, locale: locale) }
+            return MoneyAmount.format(-value, locale: locale)
+        }
+    }
+
+    private final class PlacementCache {
+        // Keep only the current layout. Hover and keyboard state never invalidate it.
+        private var snapshot: (input: PlacementInput, placements: [PlacedEntry])?
+
+        func placements(for input: PlacementInput, create: () -> [PlacedEntry]) -> [PlacedEntry] {
+            if let snapshot, snapshot.input == input { return snapshot.placements }
+            let placements = create()
+            snapshot = (input, placements)
+            return placements
+        }
     }
 
     private let mapHeight: CGFloat = 244
@@ -95,6 +167,13 @@ struct MoneySpendingTiles: View {
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
     private var ink: Color { palette.spendingTileInk(for: colorScheme, highContrast: highContrast) }
     private var secondary: Color { palette.secondaryInk(for: colorScheme) }
+
+    private var linkedEntryID: Entry.ID? {
+        guard showsSmallAmounts && isEnabled else { return nil }
+        if let hovered { return hovered.id }
+        if case let .entry(id) = keyboardFocus { return id }
+        return nil
+    }
 
     private var heading: String {
         switch scope {
@@ -141,7 +220,6 @@ struct MoneySpendingTiles: View {
             map
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .padding(Self.cardInset)
         .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast),
                     in: RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius))
@@ -157,9 +235,18 @@ struct MoneySpendingTiles: View {
             showsSmallAmounts = false
             smallAmountsHeight = 0
         }
+        .onChange(of: scope) { _ in resetHover() }
+        .onChange(of: kind) { _ in resetHover() }
+        .onChange(of: entries) { _ in resetHover() }
+        .onChange(of: locale) { _ in resetHover() }
+        .onChange(of: isEnabled) { enabled in
+            if !enabled { resetHover() }
+        }
+        .onDisappear(perform: resetHover)
         .onChange(of: focus) { target in
             if DeletionConfirmationFocus.keyboardEventIsCurrent {
                 keyboardFocus = target
+                if target != nil { resetHover() }
             } else if target != keyboardFocus {
                 keyboardFocus = nil
             }
@@ -227,7 +314,7 @@ struct MoneySpendingTiles: View {
     private func focusTarget(after navigation: FocusNavigation) -> FocusTarget? {
         if navigation == .goBack {
             let preferred: Entry.ID = scope == .months ? .month(MoneyMonth(currentDay)) : .day(currentDay)
-            let visible = placedEntries.filter(\.hasClickTarget)
+            let visible = placedEntries(at: width).filter(\.hasClickTarget)
             if let tile = visible.first(where: { $0.id == preferred }) ?? visible.first {
                 return .entry(tile.id)
             }
@@ -235,28 +322,33 @@ struct MoneySpendingTiles: View {
         return canGoBack ? .back : nil
     }
 
-    private var placedEntries: [PlacedEntry] {
-        let font = NSFont.monospacedDigitSystemFont(ofSize: amountFontSize, weight: .regular)
-        return MoneySpendingTreemap.tiles(amounts: entries.map(\.amount), size: CGSize(width: width, height: mapHeight)).map {
-            let entry = entries[$0.index]
-            let amount = signedAmount(entry)
-            let textWidth = $0.frame.width - 2 - tileInset * 2
-            let fits = $0.frame.width >= 58 && $0.frame.height >= 47
-                && (amount as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1 <= textWidth
-            return PlacedEntry(entry: entry, frame: $0.frame, toneIndex: $0.toneIndex, amount: amount, showsAmount: fits)
+    private func placedEntries(at width: CGFloat) -> [PlacedEntry] {
+        let input = PlacementInput(scope: scope, kind: kind, entries: entries,
+                                   size: CGSize(width: width, height: mapHeight), locale: locale)
+        return placementCache.placements(for: input) {
+            let font = NSFont.monospacedDigitSystemFont(ofSize: amountFontSize, weight: .regular)
+            return MoneySpendingTreemap.tiles(amounts: input.entries.map(\.amount), size: input.size).map {
+                let entry = input.entries[$0.index]
+                let amount = input.signedAmount(entry.amount)
+                let textWidth = $0.frame.width - Self.tileGap - tileInset * 2
+                let fits = $0.frame.width >= 58 && $0.frame.height >= 47
+                    && (amount as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1 <= textWidth
+                return PlacedEntry(entry: entry, frame: $0.frame, toneIndex: $0.toneIndex, amount: amount, showsAmount: fits)
+            }
         }
     }
 
     private var map: some View {
-        let placed = placedEntries
+        let placed = placedEntries(at: width)
         let smallEntries = placed.filter { !$0.showsAmount }
+        let linked = linkedEntryID
         return VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .topLeading) {
                 if entries.isEmpty { emptyMessage }
                 ForEach(placed) { tile in
                     Group {
                         if tile.hasClickTarget {
-                            entryView(tile.entry) { tileLabel(tile) }
+                            entryView(tile) { tileLabel(tile) }
                         } else {
                             tileBackground(tile)
                                 .accessibilityHidden(true)
@@ -269,8 +361,79 @@ struct MoneySpendingTiles: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: mapHeight, alignment: .topLeading)
+            .contentShape(Rectangle())
+            .onContinuousHover(coordinateSpace: .global) { phase in
+                trackTileHover(phase, smallEntries: smallEntries)
+            }
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: updateCanvasFrame)
             smallerAmounts(smallEntries)
         }
+        .uiSmokeControl(id: containerID + ".highlight", value: {
+            smallEntries.first { $0.id == linked }?.id.controlID ?? ""
+        })
+    }
+
+    private func updateCanvasFrame(_ frame: CGRect) {
+        if width != frame.width { width = frame.width }
+        if let location = canvasPointer.updateFrame(frame), showsSmallAmounts && isEnabled {
+            updateTileHover(at: location, entries: placedEntries(at: frame.width))
+        } else {
+            clearTileHover()
+        }
+    }
+
+    private func trackTileHover(_ phase: HoverPhase, smallEntries: [PlacedEntry]) {
+        guard showsSmallAmounts && isEnabled else { return }
+        switch phase {
+        case let .active(position):
+            if let location = canvasPointer.move(to: position) {
+                updateTileHover(at: location, entries: smallEntries)
+            } else {
+                clearTileHover()
+            }
+        case .ended:
+            canvasPointer.clear()
+            clearTileHover()
+        }
+    }
+
+    private func updateTileHover(at location: CGPoint, entries: [PlacedEntry]) {
+        // Observe canvas coordinates so passive tiles retain their existing click behavior.
+        let target = entries.first { tile in
+            let frame = tile.paintedFrame
+            return !tile.showsAmount && frame.contains(location) && tileShape.path(in: frame).contains(location)
+        }.map { HoverTarget.tile($0.id) }
+        if target != hovered && (target != nil || isTileHovered) { hovered = target }
+    }
+
+    private var isTileHovered: Bool {
+        if case .tile = hovered { return true }
+        return false
+    }
+
+    private func clearTileHover() {
+        if isTileHovered { hovered = nil }
+    }
+
+    private func trackAmountHover(_ id: Entry.ID, phase: HoverPhase) {
+        guard showsSmallAmounts && isEnabled else { return }
+        switch phase {
+        case .active:
+            canvasPointer.clear()
+            let target = HoverTarget.amount(id)
+            if hovered != target { hovered = target }
+        case .ended:
+            clearAmountHover(id)
+        }
+    }
+
+    private func clearAmountHover(_ id: Entry.ID) {
+        if hovered == .amount(id) { hovered = nil }
+    }
+
+    private func resetHover() {
+        canvasPointer.clear()
+        hovered = nil
     }
 
     private func smallerAmounts(_ entries: [PlacedEntry]) -> some View {
@@ -304,7 +467,10 @@ struct MoneySpendingTiles: View {
             if showsSmallAmounts { smallAmountsHeight = max(smallAmountsHeight, height) }
         }
         .onChange(of: showsSmallAmounts) { expanded in
-            if !expanded { smallAmountsHeight = 0 }
+            if !expanded {
+                smallAmountsHeight = 0
+                resetHover()
+            }
         }
         // Keep the scroll document's trailing space until the user closes the disclosure.
         .frame(minHeight: showsSmallAmounts ? smallAmountsHeight : nil, alignment: .top)
@@ -360,13 +526,16 @@ struct MoneySpendingTiles: View {
         LazyVStack(alignment: .leading, spacing: 2) {
             ForEach(entries) { tile in
                 let supplement = tile.hasClickTarget
-                entryView(tile.entry, supplement: supplement) { smallEntryLabel(tile, supplement: supplement) }
+                entryView(tile, supplement: supplement) { smallEntryLabel(tile, supplement: supplement) }
+                    .onContinuousHover { trackAmountHover(tile.id, phase: $0) }
+                    .onDisappear { clearAmountHover(tile.id) }
             }
         }
     }
 
-    private func entryView<Content: View>(_ entry: Entry, supplement: Bool = false, @ViewBuilder label: () -> Content) -> some View {
-        let amount = signedAmount(entry)
+    private func entryView<Content: View>(_ tile: PlacedEntry, supplement: Bool = false, @ViewBuilder label: () -> Content) -> some View {
+        let entry = tile.entry
+        let amount = tile.amount
         let id = supplement ? entry.id.controlID + ".amounts" : entry.id.controlID
         return Group {
             if entry.id.isOperation || supplement {
@@ -380,6 +549,11 @@ struct MoneySpendingTiles: View {
                     })
                     .keyboardFocusableAction { activate(entry.id, fromKeyboard: true) }
                     .focused($focus, equals: .entry(entry.id))
+                .uiSmokeControl(id: containerID + ".focus." + id, action: {
+                    resetHover()
+                    keyboardFocus = .entry(entry.id)
+                    focus = .entry(entry.id)
+                })
             }
         }
         .accessibilityLabel(entry.title)
@@ -393,11 +567,6 @@ struct MoneySpendingTiles: View {
         keyboardFocus = fromKeyboard ? .entry(id) : nil
         focusNavigation = fromKeyboard ? .drillDown : nil
         select(id)
-    }
-
-    private func signedAmount(_ entry: Entry) -> String {
-        if kind == .income { return "+" + MoneyAmount.format(entry.amount, locale: locale) }
-        return MoneyAmount.format(-entry.amount, locale: locale)
     }
 
     private func tileLabel(_ tile: PlacedEntry) -> some View {
@@ -421,17 +590,26 @@ struct MoneySpendingTiles: View {
         }
         .foregroundStyle(ink)
         .padding(tileInset)
-        .frame(width: tile.frame.width - 2, height: tile.frame.height - 2, alignment: .topLeading)
+        .frame(width: tile.paintedFrame.width, height: tile.paintedFrame.height, alignment: .topLeading)
         .background { tileBackground(tile) }
     }
 
+    private var tileShape: RoundedRectangle { RoundedRectangle(cornerRadius: tileCornerRadius) }
+
     private func tileBackground(_ tile: PlacedEntry) -> some View {
-        let shape = RoundedRectangle(cornerRadius: tileCornerRadius)
+        let shape = tileShape
         let tones: [MoneySpendingTileTone] = kind == .expense ? [.clay, .terracotta, .brick] : [.sage, .fern, .pine]
         return shape.fill(palette.spendingTileFill(tones[tile.toneIndex], for: colorScheme, highContrast: highContrast))
             .overlay {
-                if highContrast && tile.hasClickTarget {
-                    shape.strokeBorder(ink, lineWidth: 1)
+                if !tile.showsAmount && linkedEntryID == tile.id {
+                    let lineWidth: CGFloat = highContrast ? 3 : 2
+                    if min(tile.frame.width, tile.frame.height) <= lineWidth * 2 {
+                        shape.fill(ink)
+                    } else {
+                        shape.strokeBorder(ink, lineWidth: lineWidth)
+                    }
+                } else if highContrast && tile.hasClickTarget {
+                    shape.strokeBorder(ink)
                 }
             }
     }
@@ -453,6 +631,10 @@ struct MoneySpendingTiles: View {
         .font(.caption)
         .padding(.horizontal, 7)
         .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(linkedEntryID == tile.id ? palette.ink(for: colorScheme).opacity(highContrast ? 0.17 : 0.10) : .clear,
+                    in: RoundedRectangle(cornerRadius: 4))
+        .contentShape(Rectangle())
     }
 }
 

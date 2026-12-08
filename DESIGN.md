@@ -233,16 +233,16 @@ Editor and settings headings occupy a 49-point header with 16-point side insets.
 The desktop window uses a separate browser/details split. Its icon-only native
 segmented control switches collection/grid and feed/list, retaining names and hover help.
 One favorite stays above month-and-year sections; empty months and duplicate favorite rows are
-omitted. Retained past ordinary events form one last `Прошедшие` group, recent first. A past favorite
+omitted. A muted date range and a thin divider introduce each nonempty Monday–Sunday group
+within its month in both modes. Retained past ordinary events form one last `Прошедшие` group, recent first. A past favorite
 stays featured above all groups without duplication; mini keeps its plain list, with ordinary past
 events last. `Вчера`/`N дней назад` uses secondary ink in both surfaces. Section headings use 20-point Georgia, with 24-point section gaps. The event and record grids use
 180-point cards with 12-point gaps. Resizing wraps whole columns and keeps card widths stable
-when crossing a column threshold. List rows fill the available width and use 10-point gaps. A short 150 ms
-ease-in-out reflows the same ordinary event identities without scaling text, spring effects or
-fading the entire browser. Calendar, title and metadata remain persistent visual elements;
-text reflows inside clipped moving containers rather than animating individual glyph positions.
-Wrapped ordinary event titles align each line to the leading edge in both modes.
-Reduce Motion makes mode changes immediate. The desktop footer
+when crossing a column threshold. List rows fill the available width and use 10-point gaps.
+Events switch directly between grid and feed, with the month and week headings laid out together
+with their cards. Calendar, title and metadata keep their view identities, and wrapped titles
+align each line to the leading edge. Records use a 150 ms ease-in-out reflow with immediate
+switching under Reduce Motion. The desktop footer
 contains navigation and settings, not timer controls; the compact panel's timer is unchanged.
 
 Desktop checklist completion/reopening animates only the persistent task rows with a 150 ms
@@ -319,7 +319,8 @@ Date buttons animate to 99% while pressed and ease back on release. With Reduce 
 dim briefly. Releasing outside the original hit area cancels activation. A dot identifies
 keyboard focus. Operation tiles are read-only. The full smaller amounts row is a click target,
 including its chevron, title, and padding. The disclosure shows every value that does not fit on
-its tile. Date tiles large enough to activate keep their usual button and
+its tile. Hover over either member of a visible pair to outline its tile and tint its row.
+Both effects fit inside the existing frames. Date tiles large enough to activate keep their usual button and
 appear in the disclosure as read-only amounts. Colors use the resolved `money.spending_tiles` bindings.
 History draws terracotta expenses and sage-green income on one zero-based scale. Round
 markers show the exact position of each month, including the current month. The selected

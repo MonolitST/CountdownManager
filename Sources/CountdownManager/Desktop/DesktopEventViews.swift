@@ -64,7 +64,8 @@ struct DesktopEventBrowser: View {
                     RecordDropGap(smokeID: "desktop.record.order-gap")
                 }
             }
-            .animation(accessibilitySettings.prefersReducedMotion ? nil : .easeInOut(duration: 0.15), value: mode)
+            .animation(isEvents || accessibilitySettings.prefersReducedMotion ? nil : .easeInOut(duration: 0.15),
+                       value: mode)
         }
     }
 
@@ -126,9 +127,12 @@ struct DesktopEventBrowser: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("desktop.month.\(section.id)")
                 .uiSmokeControl(id: "desktop.month.\(section.id)", value: { section.title })
-                .layoutValue(key: DesktopMonthHeadingKey.self, value: true)
-            ForEach(section.items) { item in
-                eventButton(item, featured: false)
+                .layoutValue(key: PlannerFlowHeadingKey.self, value: .section)
+            ForEach(section.weeks) { week in
+                weekHeading(week, id: section.headingID(for: week))
+                ForEach(week.items) { item in
+                    eventButton(item, featured: false)
+                }
             }
         }
         if !collection.pastItems.isEmpty {
@@ -138,11 +142,27 @@ struct DesktopEventBrowser: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("desktop.past")
                 .uiSmokeControl(id: "desktop.past", value: { AppText.string("event.past") })
-                .layoutValue(key: DesktopMonthHeadingKey.self, value: true)
+                .layoutValue(key: PlannerFlowHeadingKey.self, value: .section)
             ForEach(collection.pastItems) { item in
                 eventButton(item, featured: false)
             }
         }
+    }
+
+    private func weekHeading(_ week: DesktopEventWeekSection, id: String) -> some View {
+        HStack(spacing: 10) {
+            Text(week.title)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(id)
+            Rectangle()
+                .fill(palette.stroke(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
+                .frame(height: 1)
+                .accessibilityHidden(true)
+        }
+        .uiSmokeControl(id: id, value: { week.title })
+        .layoutValue(key: PlannerFlowHeadingKey.self, value: .week)
     }
 
     private var overview: some View {
@@ -274,8 +294,13 @@ private struct DesktopBrowserCardChrome: ViewModifier {
     }
 }
 
-private struct DesktopMonthHeadingKey: LayoutValueKey {
-    static let defaultValue = false
+private enum PlannerFlowHeading {
+    case section
+    case week
+}
+
+private struct PlannerFlowHeadingKey: LayoutValueKey {
+    static let defaultValue: PlannerFlowHeading? = nil
 }
 
 struct PlannerCardFlowLayout: Layout {
@@ -341,15 +366,16 @@ struct PlannerCardFlowLayout: Layout {
         var position = 0
         var rowTop: CGFloat = 0
         while position < subviews.count {
-            if subviews[position][DesktopMonthHeadingKey.self] {
-                if position > 0 { rowTop += 24 }
+            if let heading = subviews[position][PlannerFlowHeadingKey.self] {
+                let followsSection = position > 0 && subviews[position - 1][PlannerFlowHeadingKey.self] == .section
+                if position > 0 && !followsSection { rowTop += heading == .section ? 24 : 16 }
                 let height = subviews[position].sizeThatFits(ProposedViewSize(width: width, height: nil)).height
                 frames.append(CGRect(x: 0, y: rowTop, width: width, height: height))
-                rowTop += height + 12
+                rowTop += height + (heading == .section ? 12 : 8)
                 position += 1
             } else {
                 var end = position + 1
-                while end < min(position + columns, subviews.count), !subviews[end][DesktopMonthHeadingKey.self] {
+                while end < min(position + columns, subviews.count), subviews[end][PlannerFlowHeadingKey.self] == nil {
                     end += 1
                 }
                 let height = subviews[position..<end].map {
@@ -361,7 +387,7 @@ struct PlannerCardFlowLayout: Layout {
                 }
                 rowTop += height
                 position = end
-                if position < subviews.count, !subviews[position][DesktopMonthHeadingKey.self] { rowTop += spacing }
+                if position < subviews.count, subviews[position][PlannerFlowHeadingKey.self] == nil { rowTop += spacing }
             }
         }
         return frames

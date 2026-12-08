@@ -264,9 +264,10 @@ no Mission Control preferences are changed. See [the activation and Spaces decis
 
 `DesktopRootView` owns only transient window browsing and one optional native-sheet route. Its in-window command bar
 uses native SwiftUI controls directly, without an independent toolbar owner or copied state.
-`DesktopEventCollection`
-derives the active filtered stable-date ordering, favorite/ordinary partition and month/year sections
-from Store data; it does not persist or mutate another copy. Section identity includes the year.
+`DesktopEventCollection` derives the active filtered stable-date ordering, favorite partition,
+and month and week sections from Store data. It groups saved civil dates by Gregorian weeks
+starting Monday and formats the ranges in the application language. A week keeps its Monday
+identity within its parent month, which includes the year.
 One derived collection per root render drives the browser and selected details. `desktopSelection`
 reconciles the ordered visible IDs.
 `DesktopEventSearch` derives locale-aware matches for titles, notes, subtasks, attachment filenames
@@ -274,23 +275,13 @@ and link names/addresses from the window query. The card and its accessibility l
 derived subtask or material match. `desktopSearchAttributedText` adds only foreground-color
 attributes to those ranges; the existing SwiftUI text roles own every font metric. The root
 passes the same derived query to collection cards and details without another saved state owner.
-`DesktopEventFlowLayout` places all month headings and ordinary event buttons in one coordinate
-system, as adaptive equal-height grid rows or single-column feed rows. Nested month stacks no
-longer animate their heights independently from event placements. `DesktopOrdinaryCardLayout`
+`PlannerCardFlowLayout` places month and week headings and ordinary event buttons in one coordinate
+system, as adaptive equal-height grid rows or single-column feed rows. `DesktopOrdinaryCardLayout`
 retains five visual children (calendar, title, metadata, completion container and remaining label)
-and repositions them instead of replacing grid/feed content branches. Title and remaining-label
-fonts stay constant. Only view-mode changes animate, with a 0.15-second ease-in-out; Reduce Motion
-disables that animation. Native divider resizing continues to track the pointer without an added
-width animation. Event contents are measured eagerly; no second displayed-event snapshot,
-geometry-scale transform or animation scheduler exists.
-Both layouts expose a bounded scalar `feedProgress` as `animatableData` and compute intermediate
-placements from the two arrangements. This updates actual layout geometry on each animation frame,
-not just presentation transforms around already-reflowed text. Measurement work remains linear
-in the number of filtered ordinary events; this is not a claim of constant-cost compositor motion.
-Text and metadata reflow inside stable clipped containers with leaf-local `animation = nil`
-transactions. The containers' placement and bounds remain animated by the parent layout; glyphs
-are not individually interpolated between different line breaks or allowed to overflow into
-the neighboring metadata while the container changes size.
+across the direct Events mode switch. Title and remaining-label fonts stay constant. The common
+flow layout still interpolates row geometry when the Records browser changes modes with motion
+enabled. Native divider resizing continues to track the pointer directly. Event contents are
+measured eagerly, with work linear in the number of filtered ordinary events.
 `desktopMinimumPaneWidth` supplies the one-third/320-point constraint to the native `HSplitView`.
 Its direct pane containers retain structural identity; per-event identity is scoped inside the
 right container, so changing or clearing selection resets detail-local state without replacing
@@ -307,8 +298,8 @@ delegate or changes divider drawing. A weak native-view reference and scoped res
 are cleared when the bridge leaves the window; failure to find the split leaves native input intact.
 `Store.active` provides one ordered event snapshot shared by the mini-panel and desktop. It is
 recomputed lazily on the main actor after event data or the civil day changes. Desktop search
-filters that order, and `DesktopEventCollection` partitions ordinary matches into ascending future month sections
-and descending `pastItems`, rendered as one final `Прошедшие` group. The explicit favorite is
+filters that order, and `DesktopEventCollection` partitions ordinary matches into ascending future month
+and week sections and descending `pastItems`, rendered as one final `Прошедшие` group. The explicit favorite is
 excluded from both partitions, including when retained after its date. Stable equal-date order
 uses the stored input position. Mini ordering uses the same future/past rule without sections.
 The browser contains selection buttons and summaries; detail actions route favorite, checklist
@@ -769,7 +760,10 @@ The selected day remains available to the toolbar and the day inspector.
 The desktop transaction map reuses the cash-flow chart's period buckets and the inspector's day.
 `MoneySpendingTreemap` derives weighted rectangles and assigns adjacent tones. `MoneySpendingTiles`
 renders the desktop's selected transaction type and opens months or days through existing
-desktop selection. Individual operations are read-only tiles built from the same saved journal.
+desktop selection. Its transient highlight pairs a tile and disclosure row by entry identity.
+The map reuses placement and formatted amounts until their inputs change. Pointer tracking
+compares the pointer and painted tile frames in the same window coordinate space when the
+map moves or resizes. Individual operations are read-only tiles built from the same saved journal.
 A mini-panel handoff with a saved date opens the Income and expenses inspector on that day.
 Help and First Steps cover the inspector inside its existing split. The chart stays mounted and
 interactive, and the window retains the period and selection.

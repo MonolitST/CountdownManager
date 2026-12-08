@@ -243,7 +243,8 @@ private struct UISmokeControlModifier: ViewModifier {
         default:
             // Custom Layout placement can leave geometry preferences stale after a retained card resizes.
             return ["event.copy.", "event.edit.", "event.primary.", "desktop.card.", "desktop.favorite.identity.", "desktop.favorite.metadata.",
-                    "desktop.event.", "desktop.favorite.", "desktop.presentation.", "desktop.summary.", "desktop.collection.remaining.",
+                    "desktop.event.", "desktop.month.", "desktop.week.", "desktop.favorite.", "desktop.presentation.",
+                    "desktop.summary.", "desktop.collection.remaining.",
                     "desktop.date.browser.", "desktop.weather.browser.", "desktop.attachments.indicator.", "desktop.links.indicator.",
                     "editor.attachment.thumbnail.", "editor.attachment.label.",
                     "desktop.attachment.thumbnail.", "panel.attachment.thumbnail.",

@@ -90,7 +90,7 @@ private func testRetainedPresentationAndEditorDrafts() {
     let all = desktopEventCollection(items: data.items, today: today, primaryID: nil, query: "")
     precondition(all.events == expected && all.favorite == nil)
     precondition(all.monthSections.map(\.title) == ["Октябрь 2026", "Ноябрь 2026"])
-    precondition(all.monthSections.flatMap(\.items) == [current, future])
+    precondition(all.monthSections.flatMap(\.weeks).flatMap(\.items) == [current, future])
     precondition(all.pastItems == [recent, equal, old])
     data.primaryID = old.id
     precondition(activeCountdowns(in: data, today: today) == [old, current, future, recent, equal])

@@ -44,6 +44,8 @@ func testEnglishLocalization() throws {
     let collection = desktopEventCollection(items: reopened.items, today: day, primaryID: nil, query: "friday")
     precondition(collection.events.map(\.id) == [automatic.id])
     precondition(collection.monthSections.first?.title == "October 2026")
+    let weekTitle = collection.monthSections.first?.weeks.first?.title ?? ""
+    precondition(weekTitle.hasPrefix("October 12") && weekTitle.hasSuffix("18"))
     let customSearch = desktopEventCollection(items: reopened.items, today: day, primaryID: nil, query: legacyTitle)
     precondition(customSearch.events.map(\.id) == [custom.id])
     try testEnglishAutomaticDayCreation(today: day)
