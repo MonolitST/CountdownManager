@@ -130,6 +130,20 @@ underlying build. Preserve LaunchServices registration and the isolated home; a 
 executing a raw Cocoa executable is not equivalent evidence for status-item/panel anchoring.
 
 
+## Verify pointer hit areas
+
+When a changed or reported control presents a single visible action, test its full apparent
+target with real pointer input. Click the icon, text, any gap between them, and representative
+edges or padding inside the control. A combined disclosure label should respond across its
+visible row, and a click just outside must leave it unchanged. Check both directions of a toggle.
+For controls next to other actions or in scrolled content, confirm the intended action receives
+the click and neighboring controls remain independent. Include a narrow or dense layout when
+it could change the target.
+
+Accessibility activation and registered smoke actions can verify behavior or prepare a fixture.
+Use coordinate clicks or equivalent native hit-testing evidence to verify pointer routing.
+A visible spot inside the intended hit area that fails to respond is a QA finding.
+
 ## Observe transitions, not just settled states
 
 When a changed flow includes asynchronous saves, pending controls, or redraws, observe representative actions during the transition as well as after completion. Include rapid repeated input when relevant. Look for brief flashes, unrelated controls dimming or disabling together, blank frames, layout jumps, and lost focus. A passing end-state assertion or settled screenshot cannot establish that a transition is visually stable.

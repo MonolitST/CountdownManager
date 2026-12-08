@@ -4,6 +4,8 @@ import SwiftUI
 
 struct MoneySpendingTiles: View {
     static let scrollSpace = "money-overview"
+    static let cardInset: CGFloat = 14
+    static let smallerAmountsRowHeight: CGFloat = 28
 
     enum Scope: Hashable {
         case months
@@ -64,6 +66,7 @@ struct MoneySpendingTiles: View {
     private enum FocusTarget: Hashable {
         case back
         case entry(Entry.ID)
+        case smallerAmounts
     }
 
     private enum FocusNavigation: Equatable {
@@ -139,7 +142,7 @@ struct MoneySpendingTiles: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-        .padding(14)
+        .padding(Self.cardInset)
         .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast),
                     in: RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius))
         .overlay {
@@ -272,16 +275,29 @@ struct MoneySpendingTiles: View {
 
     private func smallerAmounts(_ entries: [PlacedEntry]) -> some View {
         let visible = showsSmallAmounts || !entries.isEmpty
-        return DisclosureGroup(isExpanded: $showsSmallAmounts) {
-            if entries.isEmpty {
-                Text(AppText.string("money.spending.noSmallTiles"))
-                    .font(.caption)
-                    .foregroundStyle(secondary)
-            } else {
-                smallAmountRows(entries)
+        let title = AppText.string("money.spending.smallTiles")
+        let toggle = { showsSmallAmounts.toggle() }
+        return VStack(alignment: .leading, spacing: 4) {
+            Button(action: toggle) {
+                smallAmountsLabel(title, symbol: showsSmallAmounts ? "chevron.down" : "chevron.right")
             }
-        } label: {
-            Text(AppText.string("money.spending.smallTiles"))
+            .buttonStyle(.plain)
+            .keyboardFocusableAction(when: visible, focused: keyboardFocus == .smallerAmounts, activate: toggle)
+            .focused($focus, equals: .smallerAmounts)
+            .accessibilityLabel(title)
+            .accessibilityValue(AppText.string(showsSmallAmounts ? "icon.expanded" : "icon.collapsed"))
+            .accessibilityIdentifier(smallerAmountsID)
+            .uiSmokeControl(id: smallerAmountsID, value: { showsSmallAmounts ? "expanded" : "collapsed" })
+
+            if showsSmallAmounts {
+                if entries.isEmpty {
+                    Text(AppText.string("money.spending.noSmallTiles"))
+                        .font(.caption)
+                        .foregroundStyle(secondary)
+                } else {
+                    smallAmountRows(entries)
+                }
+            }
         }
         .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
             disclosureHeight = height
@@ -300,9 +316,20 @@ struct MoneySpendingTiles: View {
         .opacity(visible ? 1 : 0)
         .allowsHitTesting(visible)
         .accessibilityHidden(!visible)
-        .accessibilityIdentifier(smallerAmountsID)
-        .uiSmokeControl(id: smallerAmountsID, action: { showsSmallAmounts.toggle() },
-                        value: { showsSmallAmounts ? "expanded" : "collapsed" })
+        .disabled(!visible)
+    }
+
+    private func smallAmountsLabel(_ title: String, symbol: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: symbol)
+                .font(.system(size: 9, weight: .semibold))
+                .frame(width: 11)
+                .accessibilityHidden(true)
+            Text(title)
+        }
+        .padding(.horizontal, 3)
+        .frame(maxWidth: .infinity, minHeight: Self.smallerAmountsRowHeight, alignment: .leading)
+        .contentShape(.interaction, Rectangle())
     }
 
     private var disclosureRecovery: some View {
@@ -310,6 +337,7 @@ struct MoneySpendingTiles: View {
             let hiddenHeight = -geometry.frame(in: .named(Self.scrollSpace)).minY
             if hiddenHeight >= disclosureHeight {
                 let collapse = { showsSmallAmounts = false }
+                let id = smallerAmountsID + ".collapse"
                 VStack(alignment: .leading, spacing: 8) {
                     if entries.isEmpty {
                         Text(emptyMessageText)
@@ -317,11 +345,11 @@ struct MoneySpendingTiles: View {
                             .foregroundStyle(secondary)
                     }
                     Button(action: collapse) {
-                        Label(AppText.string("money.spending.collapseSmallTiles"), systemImage: "chevron.up")
+                        smallAmountsLabel(AppText.string("money.spending.collapseSmallTiles"), symbol: "chevron.up")
                     }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier(smallerAmountsID + ".collapse")
-                    .uiSmokeControl(id: smallerAmountsID + ".collapse", action: collapse)
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(id)
+                    .uiSmokeControl(id: id)
                 }
                 .offset(y: hiddenHeight + 10)
             }

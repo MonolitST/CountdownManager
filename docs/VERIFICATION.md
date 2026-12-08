@@ -847,7 +847,9 @@ increased-contrast Light and Dark captures. For a palette override, use an isola
 and check the desktop binding in both appearances.
 In the isolated desktop preview, use Tab and Space to open a month and a day and use Return on
 the back control. Focus moves to the map's return action after drill-down and back to a visible
-tile on return. Open the smaller amounts disclosure to inspect signed values and thin date targets.
+tile on return. Verify actual pointer clicks on the smaller amounts title, chevron, the gap between
+them and the trailing edge. Check the collapse label at the end of a long list. Open the disclosure
+to inspect signed values and thin date targets.
 The History scenario selects months from both lines, verifies exact monthly and daily totals,
 and checks 3-month, 6-month and all-history ranges. It checks empty and current months, returns
 from Help, and verifies the day anchor when switching charts. It uses plot clicks and both arrow

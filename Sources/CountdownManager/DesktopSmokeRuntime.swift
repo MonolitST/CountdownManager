@@ -1564,11 +1564,16 @@ final class DesktopSmokeRuntime {
             try MoneyOperation(kind: .expense, day: expense.day, amount: Int64($0), note: "Мелкий расход")
         }
         let scroll = try await openSpendingDisclosureFixture(in: window, expense: expense, pennies: pennies)
+        let row = try collapsedSpendingDisclosureRow(in: window)
+        try await verifySpendingDisclosureHitArea(row, scroll: scroll, in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await captureWindowThemes("desktop-money-spending-smaller-amounts-row", window: window)
         let clip = scroll.contentView
         let document = try value(scroll.documentView, "day map document")
         let collapsedHeight = document.bounds.height
         let collapsedOrigin = clip.bounds.minY
-        try await expandSpendingDisclosure()
+        try clickSpendingDisclosure(.title, row: row, scroll: scroll, in: window)
+        try await expect("desktop.money.spending.small", "expanded")
         try await wait("expanding the disclosure adds scrollable height") {
             document.bounds.height > collapsedHeight + 32
         }
@@ -1604,7 +1609,12 @@ final class DesktopSmokeRuntime {
         }
         try await expectMoneyPickerDay(expense.day, in: window, after: "returning to the long open smaller amounts list")
         try await press("desktop.money.day.previous")
-        try await press(collapseID)
+        try await wait("the recovery row is visible after selecting the empty day") {
+            guard let row = self.controls.inputFrame(collapseID, in: window) else { return false }
+            return self.moneyViewport(clip, in: window).contains(SpendingDisclosureClick.title.point(in: row))
+        }
+        let recovery = try value(controls.inputFrame(collapseID, in: window), "smaller amounts recovery row")
+        try clickSpendingDisclosure(.title, row: recovery, scroll: scroll, in: window)
         try await wait("explicitly collapsing restores the normal empty map") {
             guard let empty = self.controls.inputFrame("desktop.money.spending.empty", in: window) else { return false }
             return self.moneyViewport(clip, in: window).contains(empty) && abs(document.bounds.height - collapsedHeight) < 2
@@ -1662,7 +1672,8 @@ final class DesktopSmokeRuntime {
         try await expectSpendingTile(id, income: income.amount)
         let tile = try value(controls.frame(id), "narrow tile frame")
         try require(tile.width < 58, "fixture must exercise a clickable tile without enough room for its amount")
-        try await expandSpendingDisclosure()
+        try clickSpendingDisclosure(.title, row: collapsedSpendingDisclosureRow(in: window), scroll: scroll, in: window)
+        try await expect("desktop.money.spending.small", "expanded")
         try await expectSpendingTile(id + ".amounts", income: income.amount)
         try capture("desktop-money-spending-narrow-amounts", window: window)
         try await clickMoneyControl(id, in: window)
@@ -1670,11 +1681,47 @@ final class DesktopSmokeRuntime {
         passed.append("A clickable narrow tile also shows its exact amount in the smaller-amounts disclosure")
     }
 
-    private func expandSpendingDisclosure() async throws {
-        let disclosureID = "desktop.money.spending.small"
-        // Prepare the expanded layout; pointer activation is checked separately in the packaged app.
-        if controls.value(disclosureID) != "expanded" { try await press(disclosureID) }
-        try await expect(disclosureID, "expanded")
+    private enum SpendingDisclosureClick {
+        case title, chevron, gap, trailingEdge
+
+        func point(in row: CGRect) -> CGPoint {
+            // The label starts with 3 points of padding, an 11-point chevron and a 6-point gap.
+            let x: CGFloat
+            switch self {
+            case .title: x = row.minX + 48
+            case .chevron: x = row.minX + 8.5
+            case .gap: x = row.minX + 17
+            case .trailingEdge: x = row.maxX - 3
+            }
+            return CGPoint(x: x, y: row.midY)
+        }
+    }
+
+    private func verifySpendingDisclosureHitArea(_ row: CGRect, scroll: NSScrollView, in window: NSWindow) async throws {
+        let disclosure = "desktop.money.spending.small"
+        let clicks: [(SpendingDisclosureClick, String)] = [(.title, "expanded"), (.chevron, "collapsed"),
+                                                         (.gap, "expanded"), (.trailingEdge, "collapsed")]
+        for (target, expected) in clicks {
+            try clickSpendingDisclosure(target, row: row, scroll: scroll, in: window)
+            try await expect(disclosure, expected)
+        }
+        passed.append("Smaller amounts responds to native clicks on its title, arrow, gap and trailing edge")
+    }
+
+    private func collapsedSpendingDisclosureRow(in window: NSWindow) throws -> CGRect {
+        // A collapsed map ends with the disclosure header and the card's bottom inset.
+        let card = try value(controls.inputFrame("desktop.money.spending.tiles", in: window), "spending map card")
+        let inset = MoneySpendingTiles.cardInset
+        let height = MoneySpendingTiles.smallerAmountsRowHeight
+        return CGRect(x: card.minX + inset, y: card.maxY - inset - height, width: card.width - 2 * inset, height: height)
+    }
+
+    private func clickSpendingDisclosure(_ target: SpendingDisclosureClick, row: CGRect, scroll: NSScrollView, in window: NSWindow) throws {
+        let point = target.point(in: row)
+        try require(window.isKeyWindow && row.contains(point) && moneyViewport(scroll.contentView, in: window).contains(point),
+                    "the smaller amounts target \(target) must be inside the active viewport: \(point), row \(row)")
+        try postReorderMouse(.leftMouseDown, at: point, in: window)
+        try postReorderMouse(.leftMouseUp, at: point, in: window)
     }
 
     private func moneyViewport(_ clip: NSClipView, in window: NSWindow) -> CGRect {

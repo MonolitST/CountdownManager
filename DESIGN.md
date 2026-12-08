@@ -317,8 +317,9 @@ the amount independently of color. Hover and accessibility values expose the ful
 transaction and amount.
 Date buttons animate to 99% while pressed and ease back on release. With Reduce Motion they
 dim briefly. Releasing outside the original hit area cancels activation. A dot identifies
-keyboard focus. Operation tiles are read-only. The smaller amounts disclosure shows every value
-that does not fit on its tile. Date tiles large enough to activate keep their usual button and
+keyboard focus. Operation tiles are read-only. The full smaller amounts row is a click target,
+including its chevron, title, and padding. The disclosure shows every value that does not fit on
+its tile. Date tiles large enough to activate keep their usual button and
 appear in the disclosure as read-only amounts. Colors use the resolved `money.spending_tiles` bindings.
 History draws terracotta expenses and sage-green income on one zero-based scale. Round
 markers show the exact position of each month, including the current month. The selected

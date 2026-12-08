@@ -442,8 +442,9 @@ opens the same day in the inspector. An empty day shows its date and an empty ma
 canvas area, keeping the chart in place when switching between days. Individual
 tiles display amounts and descriptions. The day inspector owns the
 operation actions. Releasing a pressed date tile outside its hit area preserves the current
-level and day. The overview scroll includes the map and its return actions. The smaller amounts
-list makes narrow date targets and transaction amounts available. In day details, an open
+level and day. The overview scroll includes the map and its return actions. Click anywhere on the
+smaller amounts row to open or close the list. It makes narrow date targets and transaction amounts
+available. In day details, an open
 smaller-amounts list keeps its space while switching days. When a new day's list ends above
 the visible area, a collapse action stays in view. An empty map also shows its empty message
 there. Returning to the previous day restores the open list at the same scroll position.
