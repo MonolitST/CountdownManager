@@ -2,17 +2,17 @@
 
 ## Current published release
 
-[Countdown Manager 1.40.0 / build 74](https://github.com/MonolitST/CountdownManager/releases/tag/v1.40.0)
+[Countdown Manager 1.40.1 / build 75](https://github.com/MonolitST/CountdownManager/releases/tag/v1.40.1)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-08 Moscow time. The Money charts and maps offer a six-month period.
+2026-12-08 Moscow time. The entire Smaller amounts row in Money opens and closes the list.
 Updates preserve an existing local configuration.
-[Release status](releases/v1.40.0.md) and [release notes](releases/v1.40.0-notes.md).
+[Release status](releases/v1.40.1.md) and [release notes](releases/v1.40.1-notes.md).
 
-The annotated tag targets reviewed main commit `e782acc3888dcf93d8fda13920e753616a9eee02`.
-[Public verification](images/v1.40.0/publication.json) and
-[package evidence](images/v1.40.0/PROVENANCE.md) record the signed assets and README.
-The handoff left verified 1.39.0 / build 73 running for the owner's manual update.
-[Handoff record](images/v1.40.0/handoff.json).
+The annotated tag targets reviewed main commit `eda417a96c306a6546813a73a07bb05a8a3b3c63`.
+[Public verification](images/v1.40.1/publication.json) and
+[package evidence](images/v1.40.1/PROVENANCE.md) record the signed assets and README.
+The handoff left verified 1.40.0 / build 74 running for the owner's manual update.
+[Handoff record](images/v1.40.1/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
