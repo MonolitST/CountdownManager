@@ -1,0 +1,141 @@
+{
+  "version": "1.40.0",
+  "build": "74",
+  "buildSourceCommit": "ecb4f2c6d1ac45893949a438487488be28df2b61",
+  "executableSHA256": "6e9e792296f428cf453914839e771e9ae7cfcb14e183e8520ba43dc8a7e9cedf",
+  "archiveSHA256": "fb44a11184ad6cff03ea7eb6b5c44fe96306ece31d156245a5b50c9b1dcb7803",
+  "os": "macOS 27.2.1",
+  "compilerSDK": "27.2",
+  "linkedCompatibility": "13.0",
+  "runs": [
+    {
+      "result": "money-ru-smoke.txt",
+      "captureCount": 28,
+      "images": {
+        "desktop-money-six-months-minimum-dark.png": {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-six-months-minimum-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB transactions across 12 months in isolated Application Support",
+            "scenario": "money-spending-tiles"
+          },
+          "height": 1336,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 725987.9509596667,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 1920,
+          "sha256": "e1369b24d16ddbc6ece7d8c4575fab7de343a1539cd9f50683fb8d3c0663383b"
+        },
+        "desktop-money-spending-operation-minimum-light.png": {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "desktop-money-spending-operation-minimum-light.png",
+          "fixture": {
+            "data": "Synthetic RUB transactions across 12 months in isolated Application Support",
+            "scenario": "money-spending-tiles"
+          },
+          "height": 1336,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 725992.1982437917,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 1920,
+          "sha256": "5198812d1212e07a0f5feb232f9426a045990a156423bbd498a714b45ada819c"
+        },
+        "desktop-money-spending-year-income-dark.png": {
+          "appearanceName": "NSAppearanceNameDarkAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "dark",
+          "file": "desktop-money-spending-year-income-dark.png",
+          "fixture": {
+            "data": "Synthetic RUB transactions across 12 months in isolated Application Support",
+            "scenario": "money-spending-tiles"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 725990.2464112501,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "3a246dcb4b1ca7ce23276619233425353b5c4b7c38953fddf9d2564192383c17"
+        },
+        "desktop-money-spending-empty-from-end.png": {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "desktop-money-spending-empty-from-end.png",
+          "fixture": {
+            "data": "Synthetic RUB transactions across 12 months in isolated Application Support",
+            "scenario": "money-spending-tiles"
+          },
+          "height": 1496,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 725995.6814056251,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 2240,
+          "sha256": "334f5b6f3e6c6f40d829cd7a3606c0cc189a16ef0cd033398f6e41152d9a5259"
+        }
+      }
+    },
+    {
+      "result": "money-en-smoke.txt",
+      "captureCount": 28,
+      "images": {}
+    },
+    {
+      "result": "whats-new-ru-smoke.txt",
+      "captureCount": 4,
+      "images": {
+        "whats-new-ru-light.png": {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 726012.6352163333,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "71c092a2eeeafa37562165a6f246a9d1f3126fa63846cb2157163c4f5a8190df"
+        }
+      }
+    },
+    {
+      "result": "whats-new-en-smoke.txt",
+      "captureCount": 4,
+      "images": {
+        "whats-new-en-light.png": {
+          "appearanceName": "NSAppearanceNameAqua",
+          "canBecomeKey": true,
+          "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+          "colorSchemeOverride": "light",
+          "file": "whats-new-light.png",
+          "height": 1176,
+          "highContrast": false,
+          "isKeyWindow": true,
+          "observationUptime": 726016.7076478334,
+          "reduceMotion": true,
+          "scale": 2,
+          "width": 860,
+          "sha256": "c3985552d382d640e4e2a66406cf0991834d790b414fa9e5844070109447a431"
+        }
+      }
+    }
+  ]
+}
