@@ -461,12 +461,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyMapsHeading" = "Separate expense and income maps";
-"whatsNew.moneyMapsText" = "Switch the map below the Money charts between Expenses and Income. Larger tiles represent larger amounts in the selected mode.";
+"whatsNew.moneySixMonthsHeading" = "Six months in Money";
+"whatsNew.moneySixMonthsText" = "Choose 6 months to compare expenses and income by month. The chart and map cover the current month through today and the five previous months.";
 "whatsNew.moneyDrillDownHeading" = "From months to individual transactions";
-"whatsNew.moneyDrillDownText" = "See months over a year, days over 7 or 30 days, and individual transactions for a selected day. The map and day inspector follow your selection.";
-"whatsNew.moneySmallAmountsHeading" = "Smaller amounts stay accessible";
-"whatsNew.moneySmallAmountsText" = "Open Smaller amounts to read amounts that do not fit on a tile. The overview keeps its scroll position when you select an empty day.";
+"whatsNew.moneyDrillDownText" = "Select a month and then a day to open its transactions. Going back returns to the six-month period.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
