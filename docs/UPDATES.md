@@ -2,18 +2,18 @@
 
 ## Current published release
 
-[Countdown Manager 1.41.0 / build 76](https://github.com/MonolitST/CountdownManager/releases/tag/v1.41.0)
+[Countdown Manager 1.42.0 / build 77](https://github.com/MonolitST/CountdownManager/releases/tag/v1.42.0)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-09 Moscow time. The desktop groups Events by week and switches directly between grid
-and feed. Money highlights a tile and its matching Smaller amounts row together.
+2026-12-09 Moscow time. Income and expenses adds 3 months and All. History adds 12 months.
+Both ranges use the same native segmented style.
 Updates preserve an existing local configuration.
-[Release status](releases/v1.41.0.md) and [release notes](releases/v1.41.0-notes.md).
+[Release status](releases/v1.42.0.md) and [release notes](releases/v1.42.0-notes.md).
 
-The annotated tag targets reviewed main commit `75bf734b93cebd739a747684b5b16d4abbf8872a`.
-[Public verification](images/v1.41.0/publication.json) and
-[package evidence](images/v1.41.0/PROVENANCE.md) record the signed assets and README.
-The handoff left verified 1.40.1 / build 75 running for the owner's manual update.
-[Handoff record](images/v1.41.0/handoff.json).
+The annotated tag targets reviewed main commit `1eef2999b91ab4882eac8985b44cf06ce08f36d6`.
+[Public verification](images/v1.42.0/publication.json) and
+[package evidence](images/v1.42.0/PROVENANCE.md) record the signed assets and README.
+The handoff left verified 1.41.0 / build 76 running for the owner's manual update.
+[Handoff record](images/v1.42.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
