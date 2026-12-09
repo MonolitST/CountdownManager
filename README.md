@@ -15,13 +15,13 @@
 
 ## Как выглядит приложение
 
-«Поступления и расходы» и «История» в минимальном окне рабочей сборки с исправлениями.
+«Поступления и расходы» и «История» в минимальном окне.
 На снимках демонстрационные данные.
 
-<img src="docs/images/v1.42.0/ui-audit-fixes/desktop-money-cash-flow-dark.png" alt="Обе шкалы поступлений и расходов и подписи месяцев видны в минимальном окне" width="900">
-<img src="docs/images/v1.42.0/ui-audit-fixes/desktop-money-history-light.png" alt="Многолетняя история с подписями месяцев и суммами в узкой правой колонке" width="900">
+<img src="docs/images/v1.42.1/desktop-money-cash-flow-dark.png" alt="Обе шкалы поступлений и расходов и подписи месяцев видны в минимальном окне" width="900">
+<img src="docs/images/v1.42.1/desktop-money-history-light.png" alt="Многолетняя история с подписями месяцев и суммами в узкой правой колонке" width="900">
 
-[Как получены снимки рабочей сборки](docs/images/v1.42.0/ui-audit-fixes/PROVENANCE.md)
+[Как получены снимки](docs/images/v1.42.1/PROVENANCE.md)
 
 ## Установка и обновления
 
