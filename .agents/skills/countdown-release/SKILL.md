@@ -28,6 +28,8 @@ create a release tag or publish; finish only the authorized feature or maintenan
   ask only for a still-missing consequential action under AGENTS, after making it reviewable.
 - Preserve the user's work and production events/preferences. Fixtures always use marked isolated
   profiles and LaunchServices. Do not change unrelated features to make a release test pass.
+- Use a dedicated temporary release directory. Include earlier feature QA and preview files kept
+  for this release in the cleanup inventory, even if they live outside that directory.
 
 ## Reconcile current documentation
 
@@ -117,16 +119,17 @@ After successful publication:
    new release, silently downgrade newer user data, or trigger the owner's update yourself.
    Any temporary safety copy needed during replacement must be removed after preservation is
    verified; do not leave lasting user-data backups as a release deliverable.
-2. Close identified candidate/test processes and permanently remove the enumerated task-created
-   scratch bundles, profiles, build/probe caches, downloaded tooling, seed exports, duplicate ZIPs
-   and feeds, temporary user-data backups and rollback bundles after verifying the working data.
-   Remove these same task artifacts if an earlier step staged them in Trash or a temporary archive;
-   moving them elsewhere is not completed cleanup. Do not create lasting backup/archive folders in
-   Documents or leave restore manifests as substitutes for deletion. Retain required evidence in
-   the repository and the published assets on GitHub, not extra local copies. Preserve the working
-   production events, attachments, preferences, installed handoff app, signing keys, tracked release
-   history/evidence and unrelated files. Never empty unrelated Trash contents. Authority still follows
-   AGENTS and the current chat; a skill does not grant destructive-operation permission.
+2. **Clean up as part of every release, without waiting for a reminder.** The owner's standing
+   instruction is «Удаляй весь хлам и мусор — ничего хранить не надо, так как у нас всё есть в гите».
+   Keep release evidence in Git and published ZIP/feed assets on GitHub. After verifying those
+   and the handoff, close the identified candidate and test processes. Permanently remove the
+   enumerated release and associated feature QA scratch, including preview bundles and profiles,
+   build/probe caches, tools, exports, duplicate assets, temporary backups and rollback copies.
+   Include any of those items already staged in Trash or a temporary archive. Verify each
+   inventoried path is gone. Check disposable user-data copies for unique work before deleting
+   them. Preserve production data/preferences, the installed handoff app, signing keys, tracked
+   history and unrelated files. Leave unrelated Trash contents in place. Authority follows AGENTS
+   and the current chat.
 3. After the authorized feature integration and follow-up documentation commits, return the
    clean working checkout to up-to-date **main**. Preserve unrelated work; do not reset, discard
    changes or force a branch switch to satisfy this finish. Verify the branch and clean status.
