@@ -461,10 +461,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyFullJournalHeading" = "Three months or the full journal";
-"whatsNew.moneyFullJournalText" = "Income and expenses adds 3 mo. and All. Scroll a long chart horizontally and select a month, then a day, to see individual transactions.";
-"whatsNew.moneyHistoryRangeHeading" = "Twelve months in History";
-"whatsNew.moneyHistoryRangeText" = "History adds 12 mo. and uses the same native period selector style as Income and expenses.";
+"whatsNew.browsingPositionHeading" = "Keep your place";
+"whatsNew.browsingPositionText" = "Records switches instantly between grid and list. Events, Records, and the two Money views return to their own scroll positions.";
+"whatsNew.moneyChartNavigationHeading" = "Dates and amounts in Money";
+"whatsNew.moneyChartNavigationText" = "Both scales and the dates fit in the smallest window. Click a date label and use the arrow keys to continue from that date. In History, labels stay in place and amounts stay with their currency.";
+"whatsNew.miniDateHeading" = "Dates in the mini panel";
+"whatsNew.miniDateText" = "Long English dates abbreviate the month when needed so the day number stays visible.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

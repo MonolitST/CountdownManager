@@ -1,3 +1,4 @@
+import AppKit
 import Combine
 import CountdownCore
 import SwiftUI
@@ -29,13 +30,6 @@ enum MoneyOperationPresentation {
         let fractional = minorUnits % 100
         guard fractional != 0 else { return String(minorUnits / 100) }
         return "\(minorUnits / 100)\(AppText.language.locale.decimalSeparator ?? ".")\(fractional < 10 ? "0" : "")\(fractional)"
-    }
-
-    static func wrappingCurrency(_ amount: String, locale: Locale) -> String {
-        // Preserve currency and digit grouping while providing break points for narrow panes.
-        amount.replacingOccurrences(of: "\u{202F}", with: "\u{202F}\u{200B}")
-            .replacingOccurrences(of: "\u{00A0}", with: "\u{00A0}\u{200B}")
-            .replacingOccurrences(of: ",", with: locale.groupingSeparator == "," ? ",\u{200B}" : ",")
     }
 
     static func date(_ day: Day, locale: Locale, includeYear: Bool = true) -> String {
@@ -254,7 +248,7 @@ enum MoneySearchScope: String, CaseIterable, Identifiable {
     }
 }
 
-struct MoneyDesktopView<Guidance: View>: View {
+struct MoneyDesktopView: View {
     @Environment(\.countdownPalette) private var palette
     private enum ChartMode: String, CaseIterable, Identifiable {
         case expenses, history
@@ -282,14 +276,16 @@ struct MoneyDesktopView<Guidance: View>: View {
     @Binding var searchScope: MoneySearchScope
     let showsGuidance: Bool
     let canResize: Bool
-    @ViewBuilder let guidance: () -> Guidance
+    let guidance: () -> AnyView
 
     @State private var period = MoneyPeriod.sevenDays
     @State private var spendingKind = MoneyOperation.Kind.expense
     @State private var chartMonth: MoneyMonth?
     @State private var showsDailySpending = false
     @State private var chartMode = ChartMode.expenses
+    @State private var hasOpenedHistory = false
     @State private var historyRange = MoneyHistoryRange.all
+    @State private var historyRevealMonth: MoneyMonth?
     @State private var historyShowsExpenses = true
     @State private var historyShowsIncome = true
     @State private var datePickerIdentity = 0
@@ -361,6 +357,7 @@ struct MoneyDesktopView<Guidance: View>: View {
             }
             if currentDay < first { showsDailySpending = false }
         }
+        .onChange(of: store.operations) { _ in revealSelectedHistoryMonth(currentDay) }
         .onChange(of: today) { day in
             if let selectedDay, selectedDay > day { self.selectedDay = nil }
             if let chartMonth, chartMonth.firstDay > day || chartMonth.firstDay < start {
@@ -407,25 +404,34 @@ struct MoneyDesktopView<Guidance: View>: View {
     }
 
     private var overview: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+        GeometryReader { geometry in
+            let compact = geometry.size.height < 515
+            VStack(alignment: .leading, spacing: 0) {
                 chartModePicker
-                MoneyWriteError(store: store)
-                if chartMode == .history {
-                    let history = MoneyMonthlyHistory(operations: store.operations, today: today,
-                                                      selectedDay: currentDay, range: historyRange)
-                    MoneyMonthlyHistoryChart(points: history.points, selectedMonth: MoneyMonth(currentDay), today: today,
-                                             range: historyRange, showsExpenses: $historyShowsExpenses, showsIncome: $historyShowsIncome,
-                                             changeRange: changeHistoryRange, endDateEditing: endDateEditing,
-                                             select: selectHistoryMonth)
-                } else {
-                    expenseOverview
+                    .padding(.horizontal, 23)
+                    .padding(.top, compact ? 11 : 23)
+                    .padding(.bottom, compact ? 8 : 13)
+                ZStack {
+                    MoneyChartViewport(store: store, compact: compact, isActive: chartMode == .expenses,
+                                       scope: ChartMode.expenses.rawValue) {
+                        expenseOverview(compact: compact)
+                    }
+                    if hasOpenedHistory {
+                        MoneyChartViewport(store: store, compact: compact, isActive: chartMode == .history,
+                                           scope: ChartMode.history.rawValue) {
+                            historyOverview
+                        }
+                    }
                 }
             }
-            .padding(23)
-            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .coordinateSpace(name: MoneySpendingTiles.scrollSpace)
+    }
+
+    private var historyOverview: some View {
+        let history = MoneyMonthlyHistory(operations: store.operations, today: today, range: historyRange, revealing: historyRevealMonth)
+        return MoneyMonthlyHistoryChart(points: history.points, selectedMonth: MoneyMonth(currentDay), today: today,
+                                       range: historyRange, showsExpenses: $historyShowsExpenses, showsIncome: $historyShowsIncome,
+                                       changeRange: changeHistoryRange, endDateEditing: endDateEditing, select: selectHistoryMonth)
     }
 
     private var chartModePicker: some View {
@@ -437,23 +443,24 @@ struct MoneyDesktopView<Guidance: View>: View {
         .tint(segmentedPickerTint)
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityIdentifier("desktop.money.chart.mode")
+        .uiSmokeControl(id: "desktop.money.chart.mode")
         .uiSmokeControl(id: "desktop.money.chart.expenses", action: { changeChartMode(.expenses) }, value: { chartMode.rawValue })
         .uiSmokeControl(id: "desktop.money.chart.history", action: { changeChartMode(.history) }, value: { chartMode.rawValue })
     }
 
-    @ViewBuilder private var expenseOverview: some View {
+    @ViewBuilder private func expenseOverview(compact: Bool) -> some View {
         let first = start
         let operations = store.operations.filter { first <= $0.day && $0.day <= today }
         let points = period == .today ? [] : chartPoints(from: first, operations: operations)
         VStack(alignment: .leading, spacing: 5) {
             ViewThatFits(in: .horizontal) {
                 HStack {
-                    periodHeading
+                    periodHeading(compact: compact)
                     Spacer(minLength: 12)
                     segmentedPeriodPicker
                 }
                 VStack(alignment: .leading, spacing: 8) {
-                    periodHeading
+                    periodHeading(compact: compact)
                     ViewThatFits(in: .horizontal) {
                         segmentedPeriodPicker
                         segmentedPeriodPicker.controlSize(.small)
@@ -472,7 +479,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                 .font(.system(size: 12))
                 .foregroundStyle(palette.secondaryInk(for: colorScheme))
         }
-        periodTotals(MoneyTotals(operations))
+        periodTotals(MoneyTotals(operations), compact: compact)
         if period == .today {
             MoneyTodayChart(operations: operations) {
                 endDateEditing()
@@ -481,7 +488,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         } else {
             MoneyExpenseChart(points: points, currentDay: currentDay, isMonthly: chartIsMonthly,
                               expandedMonth: chartMonth, allowsHorizontalMonthScrolling: period == .all && chartIsMonthly,
-                              select: selectPoint, back: returnToMonths)
+                              compact: compact, select: selectPoint, back: returnToMonths)
         }
         spendingTiles(points: points, operations: operations, day: spendingDay(from: first))
     }
@@ -540,9 +547,9 @@ struct MoneyDesktopView<Guidance: View>: View {
         }
     }
 
-    private var periodHeading: some View {
+    private func periodHeading(compact: Bool) -> some View {
         Text(AppText.string("money.periodHeading"))
-            .font(.custom("Georgia", size: 28))
+            .font(.custom("Georgia", size: compact ? 23 : 28))
             .accessibilityAddTraits(.isHeader)
     }
 
@@ -582,9 +589,25 @@ struct MoneyDesktopView<Guidance: View>: View {
         return AppText.string("money.range", beginning, end)
     }
 
-    private func periodTotals(_ totals: MoneyTotals) -> some View {
+    @ViewBuilder private func periodTotals(_ totals: MoneyTotals, compact: Bool) -> some View {
         let accent = palette.accentInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast)
-        return ViewThatFits(in: .horizontal) {
+        if compact {
+            HStack(alignment: .top, spacing: 8) {
+                MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses, color: accent,
+                            identifier: "desktop.money.spent", flexible: true)
+                Divider().frame(height: 33)
+                receivedMetric(totals.income, identifier: "desktop.money.received", flexible: true)
+                Divider().frame(height: 33)
+                MoneyMetric(label: AppText.string("money.balance"), amount: totals.balance, showsPositiveSign: true,
+                            identifier: "desktop.money.balance", flexible: true)
+            }
+        } else {
+            regularPeriodTotals(totals, accent: accent)
+        }
+    }
+
+    private func regularPeriodTotals(_ totals: MoneyTotals, accent: Color) -> some View {
+        ViewThatFits(in: .horizontal) {
             HStack(alignment: .top, spacing: 13) {
                 MoneyMetric(label: AppText.string("money.spent"), amount: totals.expenses, color: accent, large: true,
                             identifier: "desktop.money.spent")
@@ -605,11 +628,11 @@ struct MoneyDesktopView<Guidance: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func receivedMetric(_ amount: Int64, identifier: String, large: Bool = false) -> some View {
+    private func receivedMetric(_ amount: Int64, identifier: String, large: Bool = false, flexible: Bool = false) -> some View {
         let highContrast = accessibilitySettings.prefersHighContrast
         let ink = amount > 0 ? palette.incomeInk(for: colorScheme, highContrast: highContrast) : nil
         return MoneyMetric(label: AppText.string("money.received"), amount: amount, color: ink, large: large,
-                           identifier: identifier)
+                           identifier: identifier, flexible: flexible)
     }
 
     private var inspector: some View {
@@ -729,31 +752,10 @@ struct MoneyDesktopView<Guidance: View>: View {
         .accessibilityIdentifier("desktop.money.search.scope")
     }
 
-    private func historyInspector(for month: MoneyMonth) -> some View {
+    private func historyInspector(for month: MoneyMonth) -> MoneyHistoryInspector {
         let rows = MoneyHistoryDaySummary.rows(in: month, through: today, operations: store.operations)
         let title = AppText.string("money.history.byDay", MoneyOperationPresentation.monthName(month, locale: locale).capitalized(with: locale))
-        return VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.custom("Georgia", size: 23))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("desktop.money.history.inspector.title")
-                    .uiSmokeControl(id: "desktop.money.history.inspector.title", value: { title })
-                Text(historyInspectorRange(month))
-                    .font(.caption)
-                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
-            }
-            Divider()
-            MoneyHistorySummaryView(rows: rows)
-        }
-        .padding(17)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(palette.surface(for: colorScheme, elevated: false,
-                                             highContrast: accessibilitySettings.prefersHighContrast))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("desktop.money.history.inspector")
-        .uiSmokeControl(id: "desktop.money.history.inspector", value: { "\(month.year)-\(month.month)" })
+        return MoneyHistoryInspector(title: title, range: historyInspectorRange(month), month: month, rows: rows)
     }
 
     private func historyInspectorRange(_ month: MoneyMonth) -> String {
@@ -836,8 +838,8 @@ struct MoneyDesktopView<Guidance: View>: View {
     private func changeChartMode(_ mode: ChartMode) {
         guard chartMode != mode else { return }
         endDateEditing()
+        if mode == .history { hasOpenedHistory = true }
         chartMode = mode
-        showsDailySpending = false
         revealSelectedHistoryMonth(currentDay)
         synchronizeChartMonth(with: currentDay)
     }
@@ -846,12 +848,20 @@ struct MoneyDesktopView<Guidance: View>: View {
         guard historyRange != range else { return }
         endDateEditing()
         historyRange = range
-        if !historyContains(currentDay, in: range) { selectDay(today) }
+        historyRevealMonth = nil
+        if historyContains(currentDay, in: range) { revealSelectedHistoryMonth(currentDay) }
+        else { selectDay(today) }
     }
 
     private func revealSelectedHistoryMonth(_ day: Day) {
-        guard chartMode == .history, !historyContains(day, in: historyRange) else { return }
-        historyRange = .all
+        guard chartMode == .history else { return }
+        if !historyContains(day, in: historyRange) { historyRange = .all }
+        let month = MoneyMonth(day)
+        if let historyRevealMonth, month >= historyRevealMonth { return }
+        let firstSavedMonth = MoneyMonth(MoneyPeriod.all.firstDay(through: today, operations: store.operations))
+        // A plotted month is already within the current domain. Only an incoming date
+        // outside it (including after a journal edit) extends the browsing range.
+        if month < firstSavedMonth { historyRevealMonth = month }
     }
 
     private func historyContains(_ day: Day, in range: MoneyHistoryRange) -> Bool {
@@ -909,6 +919,34 @@ struct MoneyDesktopView<Guidance: View>: View {
     private func synchronizeChartMonth(with day: Day) {
         guard chartMode == .expenses, chartMonth != nil else { return }
         chartMonth = day < start ? nil : MoneyMonth(min(day, today))
+    }
+}
+
+private struct MoneyChartViewport<Content: View>: View {
+    let store: MoneyStore
+    let compact: Bool
+    let isActive: Bool
+    let scope: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: compact ? 9 : 18) {
+                MoneyWriteError(store: store)
+                content()
+            }
+            .padding(.horizontal, 23)
+            .padding(.top, compact ? 3 : 5)
+            .padding(.bottom, 23)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .uiSmokeControl(id: "desktop.money.overview.scroll.\(scope)")
+        }
+        .coordinateSpace(name: MoneySpendingTiles.scrollSpace)
+        .accessibilityIdentifier("desktop.money.overview.scroll")
+        .opacity(isActive ? 1 : 0)
+        .disabled(!isActive)
+        .allowsHitTesting(isActive)
+        .accessibilityHidden(!isActive)
     }
 }
 
@@ -1139,6 +1177,42 @@ private struct MoneyHistoryDaySummary: Identifiable {
     }
 }
 
+private struct MoneyHistoryInspector: View {
+    @Environment(\.countdownPalette) private var palette
+    @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
+
+    let title: String
+    let range: String
+    let month: MoneyMonth
+    let rows: [MoneyHistoryDaySummary]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.custom("Georgia", size: 23))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("desktop.money.history.inspector.title")
+                    .uiSmokeControl(id: "desktop.money.history.inspector.title", value: { title })
+                Text(range)
+                    .font(.caption)
+                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
+            }
+            Divider()
+            MoneyHistorySummaryView(rows: rows)
+        }
+        .padding(17)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(palette.surface(for: colorScheme, elevated: false,
+                                    highContrast: accessibilitySettings.prefersHighContrast))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("desktop.money.history.inspector")
+        .uiSmokeControl(id: "desktop.money.history.inspector", value: { "\(month.year)-\(month.month)" })
+    }
+}
+
 private struct MoneyHistorySummaryView: View {
     @Environment(\.countdownPalette) private var palette
     let rows: [MoneyHistoryDaySummary]
@@ -1146,6 +1220,10 @@ private struct MoneyHistorySummaryView: View {
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
+
+    private let dateColumnWidth: CGFloat = 47
+    private let columnSpacing: CGFloat = 6
+    private let amountScale: CGFloat = 0.75
 
     var body: some View {
         ScrollView {
@@ -1159,66 +1237,111 @@ private struct MoneyHistorySummaryView: View {
                     .accessibilityIdentifier("desktop.money.history.inspector.empty")
                     .uiSmokeControl(id: "desktop.money.history.inspector.empty")
             } else {
-                LazyVStack(spacing: 0) {
-                    columns {
-                        columnHeading("money.report.dateColumn", alignment: .leading)
-                        columnHeading("money.spent", alignment: .trailing)
-                        columnHeading("money.received", alignment: .trailing)
-                    }
-                    Divider()
-                    ForEach(rows) { row in
-                        dayRow(row)
-                        Divider()
-                    }
+                let amountWidth = amountColumnWidth
+                ViewThatFits(in: .horizontal) {
+                    tabularSummary(amountWidth: amountWidth)
+                        .frame(minWidth: dateColumnWidth + (amountWidth + columnSpacing) * 2 + 16)
+                        .uiSmokeControl(id: "desktop.money.history.summary", value: { "columns" })
+                    summaryRows(amountWidth: nil)
+                        .uiSmokeControl(id: "desktop.money.history.summary", value: { "stacked" })
                 }
             }
         }
     }
 
-    private func dayRow(_ row: MoneyHistoryDaySummary) -> some View {
+    private var amountColumnWidth: CGFloat {
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        let widths = rows.flatMap { row in
+            [row.totals.expenses, row.totals.income].map { amount in
+                (MoneyAmount.format(amount, locale: locale) as NSString).size(withAttributes: [.font: font]).width
+            }
+        }
+        return max(66, ceil((widths.max() ?? 0) * amountScale) + 2)
+    }
+
+    private func tabularSummary(amountWidth: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: columnSpacing) {
+                columnHeading("money.report.dateColumn")
+                    .frame(minWidth: dateColumnWidth, idealWidth: dateColumnWidth, maxWidth: .infinity, alignment: .leading)
+                columnHeading("money.spent").frame(width: amountWidth, alignment: .trailing)
+                columnHeading("money.received").frame(width: amountWidth, alignment: .trailing)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+            Divider()
+            summaryRows(amountWidth: amountWidth)
+        }
+    }
+
+    private func summaryRows(amountWidth: CGFloat?) -> some View {
+        LazyVStack(spacing: 0) {
+            ForEach(rows) { row in
+                dayRow(row, amountWidth: amountWidth)
+                Divider()
+            }
+        }
+    }
+
+    private func dayRow(_ row: MoneyHistoryDaySummary, amountWidth: CGFloat?) -> some View {
         let id = "desktop.money.history.day.\(MoneyChartPoint.key(row.day))"
         let date = MoneyOperationPresentation.date(row.day, locale: locale, includeYear: false)
         let highContrast = accessibilitySettings.prefersHighContrast
         let expense = palette.accentInk(for: colorScheme, highContrast: highContrast)
         let income = palette.incomeInk(for: colorScheme, highContrast: highContrast)
-        return columns {
-            Text(date)
-                .font(.system(size: 12, weight: .semibold))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("\(id).date")
-                .uiSmokeControl(id: "\(id).date", value: { date })
+        let dateLabel = Text(date)
+            .font(.system(size: 12, weight: .semibold))
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("\(id).date")
+            .uiSmokeControl(id: "\(id).date", value: { date })
+        let spent = amount(row.totals.expenses, color: expense, label: "money.spent", id: "\(id).spent")
+        let received = amount(row.totals.income, color: income, label: "money.received", id: "\(id).received")
+        return Group {
+            if let amountWidth {
+                HStack(alignment: .firstTextBaseline, spacing: columnSpacing) {
+                    dateLabel.frame(minWidth: dateColumnWidth, idealWidth: dateColumnWidth, maxWidth: .infinity, alignment: .leading)
+                    spent.frame(width: amountWidth, alignment: .trailing)
+                    received.frame(width: amountWidth, alignment: .trailing)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 5) {
+                    dateLabel
+                    breakdown(label: "money.spent", amount: spent)
+                    breakdown(label: "money.received", amount: received)
+                }
                 .frame(maxWidth: .infinity, alignment: .leading)
-            amount(row.totals.expenses, color: expense, label: "money.spent", id: "\(id).spent")
-            amount(row.totals.income, color: income, label: "money.received", id: "\(id).received")
+            }
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(id)
         .uiSmokeControl(id: id)
     }
 
-    private func columns<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6, content: content)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
+    private func breakdown<Amount: View>(label: String, amount: Amount) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            columnHeading(label).accessibilityHidden(true)
+            amount.frame(maxWidth: .infinity, alignment: .leading)
+        }
     }
 
-    private func columnHeading(_ key: String, alignment: Alignment) -> some View {
+    private func columnHeading(_ key: String) -> some View {
         Text(AppText.string(key))
             .font(.system(size: 11, weight: .medium))
             .foregroundStyle(palette.secondaryInk(for: colorScheme))
             .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: alignment)
             .accessibilityAddTraits(.isHeader)
     }
 
     private func amount(_ amount: Int64, color: Color, label: String, id: String) -> some View {
         let value = MoneyAmount.format(amount, locale: locale)
-        let wrapped = MoneyOperationPresentation.wrappingCurrency(value, locale: locale)
-        return Text(wrapped)
+        return Text(value)
             .font(.system(size: 12, weight: .semibold))
             .monospacedDigit()
             .foregroundStyle(amount == 0 ? palette.secondaryInk(for: colorScheme) : color)
-            .multilineTextAlignment(.trailing)
+            .lineLimit(1)
+            .minimumScaleFactor(amountScale)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityLabel(AppText.string(label))
             .accessibilityValue(value)

@@ -350,6 +350,7 @@ The Records section has its own empty state and a `Create Record` action. Event 
 in Events, including the existing empty-list day actions. A populated Records list in the
 mini-panel shows the record count and a single create button in the list header. The active
 section exposes its list to accessibility and each section retains its browsing position.
+In the desktop window, Records switches between collection and feed immediately, matching Events.
 
 A record has a required name, an optional description, subtasks, links and attached files. The
 description accepts up to 500 user-perceived characters by default in both editors. The counter
@@ -431,6 +432,8 @@ sharing one date axis. Each row has its own ruble scale.
 Selecting a date highlights the same column in both rows and shows both amounts. Daily bars open
 the day's operations. Monthly bars open the month's daily chart and provide a return to the selected period.
 A long **All** chart scrolls horizontally within the overview to keep month labels and buttons readable.
+At minimum desktop size both rows and their shared date axis are visible before scrolling vertically.
+**Income and expenses** and **History** retain their own vertical browsing positions when switching modes.
 Using the chart, period selector, or day arrows ends any active editing of the day field.
 The day field remains keyboard-editable when focused directly.
 Each row omits the bar when its amount is zero. A dot with a legend represents a small nonzero
@@ -467,9 +470,10 @@ month has a point, including zero months and the current month through today. Th
 range is **All**. **3 mo.**, **6 mo.** and **12 mo.** include the current month and the preceding months
 within available history. The chart shows the selected month's exact totals for visible lines.
 
-Clicking a point or moving with the arrow keys updates the selected month. The right pane shows
-one read-only row for each date with saved operations, latest first. Each row shows the date,
-total spending and total income, including zero for an absent side. Line visibility controls apply
+Clicking a point or moving with the arrow keys updates the selected month while the labels on the
+date axis stay in place. The right pane shows one read-only row for each date with saved operations,
+latest first. Each row shows the date, total spending and total income, including zero for an absent
+side. Each amount and its currency appear on one line. Line visibility controls apply
 to the chart. An empty month shows an empty state. A short range that excludes the selection moves
 to the current month. To review or edit individual operations, select **Income and expenses** and
 choose their date in the day inspector. Chart input ends active date editing.
@@ -1098,7 +1102,8 @@ The fixed manual list is Москва, Санкт-Петербург, Казан
 
 The mini-panel shows the current date on the left and the Events / Records selector on the right.
 The localized date, such as `Fri, October 16` or `Пт, 16 октября`, uses 13-point semibold type
-without a year. The date remains in place across section switches and empty states.
+without a year. It abbreviates the month when needed to keep the day number visible. Its
+accessible name retains the full month. The date remains in place across section switches and empty states.
 It reads `Store.today` and updates through the existing midnight, wake, clock/calendar and reopening refresh paths.
 
 Each populated section uses the same 15-point semibold localized count on the left.

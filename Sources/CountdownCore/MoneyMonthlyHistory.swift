@@ -22,12 +22,10 @@ package struct MoneyMonthlyHistory {
 
     package let points: [Point]
 
-    package init(operations: [MoneyOperation], today: Day, selectedDay: Day, range: MoneyHistoryRange) {
+    package init(operations: [MoneyOperation], today: Day, range: MoneyHistoryRange, revealing month: MoneyMonth? = nil) {
         let current = MoneyMonth(today)
-        var earliest = min(current, MoneyMonth(selectedDay))
-        for operation in operations where operation.day <= today {
-            earliest = min(earliest, MoneyMonth(operation.day))
-        }
+        let firstSavedMonth = MoneyMonth(MoneyPeriod.all.firstDay(through: today, operations: operations))
+        let earliest = min(firstSavedMonth, month ?? firstSavedMonth)
         let first = range.firstMonth(from: earliest, through: current)
         points = MoneyLedger.monthBuckets(operations, from: first, through: today).map {
             Point(month: $0.month, totals: $0.totals)

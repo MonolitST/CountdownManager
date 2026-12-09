@@ -86,15 +86,28 @@ struct MoneyExpenseChart: View {
         var id: Lane { lane }
     }
 
+    private struct DateTick: Identifiable {
+        let point: MoneyChartPoint
+        let title: String
+        let center: CGFloat
+        let halfWidth: CGFloat
+
+        var id: MoneyChartPoint.ID { point.id }
+        var leadingEdge: CGFloat { center - halfWidth }
+        var trailingEdge: CGFloat { center + halfWidth }
+    }
+
     let points: [MoneyChartPoint]
     let currentDay: Day
     let isMonthly: Bool
     let expandedMonth: MoneyMonth?
     let allowsHorizontalMonthScrolling: Bool
+    let compact: Bool
     let select: (MoneyChartPoint) -> Void
     let back: () -> Void
 
     @FocusState private var focused: MoneyChartPoint.ID?
+    @StateObject private var dateAxisFocus = MoneyChartFocusTarget()
     @State private var restorePlotFocus = false
     @State private var pendingPlotFocus: MoneyChartPoint.ID?
     @State private var monthScrollerStyle = NSScroller.preferredScrollerStyle
@@ -102,11 +115,13 @@ struct MoneyExpenseChart: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
 
-    private let plotHeight: CGFloat = 78
-    private let headingHeight: CGFloat = 20
-    private let laneSpacing: CGFloat = 10
-    private let labelHeight: CGFloat = 19
+    private var plotHeight: CGFloat { compact ? 52 : 78 }
+    private var headingHeight: CGFloat { compact ? 17 : 20 }
+    private var laneSpacing: CGFloat { compact ? 6 : 10 }
+    private var labelHeight: CGFloat { compact ? 17 : 19 }
+    private var columnsHeight: CGFloat { 2 * plotHeight + spaceBeforePlot(.income) + labelHeight }
     private let columnSpacing: CGFloat = 2
+    private let dateLabelSize: CGFloat = 10
     private let minimumMonthColumnWidth: CGFloat = 60
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
     private var monthScrollerInset: CGFloat {
@@ -120,7 +135,7 @@ struct MoneyExpenseChart: View {
         let lanes = Lane.allCases.map { lane in
             LanePlot(lane: lane, scale: MoneyChartScale(maximum: points.lazy.map { $0[keyPath: lane.amount] }.max() ?? 0))
         }
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: compact ? 7 : 10) {
             header
             dualPlot(lanes)
             if points.allSatisfy({ $0.expenses == 0 && $0.income == 0 }) {
@@ -136,7 +151,7 @@ struct MoneyExpenseChart: View {
                 }
             }
         }
-        .padding(14)
+        .padding(compact ? 10 : 14)
         .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast),
                     in: RoundedRectangle(cornerRadius: AuroraInstrument.cardCornerRadius))
         .overlay {
@@ -167,10 +182,12 @@ struct MoneyExpenseChart: View {
                         .font(.caption)
                         .foregroundStyle(secondary)
                 }
-                Text(isMonthly ? AppText.string("money.selectMonth") : AppText.string("money.selectDay"))
-                    .font(.caption)
-                    .foregroundStyle(secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !compact {
+                    Text(isMonthly ? AppText.string("money.selectMonth") : AppText.string("money.selectDay"))
+                        .font(.caption)
+                        .foregroundStyle(secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Text(AppText.string("money.chart.separateScales"))
                     .font(.caption)
                     .foregroundStyle(secondary)
@@ -219,7 +236,7 @@ struct MoneyExpenseChart: View {
                                 fittedColumns(lanes)
                             }
                         }
-                        .frame(height: plotHeight * 2 + laneSpacing + headingHeight + labelHeight + monthScrollerInset)
+                        .frame(height: columnsHeight + monthScrollerInset)
                     } else {
                         fittedColumns(lanes)
                     }
@@ -229,22 +246,103 @@ struct MoneyExpenseChart: View {
     }
 
     private func fittedColumns(_ lanes: [LanePlot]) -> some View {
-        HStack(alignment: .top, spacing: columnSpacing) {
-            ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                column(point, lanes: lanes, showsTick: showsTick(at: index))
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let pitch = (width + columnSpacing) / CGFloat(max(1, points.count))
+            HStack(alignment: .top, spacing: columnSpacing) {
+                ForEach(points) { point in
+                    column(point, lanes: lanes, showsTick: false)
+                        .frame(width: max(0, pitch - columnSpacing))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay {
+                if !points.isEmpty {
+                    MoneyChartPointerInput(dateHandoffOnly: true, choose: { x in
+                        selectAfterDateEditing(at: x, width: width)
+                    })
+                    .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                fittedDateAxis(width: width, pitch: pitch)
             }
         }
-        .overlay {
-            if !points.isEmpty {
-                GeometryReader { proxy in
-                    MoneyChartPointerInput(dateHandoffOnly: true, choose: { x in
-                        selectAfterDateEditing(at: x, width: proxy.size.width)
-                    })
+        .frame(height: columnsHeight)
+        .onMoveCommand { moveFocus($0, revealsColumn: false) }
+    }
+
+    private func fittedDateAxis(width: CGFloat, pitch: CGFloat) -> some View {
+        let ticks = fittedDateTicks(width: width, pitch: pitch)
+        return ZStack(alignment: .topLeading) {
+            Color.clear.allowsHitTesting(false)
+            ForEach(ticks) { tick in
+                Button {
+                    selectFromDateAxis(tick.point)
+                } label: {
+                    dateLabel(tick.title, selected: isSelected(tick.point))
+                        .fixedSize()
+                        .frame(width: tick.halfWidth * 2, height: labelHeight)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .accessibilityHidden(true)
+                .uiSmokeControl(id: "desktop.money.chart.date-tick.\(MoneyChartPoint.key(tick.point.day))", value: { tick.title })
+                .position(x: tick.center, y: labelHeight / 2)
+            }
+        }
+        .frame(height: labelHeight)
+        .uiSmokeControl(id: "desktop.money.chart.date-axis")
+        .overlay {
+            if !ticks.isEmpty {
+                let printed = { (x: CGFloat) in ticks.first { $0.leadingEdge <= x && x <= $0.trailingEdge }?.point }
+                let target = { (x: CGFloat) in printed(x) ?? fittedPoint(at: x, width: width) }
+                // A printed date can exceed its bar. Focus the same native responder
+                // after a normal button click and during the date-field handoff.
+                MoneyChartPointerInput(dateHandoffOnly: true, choose: { x in
+                    if let point = target(x) { selectFromDateAxis(point) }
+                }, step: { offset in
+                    guard !isMonthly, let current = points.firstIndex(where: isSelected),
+                          points.indices.contains(current + offset) else { return }
+                    select(points[current + offset])
+                }, targetAtX: { x in
+                    target(x).map { AnyHashable($0.id) }
+                }, focusTarget: dateAxisFocus)
                 .accessibilityHidden(true)
             }
         }
-        .onMoveCommand { moveFocus($0, revealsColumn: false) }
+    }
+
+    private func selectFromDateAxis(_ point: MoneyChartPoint) {
+        pendingPlotFocus = nil
+        restorePlotFocus = false
+        select(point)
+        dateAxisFocus.takeFocus()
+    }
+
+    private func fittedDateTicks(width: CGFloat, pitch: CGFloat) -> [DateTick] {
+        let font = NSFont.systemFont(ofSize: dateLabelSize, weight: .semibold)
+        let candidates = points.enumerated().compactMap { index, point -> DateTick? in
+            guard showsTick(at: index) else { return nil }
+            let title = tickLabel(point)
+            let textWidth = ceil((title as NSString).size(withAttributes: [.font: font]).width) + 1
+            guard textWidth <= width else { return nil }
+            let halfWidth = textWidth / 2
+            let columnCenter = (CGFloat(index) + 0.5) * pitch - columnSpacing / 2
+            let center = min(max(halfWidth, columnCenter), width - halfWidth)
+            return DateTick(point: point, title: title, center: center, halfWidth: halfWidth)
+        }
+        guard let last = candidates.last else { return [] }
+        let gap: CGFloat = 4
+        var visible: [DateTick] = []
+        for tick in candidates.dropLast() {
+            let previousEdge = visible.last?.trailingEdge ?? -gap
+            if tick.leadingEdge >= previousEdge + gap && tick.trailingEdge + gap <= last.leadingEdge {
+                visible.append(tick)
+            }
+        }
+        return visible + [last]
     }
 
     private func scrollingColumns(_ lanes: [LanePlot]) -> some View {
@@ -278,11 +376,18 @@ struct MoneyExpenseChart: View {
     }
 
     private func selectAfterDateEditing(at x: CGFloat, width: CGFloat) {
+        if let point = fittedPoint(at: x, width: width) {
+            selectAfterDateEditing(point)
+        }
+    }
+
+    private func fittedPoint(at x: CGFloat, width: CGFloat) -> MoneyChartPoint? {
+        guard !points.isEmpty, x >= 0, x <= width else { return nil }
         let pitch = (width + columnSpacing) / CGFloat(points.count)
-        guard pitch > columnSpacing else { return }
+        guard pitch > columnSpacing else { return nil }
         let index = Int(x / pitch)
-        guard points.indices.contains(index), x - CGFloat(index) * pitch < pitch - columnSpacing else { return }
-        selectAfterDateEditing(points[index])
+        guard points.indices.contains(index), x - CGFloat(index) * pitch < pitch - columnSpacing else { return nil }
+        return points[index]
     }
 
     private func selectAfterDateEditing(_ point: MoneyChartPoint) {
@@ -290,6 +395,12 @@ struct MoneyExpenseChart: View {
         restorePlotFocus = isMonthly
         select(point)
         focused = point.id
+    }
+
+    private func selectFromButton(_ point: MoneyChartPoint) {
+        pendingPlotFocus = nil
+        if isMonthly { restorePlotFocus = DeletionConfirmationFocus.keyboardEventIsCurrent || focused == point.id }
+        select(point)
     }
 
     private var selectedPoint: MoneyChartPoint? { points.last(where: isSelected) }
@@ -355,20 +466,14 @@ struct MoneyExpenseChart: View {
         let received = MoneyAmount.format(point.income, locale: locale)
         let summary = AppText.string("money.chart.amounts", spent, received)
         return Button {
-            pendingPlotFocus = nil
-            if isMonthly { restorePlotFocus = DeletionConfirmationFocus.keyboardEventIsCurrent || focused == point.id }
-            select(point)
+            selectFromButton(point)
         } label: {
             VStack(spacing: 0) {
                 ForEach(lanes) { lane in
                     if lane.lane != .expenses { Color.clear.frame(height: spaceBeforePlot(lane.lane)) }
                     bar(point[keyPath: lane.lane.amount], in: lane, selected: selected)
                 }
-                Text(showsTick ? tickLabel(point) : "")
-                    .font(.system(size: 10, weight: selected ? .semibold : .regular))
-                    .foregroundStyle(selected ? accent : secondary)
-                    .lineLimit(1)
-                    .frame(height: labelHeight)
+                columnDateLabel(point, showsTick: showsTick, selected: selected)
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -388,6 +493,23 @@ struct MoneyExpenseChart: View {
             focused = point.id
             pendingPlotFocus = nil
         }
+    }
+
+    @ViewBuilder private func columnDateLabel(_ point: MoneyChartPoint, showsTick: Bool, selected: Bool) -> some View {
+        if showsTick {
+            let label = dateLabel(tickLabel(point), selected: selected).frame(height: labelHeight)
+            if point.id == points.last?.id { label.uiSmokeControl(id: "desktop.money.chart.date-axis") }
+            else { label }
+        } else {
+            Color.clear.frame(height: labelHeight)
+        }
+    }
+
+    private func dateLabel(_ title: String, selected: Bool) -> some View {
+        Text(title)
+            .font(.system(size: dateLabelSize, weight: selected ? .semibold : .regular))
+            .foregroundStyle(selected ? accent : secondary)
+            .lineLimit(1)
     }
 
     private func bar(_ amount: Int64, in plot: LanePlot, selected: Bool) -> some View {

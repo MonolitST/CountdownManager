@@ -309,8 +309,7 @@ struct ManagerView: View {
     }
 
     private var listScreen: some View {
-        let todayLabel = currentDayHeaderLabel(store.today, locale: locale)
-        return VStack(spacing: 0) {
+        VStack(spacing: 0) {
             if editorSession.desktopIsPresented || editorSession.subtaskTransfer?.surface == .desktop {
                 Text(editorSession.subtaskTransfer?.surface == .desktop
                      ? AppText.string("panel.pendingTransfer") : AppText.string("panel.pendingEditor"))
@@ -318,14 +317,8 @@ struct ManagerView: View {
                     .padding(8)
                     .accessibilityIdentifier("desktop.editor.active")
             }
-            HStack {
-                Text(todayLabel)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(palette.secondaryInk(for: colorScheme))
-                    .lineLimit(1)
-                    .accessibilityIdentifier("header.today")
-                    .uiSmokeControl(id: "header.today", value: { todayLabel })
-                Spacer()
+            HStack(spacing: 8) {
+                currentDate
                 PlannerSectionPicker(selection: sectionSelection, surface: "panel")
                     .disabled(!canSelectSection)
             }
@@ -372,6 +365,23 @@ struct ManagerView: View {
         .onChange(of: canApplyMoneyHandoff) { allowed in
             if allowed { applyMoneyHandoff(moneyHandoff?.panel.value) }
         }
+    }
+
+    private var currentDate: some View {
+        let full = currentDayHeaderLabel(store.today, locale: locale)
+        let compact = currentDayHeaderLabel(store.today, locale: locale, abbreviatedMonth: true)
+        return ViewThatFits(in: .horizontal) {
+            Text(full).fixedSize()
+            Text(compact).fixedSize()
+                .uiSmokeControl(id: "header.today.compact", value: { compact })
+        }
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(palette.secondaryInk(for: colorScheme))
+        .lineLimit(1)
+        .accessibilityLabel(full)
+        .accessibilityIdentifier("header.today")
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .uiSmokeControl(id: "header.today", value: { full })
     }
 
     private var canApplyMoneyHandoff: Bool { !listScreenCovered && canSelectSection }
@@ -434,7 +444,7 @@ struct ManagerView: View {
                         .disabled(!canEditRecord)
                 }
                 savedItemsScroll(for: .records) {
-                    PlannerCardFlowLayout(feedProgress: 1) {
+                    PlannerCardFlowLayout(mode: .feed) {
                         ForEach(store.records) { recordCard($0) }
                         RecordDropGap(smokeID: "panel.record.order-gap")
                     }

@@ -185,7 +185,7 @@ struct DesktopRootView: View {
 
     var body: some View {
         let collection = collection
-        let records = section == .records ? recordCollection : []
+        let records = recordCollection
         let visibleIDs = section == .events ? collection.events.map(\.id) : records.map(\.id)
         VStack(spacing: 0) {
             desktopCommandBar
@@ -394,31 +394,16 @@ struct DesktopRootView: View {
     }
 
     private func splitContent(_ collection: DesktopEventCollection, records: [UndatedRecord]) -> some View {
-        let visibleSection = section
-        return GeometryReader { geometry in
+        GeometryReader { geometry in
             let available = max(0, geometry.size.width - 1)
             let minimum = min(desktopMinimumPaneWidth(contentWidth: geometry.size.width), available / 2)
             let maximum = available - minimum
             HSplitView {
-                DesktopEventBrowser(
-                    store: store, weather: weather, section: section, collection: collection, records: records, mode: mode,
-                    selectedID: selectedID, search: search,
-                    select: { id in
-                        guard canBrowseSelection, section == visibleSection else { return }
-                        selectedID = id
-                    }, resetFilters: {
-                        guard canBrowseSelection, section == visibleSection else { return }
-                        resetFilters()
-                    },
-                    create: {
-                        guard section == visibleSection else { return }
-                        if section == .records { beginRecordEditor() }
-                        else { beginEditor(preset: .today(store.today)) }
-                    }, canCreate: canMutate,
-                    canReorderRecords: section == .records && canMutate && !store.hasPendingPersistence
-                        && !isProcessingActions && pendingActions.isEmpty && search.query.isEmpty && records.count > 1,
-                    editorSession: editorSession, showTextAttachment: presentTextAttachment
-                )
+                // Each scroll view owns its viewport even while the other section is visible.
+                ZStack {
+                    plannerBrowser(.events, collection: collection, records: [])
+                    plannerBrowser(.records, collection: collection, records: records)
+                }
                 .frame(minWidth: minimum, maxWidth: maximum)
                 .layoutPriority(1)
                 .background { DesktopDividerAnchor(target: .planner) }
@@ -436,6 +421,37 @@ struct DesktopRootView: View {
             .overlay { DesktopDividerGrip(target: .planner, isEnabled: !browsingMoney && canResizeDesktopSplit) }
             .uiSmokeControl(id: "desktop.split")
         }
+    }
+
+    private func plannerBrowser(
+        _ browserSection: PlannerSection, collection: DesktopEventCollection, records: [UndatedRecord]
+    ) -> some View {
+        let isEvents = browserSection == .events
+        let isActive = section == browserSection && !browsingMoney
+        let browserSearch = DesktopEventSearch(isEvents ? eventQuery : recordQuery)
+        let canCreate = isActive && canMutate
+        return DesktopEventBrowser(
+            store: store, weather: weather, section: browserSection, collection: collection, records: records, mode: mode,
+            selectedID: isEvents ? selectedEventID : selectedRecordID, search: browserSearch,
+            select: { id in
+                guard canBrowseSelection, section == browserSection, !browsingMoney else { return }
+                selectedID = id
+            }, resetFilters: {
+                guard canBrowseSelection, section == browserSection, !browsingMoney else { return }
+                resetFilters()
+            }, create: {
+                guard section == browserSection, !browsingMoney else { return }
+                if isEvents { beginEditor(preset: .today(store.today)) }
+                else { beginRecordEditor() }
+            }, canCreate: canCreate,
+            canReorderRecords: !isEvents && canCreate && !store.hasPendingPersistence && !isProcessingActions
+                && pendingActions.isEmpty && browserSearch.query.isEmpty && records.count > 1,
+            editorSession: editorSession, showTextAttachment: presentTextAttachment
+        )
+        .opacity(isActive ? 1 : 0)
+        .disabled(!isActive)
+        .allowsHitTesting(isActive)
+        .accessibilityHidden(!isActive)
     }
 
     private var canResizeDesktopSplit: Bool {
@@ -466,7 +482,7 @@ struct DesktopRootView: View {
             dismissals: moneyHandoff?.leavingDesktop.eraseToAnyPublisher(),
             search: moneySearch, searchScope: $moneySearchScope,
             showsGuidance: browsingMoney && coversInspector, canResize: browsingMoney && canResizeDesktopSplit) {
-            inspectorGuidance(in: .money)
+            AnyView(inspectorGuidance(in: .money))
         }
     }
 

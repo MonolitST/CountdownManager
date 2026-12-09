@@ -1331,8 +1331,8 @@ final class DesktopSmokeRuntime {
         let quarter = try value(latest.adding(-2), "first month of the latest quarter")
         let beforeQuarter = try value(latest.adding(-3), "month just outside the latest quarter")
         let year = try value(latest.adding(-11), "first month of the latest year")
-        let oldExpense = try MoneyOperation(kind: .expense, day: oldDay, amount: 980_000, note: "Мастерская")
-        let oldIncome = try MoneyOperation(kind: .income, day: oldDay, amount: 240_000, note: "Возврат")
+        let oldExpense = try MoneyOperation(kind: .expense, day: oldDay, amount: 1_973_930, note: "Мастерская")
+        let oldIncome = try MoneyOperation(kind: .income, day: oldDay, amount: 3_653_070, note: "Возврат")
         try await replaceMoneyFixture(with: [
             oldExpense, oldIncome,
             try MoneyOperation(kind: .expense, day: year.firstDay, amount: 280_000),
@@ -1353,6 +1353,7 @@ final class DesktopSmokeRuntime {
         }
         let scroll = try await moneySpendingScroll(in: window)
         try scrollBrowser(scroll, toEnd: false)
+        try await verifyCashFlowDateAxis(in: window, scroll: scroll)
         try await press("desktop.money.period.threeMonths")
         try await expect("desktop.money.period.today", MoneyPeriod.threeMonths.rawValue)
         let chartPrefix = "desktop.money.chart.month."
@@ -1368,10 +1369,14 @@ final class DesktopSmokeRuntime {
         try await verifyAllMoneyDrillDown(in: window, scroll: scroll, oldest: earliest, operation: oldExpense)
 
         let history = "desktop.money.history"
+        try await verifyMoneyChartModeScroll(in: window, cashFlow: scroll)
         try scrollBrowser(scroll, toEnd: false)
         try await press("desktop.money.chart.history")
         try await expect("\(history).chart", "all")
         try await expect("\(history).first-month", "\(earliest.year)-\(earliest.month)")
+        let monthCount = latest.year * 12 + latest.month - earliest.year * 12 - earliest.month + 1
+        try await verifyStableMoneyHistoryTicks(in: window, first: earliest, last: latest, monthCount: monthCount)
+        try await verifyHistoryCurrencyFits(in: window, day: oldDay, expenses: oldExpense.amount, income: oldIncome.amount)
         try await press("\(history).range.twelveMonths")
         try await expect("\(history).chart", "twelveMonths")
         try await expect("\(history).first-month", "\(year.year)-\(year.month)")
@@ -1383,11 +1388,208 @@ final class DesktopSmokeRuntime {
         try await expect("\(history).first-month", "\(earliest.year)-\(earliest.month)")
         try await press("desktop.money.chart.expenses")
         try await expect("desktop.money.period.today", MoneyPeriod.all.rawValue)
+        try await verifyHistoryKeepsEarlierRevealedMonth(in: window, earliest: earliest, monthCount: monthCount)
         let finalJournalBytes = try Data(contentsOf: journal)
         try require(finalJournalBytes == journalBytes && (try? Data(contentsOf: balance)) == balanceBytes,
                     "Changing Money ranges or opening older operations changed the journal or balance file")
         passed.append("Three calendar months include the current month; All opens the oldest month's saved day and operation")
         passed.append("History's twelve-month and All selectors fit at minimum width, retain the cash-flow range and leave journal files unchanged")
+    }
+
+    private func verifyHistoryKeepsEarlierRevealedMonth(in window: NSWindow, earliest: MoneyMonth,
+                                                        monthCount: Int) async throws {
+        let earlier = try value(earliest.adding(-3), "empty month preceding the journal")
+        let root = try value(window.contentView, "Cash-flow window with a native day field")
+        try await wait("the native cash-flow day field returns after leaving History") {
+            self.copyDatePicker(in: root) != nil
+        }
+        let picker = try value(copyDatePicker(in: root), "Cash-flow day picker")
+        picker.dateValue = earlier.firstDay.date(calendar: MoneyLedger.civilCalendar)
+        try require(picker.sendAction(picker.action, to: picker.target), "could not choose an earlier cash-flow day")
+        try await expectMoneyPickerDay(earlier.firstDay, in: window, after: "choosing an empty month before the journal")
+        try await press("desktop.money.chart.history")
+        let firstMonth = "desktop.money.history.first-month"
+        let first = "\(earlier.year)-\(earlier.month)"
+        try await expect(firstMonth, first)
+        try await clickMoneyHistoryMonth(at: 3.5 / CGFloat(monthCount + 3), in: window)
+        try await expect("desktop.money.history.selected-month", "\(earliest.year)-\(earliest.month)")
+        try await expect(firstMonth, first)
+        passed.append("Selecting a saved History month retains the earlier empty months revealed from cash flow")
+    }
+
+    private func verifyCashFlowDateAxis(in window: NSWindow, scroll: NSScrollView) async throws {
+        let root = try value(window.contentView, "cash-flow window content")
+        let grip = try value(dividerGrip(in: root, target: .money), "cash-flow divider")
+        grip.refreshSplitView()
+        let split = try value(grip.splitView, "cash-flow native split")
+        let savedPosition = split.arrangedSubviews[0].frame.maxX
+        defer { split.setPosition(savedPosition, ofDividerAt: 0) }
+        split.setPosition(split.minPossiblePositionOfDivider(at: 0), ofDividerAt: 0)
+        for range in ["sevenDays", "thirtyDays", "threeMonths", "sixMonths", "twelveMonths", "all"] {
+            try await press("desktop.money.period.\(range)")
+            try await expect("desktop.money.period.today", range)
+            try await wait("cash-flow dates are wholly visible at rest for \(range)") {
+                guard let axis = self.controls.inputFrame("desktop.money.chart.date-axis", in: window) else { return false }
+                let viewport = self.moneyViewport(scroll.contentView, in: window)
+                return axis.height > 8 && axis.minY >= viewport.minY - 1 && axis.maxY <= viewport.maxY + 1
+            }
+            if range == "thirtyDays" {
+                try await verifyCashFlowTickClicks(in: window, root: root)
+            }
+        }
+        passed.append("Both cash-flow rows and date labels fit the minimum window in every multi-day period")
+    }
+
+    private func verifyReadableCashFlowTicks(in window: NSWindow) async throws {
+        let prefix = "desktop.money.chart.date-tick."
+        let font = NSFont.systemFont(ofSize: 10, weight: .semibold)
+        try await wait("cash-flow date ticks fit wholly in their own space") {
+            let identifiers = self.controls.ids(withPrefix: prefix)
+            let ticks = identifiers.compactMap { id -> CGRect? in
+                guard let frame = self.controls.inputFrame(id, in: window), let label = self.controls.value(id),
+                      !label.isEmpty else { return nil }
+                let requiredWidth = (label as NSString).size(withAttributes: [.font: font]).width
+                return frame.width + 1 >= requiredWidth ? frame : nil
+            }.sorted { $0.minX < $1.minX }
+            return ticks.count == identifiers.count && ticks.count >= 5
+                && zip(ticks, ticks.dropFirst()).allSatisfy { $0.0.maxX <= $0.1.minX + 1 }
+        }
+    }
+
+    private func verifyCashFlowTickClicks(in window: NSWindow, root: NSView) async throws {
+        let latest = store.today
+        let earliest = try value(MoneyLedger.adjacentDay(latest, by: -29), "first day of the 30-day period")
+        let prefix = "desktop.money.chart.date-tick."
+        let leadingID = prefix + MoneyChartPoint.key(earliest)
+        let trailingID = prefix + MoneyChartPoint.key(latest)
+        try await wait("both endpoints of the new 30-day layout are rendered") {
+            self.controls.inputFrame(leadingID, in: window) != nil && self.controls.inputFrame(trailingID, in: window) != nil
+        }
+        try await verifyReadableCashFlowTicks(in: window)
+        let leadingLabel = try value(controls.inputFrame(leadingID, in: window), "first date label")
+        let trailingLabel = try value(controls.inputFrame(trailingID, in: window), "last date label")
+        let first = CGPoint(x: leadingLabel.maxX - 0.75, y: leadingLabel.midY)
+        try postReorderMouse(.leftMouseDown, at: first, in: window)
+        try postReorderMouse(.leftMouseUp, at: first, in: window)
+        try await expectMoneyPickerDay(earliest, in: window, after: "clicking the inner edge of the first date label")
+        let picker = try value(copyDatePicker(in: root), "focused day picker for the axis handoff")
+        try require(window.makeFirstResponder(picker) && window.firstResponder === picker, "native day field could not start editing")
+        let last = CGPoint(x: trailingLabel.minX + 0.75, y: trailingLabel.midY)
+        window.sendEvent(try reorderMouseEvent(.leftMouseDown, at: first, in: window))
+        window.sendEvent(try reorderMouseEvent(.leftMouseDragged, at: last, in: window))
+        window.sendEvent(try reorderMouseEvent(.leftMouseUp, at: last, in: window))
+        try require(!moneyDateFieldHasFocus(picker, in: window), "the date editor did not hand off the drag")
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let pickerAfterDrag = try value(copyDatePicker(in: root), "native day picker after the canceled drag")
+        try require(Day(pickerAfterDrag.dateValue, calendar: MoneyLedger.civilCalendar) == earliest,
+                    "releasing on an unpressed date changed the day")
+        try require(window.makeFirstResponder(pickerAfterDrag) && window.firstResponder === pickerAfterDrag,
+                    "cannot refocus the native date field")
+        window.sendEvent(try reorderMouseEvent(.leftMouseDown, at: last, in: window))
+        window.sendEvent(try reorderMouseEvent(.leftMouseUp, at: last, in: window))
+        try await expectMoneyPickerDay(latest, in: window, after: "clicking the inner edge of the last date label from the date editor")
+        try require(!moneyDateFieldHasFocus(pickerAfterDrag, in: window), "the axis click left the native date field focused")
+        try postReorderMouse(.leftMouseDown, at: first, in: window)
+        try postReorderMouse(.leftMouseUp, at: first, in: window)
+        try await expectMoneyPickerDay(earliest, in: window, after: "clicking a label while a different date column is focused")
+        try await wait("the clicked label focuses the native date axis") {
+            (window.firstResponder as? MoneyChartPointerInput.InputView)?.isPointerFocusOnly == true
+        }
+        window.sendEvent(try windowKeyDown("\u{F703}", code: 124, modifiers: [.numericPad, .function], in: window))
+        let next = try value(MoneyLedger.adjacentDay(earliest, by: 1), "day after the clicked date")
+        try await expectMoneyPickerDay(next, in: window, after: "stepping from the clicked date with the right arrow")
+        try postReorderMouse(.leftMouseDown, at: last, in: window)
+        try postReorderMouse(.leftMouseUp, at: last, in: window)
+        try await expectMoneyPickerDay(latest, in: window, after: "restoring today before the All viewport verification")
+        passed.append("Date-label edges open the printed date both normally and from the active native date editor")
+        passed.append("Date-label drags do not select another day, and arrows continue from the clicked label")
+    }
+
+    private func verifyMoneyChartModeScroll(in window: NSWindow, cashFlow: NSScrollView) async throws {
+        let target = "desktop.money.chart.mode"
+        let picker = try value(controls.inputFrame(target, in: window), "chart selector before scrolling")
+        try await revealMoneySpendingTiles(cashFlow, in: window)
+        let cashOrigin = cashFlow.contentView.bounds.origin
+        try require(cashOrigin.y > 24, "cash-flow fixture must have a nontrivial vertical offset")
+        try await press("desktop.money.chart.history")
+        try await expect("desktop.money.chart.history", "history")
+        let history = try await moneyOverviewScroll(in: window, mode: "history")
+        try require(history !== cashFlow, "History reused the cash-flow document")
+        let historyOrigin = history.contentView.bounds.origin
+        for _ in 0..<3 {
+            try await press("desktop.money.chart.expenses")
+            try await expect("desktop.money.chart.expenses", "expenses")
+            try await wait("cash-flow viewport returns at its prior offset") {
+                let active = self.controls.entries["desktop.money.overview.scroll.expenses"]
+                return active?.isEnabled == true && active?.enclosingScrollView?() === cashFlow && cashFlow.window === window
+                    && abs(cashFlow.contentView.bounds.minY - cashOrigin.y) < 1
+                    && self.controls.inputFrame(target, in: window) == picker
+            }
+            try await press("desktop.money.chart.history")
+            try await expect("desktop.money.chart.history", "history")
+            try await wait("History keeps its own position and a fixed chart selector") {
+                let active = self.controls.entries["desktop.money.overview.scroll.history"]
+                return active?.isEnabled == true && active?.enclosingScrollView?() === history && history.window === window
+                    && abs(history.contentView.bounds.minY - historyOrigin.y) < 1
+                    && self.controls.inputFrame(target, in: window) == picker
+            }
+        }
+        try await press("desktop.money.chart.expenses")
+        try await expect("desktop.money.chart.expenses", "expenses")
+        passed.append("Rapid repeated chart switches preserve each native viewport and hold the mode control in place")
+    }
+
+    private func verifyStableMoneyHistoryTicks(in window: NSWindow, first: MoneyMonth, last: MoneyMonth,
+                                               monthCount: Int) async throws {
+        let prefix = "desktop.money.history.tick."
+        let firstID = "\(prefix)\(first.year)-\(first.month)"
+        let lastID = "\(prefix)\(last.year)-\(last.month)"
+        try await wait("multi-year native History axis lays out its endpoints") {
+            self.controls.frame(firstID) != nil && self.controls.frame(lastID) != nil
+        }
+        func tickFrames() -> [String: CGRect] {
+            Dictionary(uniqueKeysWithValues: controls.ids(withPrefix: prefix).compactMap { id in
+                controls.frame(id).map { (id, $0) }
+            })
+        }
+        let baseline = tickFrames()
+        let ordered = baseline.values.sorted { $0.minX < $1.minX }
+        try require(ordered.count >= 3 && zip(ordered, ordered.dropFirst()).allSatisfy { $0.0.maxX + 2 <= $0.1.minX },
+                    "visible History labels must have their own nonoverlapping space: \(baseline)")
+        for index in [monthCount / 4, monthCount / 2, (monthCount * 3) / 4, 0] {
+            let selected = try value(first.adding(index), "intermediate History month")
+            try await clickMoneyHistoryMonth(at: (CGFloat(index) + 0.5) / CGFloat(monthCount), in: window)
+            try await expect("desktop.money.history.selected-month", "\(selected.year)-\(selected.month)")
+            try await wait("selecting an off-tick month preserves native axis labels and positions") {
+                tickFrames() == baseline
+            }
+        }
+        passed.append("Multi-year History keeps the same nonoverlapping labels when a plotted month is selected")
+    }
+
+    private func verifyHistoryCurrencyFits(in window: NSWindow, day: Day, expenses: Int64, income: Int64) async throws {
+        let content = try value(window.contentView, "History native split content")
+        let grip = try value(dividerGrip(in: content, target: .money), "History native divider")
+        grip.refreshSplitView()
+        let split = try value(grip.splitView, "History native split")
+        let savedPosition = split.arrangedSubviews[0].frame.maxX
+        defer { split.setPosition(savedPosition, ofDividerAt: 0) }
+        split.setPosition(split.maxPossiblePositionOfDivider(at: 0), ofDividerAt: 0)
+        try await expectHistoryDay(day, expenses: expenses, income: income)
+        let row = historyDayControl(day)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .semibold)
+        let locale = AppText.language.locale
+        let amounts = [(row + ".spent", expenses), (row + ".received", income)]
+        try await wait("both complete currency labels fit on one line in the minimum History inspector") {
+            amounts.allSatisfy { id, value in
+                guard let amount = self.controls.frame(id) else { return false }
+                let text = MoneyAmount.format(value, locale: locale) as NSString
+                let minimumWidth = text.size(withAttributes: [.font: font]).width * 0.75
+                return amount.height > 10 && amount.height <= 20 && amount.width + 1 >= minimumWidth
+            }
+        }
+        try capture("desktop-money-history-narrow-currency", window: window)
+        passed.append("History amounts and currency stay together in the narrow inspector")
     }
 
     private func verifyScrollableMoneyChart(in window: NSWindow, overview: NSScrollView) async throws {
@@ -1419,6 +1621,9 @@ final class DesktopSmokeRuntime {
         let monthID = "\(prefix).month." + String(format: "%04d-%02d", oldest.year, oldest.month)
         try await expectSpendingTile(monthID, expenses: operation.amount)
         try await clickMoneyControl(monthID, in: window)
+        try await expectMoneyPickerDay(operation.day, in: window, after: "opening the oldest month map")
+        try scrollBrowser(scroll, toEnd: false)
+        try await verifyReadableCashFlowTicks(in: window)
         try await revealMoneySpendingTiles(scroll, in: window)
         let dayID = "\(prefix).day.\(spendingDayKey(operation.day))"
         try await expectSpendingTile(dayID, expenses: operation.amount)
@@ -1938,13 +2143,13 @@ final class DesktopSmokeRuntime {
     }
 
     private func moneySpendingScroll(in window: NSWindow) async throws -> NSScrollView {
-        let root = try value(window.contentView, "Money window content")
+        try await moneyOverviewScroll(in: window, mode: "expenses")
+    }
+
+    private func moneyOverviewScroll(in window: NSWindow, mode: String) async throws -> NSScrollView {
         func matches() -> NSScrollView? {
-            guard let overview = controls.inputFrame("desktop.money.overview", in: window) else { return nil }
-            return nativeViews(NSScrollView.self, in: root).first { scroll in
-                let frame = scroll.convert(scroll.bounds, to: nil)
-                return abs(frame.midX - overview.midX) < 2 && abs(frame.width - overview.width) < 20
-            }
+            let scroll = controls.entries["desktop.money.overview.scroll.\(mode)"]?.enclosingScrollView?()
+            return scroll?.window === window ? scroll : nil
         }
         try await wait("the Money overview mounts its native scroll view") { matches() != nil }
         return try value(matches(), "Money overview native scroll view")
@@ -3347,7 +3552,7 @@ final class DesktopSmokeRuntime {
 
         try await press("desktop.mode")
         try await wait("record feed ready") {
-            guard self.controls.value("desktop.mode") == "feed", let viewport = self.controls.frame("desktop.browser"),
+            guard self.controls.value("desktop.mode") == "feed", let viewport = self.controls.frame("desktop.record.browser"),
                   let a = self.controls.inputFrame(desktopPrefix + source.id.uuidString, in: desktop),
                   let b = self.controls.inputFrame(desktopPrefix + target.id.uuidString, in: desktop) else { return false }
             return abs(a.width - (viewport.width - 48)) < 1 && abs(b.width - a.width) < 1 && b.minY > a.minY
@@ -3733,7 +3938,7 @@ final class DesktopSmokeRuntime {
         try await wait("record search keeps its matching record") {
             self.controls.frame("desktop.record.\(recordID.uuidString)") != nil
         }
-        try require(controls.frame("desktop.event.\(eventID.uuidString)") == nil, "record search exposed a dated event")
+        try require(controls.entries["desktop.event.\(eventID.uuidString)"]?.isEnabled != true, "record search exposed a dated event")
         try await replaceFocusedText(control: "desktop.search", text: "")
         try await press("desktop.section.events")
         try await expect("desktop.section", "events")
@@ -3742,7 +3947,7 @@ final class DesktopSmokeRuntime {
         try await wait("event search keeps its matching dated event") {
             self.controls.frame("desktop.event.\(eventID.uuidString)") != nil
         }
-        try require(controls.frame("desktop.record.\(recordID.uuidString)") == nil, "event search exposed a record")
+        try require(controls.entries["desktop.record.\(recordID.uuidString)"]?.isEnabled != true, "event search exposed a record")
         try await replaceFocusedText(control: "desktop.search", text: "")
     }
 
@@ -4666,11 +4871,16 @@ final class DesktopSmokeRuntime {
 
     private func postOnboardingKey(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags = [],
                                    repeating: Bool = false, to window: NSWindow) throws {
-        let event = try value(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
+        NSApp.postEvent(try windowKeyDown(characters, code: code, modifiers: modifiers, repeating: repeating, in: window),
+                        atStart: false)
+    }
+
+    private func windowKeyDown(_ characters: String, code: UInt16, modifiers: NSEvent.ModifierFlags,
+                               repeating: Bool = false, in window: NSWindow) throws -> NSEvent {
+        try value(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers,
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
             characters: characters, charactersIgnoringModifiers: characters, isARepeat: repeating, keyCode: code),
-            "native Help keyboard event")
-        NSApp.postEvent(event, atStart: false)
+            "native window keyboard event")
     }
 
     private func captureInactiveOnboardingHelp() async throws {
@@ -7204,12 +7414,15 @@ final class DesktopSmokeRuntime {
     }
 
     private func postReorderMouse(_ type: NSEvent.EventType, at topDown: CGPoint, in window: NSWindow) throws {
+        NSApp.postEvent(try reorderMouseEvent(type, at: topDown, in: window), atStart: false)
+    }
+
+    private func reorderMouseEvent(_ type: NSEvent.EventType, at topDown: CGPoint, in window: NSWindow) throws -> NSEvent {
         // The input measurements use top-down window coordinates. NSEvent uses bottom-up window coordinates.
         let location = CGPoint(x: topDown.x, y: window.frame.height - topDown.y)
-        let event = try value(NSEvent.mouseEvent(with: type, location: location,
+        return try value(NSEvent.mouseEvent(with: type, location: location,
             modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
             context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1), "native reorder input")
-        NSApp.postEvent(event, atStart: false)
     }
 
     private func requireSavedTaskOrder(_ expected: [Subtask], eventID: UUID) async throws {
@@ -8962,6 +9175,94 @@ final class DesktopSmokeRuntime {
         try scrollBrowser(scroll, toEnd: false)
         try await expect(scope + "desktop.presentation.\(favorite.id)", "favorite")
         passed.append("forty additional events remain scrollable through the final month in grid/list, selectable at the end and retain favorite and divider")
+        try await verifyPlannerBrowserPositions(in: window, fixture: fixture, event: last, scope: scope)
+    }
+
+    private func verifyPlannerBrowserPositions(in window: NSWindow, fixture: Store, event: Countdown, scope: String) async throws {
+        let eventBrowser = scope + "desktop.browser.content"
+        let recordBrowser = scope + "desktop.record.browser.content"
+        let section = scope + "desktop.section."
+        let events = try value(controls.entries[eventBrowser]?.enclosingScrollView?(), "Events native browser")
+        try scrollBrowser(events, toEnd: true)
+        try await requireVisibleBrowserEvent(event.id, window: window, scroll: events, controlScope: scope)
+        let eventY = events.contentView.bounds.minY
+        try require(eventY > 100 && fixture.records.isEmpty, "scroll fixture must have long Events and empty Records")
+        try await press(section + "records")
+        try await wait("only the empty Records browser is interactive") {
+            self.controls.entries[scope + "desktop.record.empty.create"]?.isEnabled == true
+                && self.controls.entries[scope + "desktop.event.\(event.id)"]?.isEnabled == false
+        }
+        let records = try value(controls.entries[recordBrowser]?.enclosingScrollView?(), "Records native browser")
+        try require(records !== events, "desktop sections share a native browser")
+        try await press(section + "events")
+        try require(abs(events.contentView.bounds.minY - eventY) < 1, "empty Records reset Events' position")
+        try await requireVisibleBrowserEvent(event.id, window: window, scroll: events, controlScope: scope)
+        try await expect(scope + "desktop.inspector", event.id.uuidString)
+
+        for index in 1...24 {
+            let item = UndatedRecord(title: "Заметка \(index) для проверки прокрутки",
+                                     note: "Длинный текст проверяет перенос слов при смене сетки и списка.")
+            let saved = await fixture.saveRecord(item)
+            try require(saved, "cannot seed the record browsing fixture")
+        }
+        let before = fixture.records
+        try await press(section + "records")
+        try await expect(scope + "desktop.section", "records")
+        let ids = before.prefix(2).map { scope + "desktop.record.\($0.id.uuidString)" }
+        try await verifyRecordModeFrames(ids, in: window, scroll: records, scope: scope)
+        // The shared mode selector also reflows the hidden browser. Establish both saved positions
+        // in the final layout before checking that switching sections alone preserves them.
+        try await press(section + "events")
+        try await expect(scope + "desktop.section", "events")
+        try scrollBrowser(events, toEnd: true)
+        try await requireVisibleBrowserEvent(event.id, window: window, scroll: events, controlScope: scope)
+        let eventAfterMode = events.contentView.bounds.minY
+        try await press(section + "records")
+        try await expect(scope + "desktop.section", "records")
+        try scrollBrowser(records, toEnd: true)
+        let recordY = records.contentView.bounds.minY
+        try require(recordY > 60, "record fixture must have nontrivial scrolling")
+        for next in ["money", "events", "records"] {
+            try await press(section + next)
+            try await expect(scope + "desktop.section", next)
+        }
+        try require(controls.entries[recordBrowser]?.enclosingScrollView?() === records && records.window === window
+                    && controls.entries[eventBrowser]?.enclosingScrollView?() === events && events.window === window,
+                    "switching sections replaced a retained native browser")
+        try await wait("switching across Money preserves both planner viewport positions") {
+            abs(records.contentView.bounds.minY - recordY) < 1 && abs(events.contentView.bounds.minY - eventAfterMode) < 1
+        }
+        try require(fixture.records == before, "changing Record layouts and sections changed persisted order")
+        passed.append("Events and Records retain separate scroll positions through empty Records and Money")
+    }
+
+    private func verifyRecordModeFrames(_ ids: [String], in window: NSWindow, scroll: NSScrollView, scope: String) async throws {
+        accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
+        try await wait("two native record cards are mounted") {
+            ids.allSatisfy { self.controls.inputFrame($0, in: window) != nil }
+        }
+        for mode in ["feed", "collection"] {
+            try await press(scope + "desktop.mode")
+            try await expect(scope + "desktop.mode", mode)
+            let feedWidth = scroll.contentView.bounds.width - 48
+            for _ in 0..<12 {
+                try await Task.sleep(nanoseconds: 8_000_000)
+                let frames = try ids.map { try value(controls.inputFrame($0, in: window), "record transition frame") }
+                let wholeGrid = frames.allSatisfy { abs($0.width - 180) < 1 }
+                let wholeFeed = frames.allSatisfy { abs($0.width - feedWidth) < 1 }
+                let overlap = frames[0].intersection(frames[1])
+                try require((wholeGrid || wholeFeed) && (overlap.isNull || overlap.isEmpty),
+                            "Records showed intermediate widths or overlapped during a layout switch: \(frames)")
+            }
+            let finalWidth = mode == "feed" ? feedWidth : 180
+            try await wait("Records end in the requested native layout") {
+                ids.allSatisfy { id in
+                    self.controls.inputFrame(id, in: window).map { abs($0.width - finalWidth) < 1 } == true
+                }
+            }
+            try capture("desktop-records-switch-\(mode)", window: window)
+        }
+        passed.append("Records grid and feed use complete nonoverlapping layouts during both mode switches")
     }
 
     private func requireWeekHeadings(_ months: [DesktopEventMonthSection], scope: String) async throws {

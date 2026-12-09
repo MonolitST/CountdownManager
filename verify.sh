@@ -244,7 +244,8 @@ copy_capture_evidence() {
         required_files=(weather-list-dark weather-list-light weather-list-light-high-contrast
                         weather-list-off-dark weather-settings-dark weather-settings-light
                         weather-editor-dark weather-editor-light
-                        weather-header-before-midnight weather-header-midnight-empty)
+                        weather-header-before-midnight weather-header-midnight-empty
+                        weather-header-english-september)
     fi
     if [[ "$mode" == "empty-state-capture" ]]; then
         required_files=(empty-state-dark empty-state-light empty-state-light-high-contrast

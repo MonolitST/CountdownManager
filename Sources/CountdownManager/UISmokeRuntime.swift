@@ -1535,17 +1535,20 @@ final class UISmokeRuntime {
         let fixtureWeather = WeatherController(defaults: defaults, provider: { _ in [:] }, allowLocationRequests: false)
         defaults.set(true, forKey: "keepAwake.enabled")
         let fixtureKeepAwake = KeepAwakeController(defaults: defaults, adapter: UISmokeFailedKeepAwakeAdapter())
+        let fixturePreferences = ApplicationPreferences(defaults: defaults)
+        let originalLanguage = AppText.language
         let fixtureRoot = CountdownManagerRootView(
             timer: timer, store: fixtureStore, updates: updates, editorSession: EventEditorSession(),
             keepAwake: fixtureKeepAwake, weather: fixtureWeather,
             accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment,
-            appPreferences: ApplicationPreferences(defaults: defaults)
+            appPreferences: fixturePreferences
         )
         let fixtureHost = NSHostingController(rootView: fixtureRoot)
         panel.contentViewController = fixtureHost
         defer {
             fixtureWeather.shutdown()
             fixtureKeepAwake.releaseForTermination()
+            AppText.setLanguage(originalLanguage)
             panel.contentViewController = retained
             defaults.removePersistentDomain(forName: suite)
         }
@@ -1576,6 +1579,11 @@ final class UISmokeRuntime {
             try captureWeatherIfRequested("weather-header-midnight-empty")
             pass("shared date and empty calendar observe Store midnight/expiry in a native 390-point panel")
             try await verifyFailedKeepAwakeRestoration(fixtureKeepAwake, defaults: defaults)
+            clock = try requireValue(Day.calendar.date(from: DateComponents(year: 2026, month: 9, day: 30, hour: 12)),
+                                     "long English header date")
+            fixtureStore.refresh()
+            fixturePreferences.setLanguage(.english)
+            try await verifyCompactEnglishHeader()
         } catch {
             // Capture the failed fixture before defer restores the original hosting graph.
             let context = "fixture active=\(fixtureStore.active.count) items=\(fixtureStore.data.items.count) "
@@ -1589,6 +1597,26 @@ final class UISmokeRuntime {
                 + "dateOwner=\(String(describing: controls.entries["header.today"]?.ownerID))"
             throw Failure("\(error.localizedDescription); \(context)")
         }
+    }
+
+    private func verifyCompactEnglishHeader() async throws {
+        try await waitForValue("header.today", equals: "Wed, September 30")
+        try await waitForValue("header.today.compact", equals: "Wed, Sep 30")
+        try await settleLayout()
+        let date = try requireValue(controls.frame("header.today.compact"), "rendered abbreviated date")
+        let selector = try requireValue(controls.frame("panel.section"), "English section selector")
+        let requiredWidth = ("Wed, Sep 30" as NSString).size(
+            withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .semibold)]
+        ).width
+        try require(date.width >= requiredWidth - 1 && date.maxX + 4 <= selector.minX && abs(date.midY - selector.midY) < 2,
+                    "abbreviated date and section selector do not fit the panel header: \(date), \(selector)")
+        for section in ["records", "money", "events"] {
+            try await press("panel.section.\(section)")
+            try await waitForValue("panel.section", equals: section)
+            try require(controls.frame("header.today.compact") == date, "section change moved the English date")
+        }
+        try captureWeatherIfRequested("weather-header-english-september")
+        pass("long English mini-panel date retains the day number and stays fixed across all three sections")
     }
 
     private func requireHeaderDateLayout() throws {
@@ -2220,7 +2248,7 @@ final class UISmokeRuntime {
         let isWeather = UISmokeConfiguration.weatherCaptureWasRequested
         let isEmptyState = UISmokeConfiguration.emptyStateCaptureWasRequested
         let isCompact = UISmokeConfiguration.compactCaptureWasRequested
-        let expectedCount = UISmokeConfiguration.automaticTitleCaptureWasRequested ? 6 : (UISmokeConfiguration.menuIdentityCaptureWasRequested ? 24 : (UISmokeConfiguration.completedCaptureWasRequested ? 16 : (isCompact ? 28 : (isEmptyState ? 8 : (isWeather ? 10 : 31)))))
+        let expectedCount = UISmokeConfiguration.automaticTitleCaptureWasRequested ? 6 : (UISmokeConfiguration.menuIdentityCaptureWasRequested ? 24 : (UISmokeConfiguration.completedCaptureWasRequested ? 16 : (isCompact ? 28 : (isEmptyState ? 8 : (isWeather ? 11 : 31)))))
         try require(captures.count == expectedCount, "capture set is incomplete")
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -2230,7 +2258,10 @@ final class UISmokeRuntime {
             applicationVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
             applicationBuild: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
             executableSHA256: executable.map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() },
-            headerSyntheticDays: isWeather ? ["weather-header-before-midnight": "2026-10-14", "weather-header-midnight-empty": "2026-10-15"] : nil,
+            headerSyntheticDays: isWeather ? [
+                "weather-header-before-midnight": "2026-10-14", "weather-header-midnight-empty": "2026-10-15",
+                "weather-header-english-september": "2026-09-30"
+            ] : nil,
             emptyStateSyntheticDays: isEmptyState ? ["empty-state-midnight": "2026-10-20"] : nil,
             automaticTitleCapture: UISmokeConfiguration.automaticTitleCaptureWasRequested ? true : nil,
             weatherForecastSource: isCompact

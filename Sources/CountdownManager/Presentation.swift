@@ -401,12 +401,15 @@ package func eventCountLabel(_ count: Int) -> String {
     return AppText.string("event.count.label", String(count), noun)
 }
 
-package func currentDayHeaderLabel(_ day: Day, locale: Locale = AppText.language.locale) -> String {
+package func currentDayHeaderLabel(
+    _ day: Day, locale: Locale = AppText.language.locale, abbreviatedMonth: Bool = false
+) -> String {
     let formatter = DateFormatter()
     formatter.locale = locale
     formatter.calendar = Day.calendar
     formatter.timeZone = Day.calendar.timeZone
-    formatter.dateFormat = locale.language.languageCode?.identifier == "ru" ? "EEE, d MMMM" : "EEE, MMMM d"
+    let month = abbreviatedMonth ? "MMM" : "MMMM"
+    formatter.dateFormat = locale.language.languageCode?.identifier == "ru" ? "EEE, d \(month)" : "EEE, \(month) d"
     let label = formatter.string(from: day.date())
     return label.prefix(1).uppercased() + label.dropFirst()
 }

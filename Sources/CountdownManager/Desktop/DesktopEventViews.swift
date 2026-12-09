@@ -21,18 +21,27 @@ struct DesktopEventBrowser: View {
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @Environment(\.colorScheme) private var colorScheme
 
-    var body: some View {
-        ScrollView {
+    @ViewBuilder var body: some View {
+        if section == .records {
+            browserScroll.modifier(RecordReorderScope(store: store, isEnabled: canReorderRecords, feed: mode == .feed))
+        } else {
+            browserScroll
+        }
+    }
+
+    private var browserScroll: some View {
+        let control = section == .events ? "desktop.browser" : "desktop.record.browser"
+        return ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 browserOverview
                 browserContent
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
+            .uiSmokeControl(id: control + ".content")
         }
-        .modifier(RecordReorderScope(store: store, isEnabled: canReorderRecords, feed: mode == .feed))
         .accessibilityIdentifier("desktop.browser")
-        .uiSmokeControl(id: "desktop.browser")
+        .uiSmokeControl(id: control)
     }
 
     @ViewBuilder private var browserContent: some View {
@@ -57,15 +66,13 @@ struct DesktopEventBrowser: View {
             else { emptyRecords }
         } else {
             if isEvents, let favorite = collection.favorite { eventButton(favorite, featured: true) }
-            PlannerCardFlowLayout(feedProgress: mode == .feed ? 1 : 0) {
+            PlannerCardFlowLayout(mode: mode) {
                 if isEvents { monthSections }
                 else {
                     ForEach(records) { recordButton($0) }
                     RecordDropGap(smokeID: "desktop.record.order-gap")
                 }
             }
-            .animation(isEvents || accessibilitySettings.prefersReducedMotion ? nil : .easeInOut(duration: 0.15),
-                       value: mode)
         }
     }
 
@@ -305,12 +312,7 @@ private struct PlannerFlowHeadingKey: LayoutValueKey {
 
 struct PlannerCardFlowLayout: Layout {
     private static let collectionCardWidth: CGFloat = 180
-    var feedProgress: CGFloat
-
-    var animatableData: CGFloat {
-        get { feedProgress }
-        set { feedProgress = newValue }
-    }
+    let mode: DesktopEventViewMode
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = max(0, proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? Self.collectionCardWidth)
@@ -353,12 +355,6 @@ struct PlannerCardFlowLayout: Layout {
     }
 
     private func frames(width: CGFloat, subviews: [LayoutSubview]) -> [CGRect] {
-        interpolatedDesktopFrames(collection: frames(width: width, mode: .collection, subviews: subviews),
-                                  feed: frames(width: width, mode: .feed, subviews: subviews),
-                                  progress: feedProgress)
-    }
-
-    private func frames(width: CGFloat, mode: DesktopEventViewMode, subviews: [LayoutSubview]) -> [CGRect] {
         let spacing: CGFloat = mode == .collection ? 12 : 10
         let cardWidth = mode == .collection ? min(Self.collectionCardWidth, width) : width
         let columns = mode == .collection ? max(1, Int((width + spacing) / (cardWidth + spacing))) : 1
@@ -395,12 +391,7 @@ struct PlannerCardFlowLayout: Layout {
 }
 
 private struct DesktopOrdinaryCardLayout: Layout {
-    var feedProgress: CGFloat
-
-    var animatableData: CGFloat {
-        get { feedProgress }
-        set { feedProgress = newValue }
-    }
+    let feed: Bool
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = max(0, proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 180)
@@ -417,12 +408,6 @@ private struct DesktopOrdinaryCardLayout: Layout {
     }
 
     private func frames(width: CGFloat, height: CGFloat, subviews: Subviews) -> [CGRect] {
-        interpolatedDesktopFrames(collection: frames(width: width, height: height, feed: false, subviews: subviews),
-                                  feed: frames(width: width, height: height, feed: true, subviews: subviews),
-                                  progress: feedProgress)
-    }
-
-    private func frames(width: CGFloat, height: CGFloat, feed: Bool, subviews: Subviews) -> [CGRect] {
         guard subviews.count == 5 else { return [] }
         let leaf = subviews[0].sizeThatFits(.unspecified)
         if feed {
@@ -460,16 +445,6 @@ private struct DesktopOrdinaryCardLayout: Layout {
             CGRect(x: width - completion.width, y: 0, width: completion.width, height: completion.height),
             CGRect(x: 0, y: remainingTop, width: width, height: remaining.height)
         ]
-    }
-}
-
-private func interpolatedDesktopFrames(collection: [CGRect], feed: [CGRect], progress: CGFloat) -> [CGRect] {
-    let fraction = min(1, max(0, progress))
-    return zip(collection, feed).map { start, end in
-        CGRect(x: start.minX + (end.minX - start.minX) * fraction,
-               y: start.minY + (end.minY - start.minY) * fraction,
-               width: start.width + (end.width - start.width) * fraction,
-               height: start.height + (end.height - start.height) * fraction)
     }
 }
 
@@ -533,7 +508,7 @@ private struct DesktopEventCard: View {
     }
 
     private var ordinaryContent: some View {
-        DesktopOrdinaryCardLayout(feedProgress: feed ? 1 : 0) {
+        DesktopOrdinaryCardLayout(feed: feed) {
             DesktopCalendarLeaf(item: item, featured: false, role: "browser")
                 .uiSmokeControl(id: "desktop.card.leaf.\(item.id)")
             VStack(alignment: .leading, spacing: 6) {

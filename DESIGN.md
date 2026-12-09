@@ -226,7 +226,7 @@ Native semantic red is used for validation and errors; do not replace it with an
 
 The native status-item panel is retained at 390 × 600 points: a 60-point timer strip above a 540-point manager area. List, editor, and settings replace the internal manager screen. There are no responsive web breakpoints; content scrolls within the native panel.
 
-The mini-panel puts the current date on the left and the section selector on the right in a shared row. Each populated list uses a single count on the left and its creation actions on the right below that row. The selected favorite, if any, comes before ordinary events. Without a favorite, all cards remain compact. The header has 16-point horizontal insets and 12-point vertical padding. The scrolling list uses 12-point side insets, 10-point gaps, and 12-point card padding. The service footer is fixed below the list at 33 points high with 18-point side insets.
+The mini-panel puts the current date on the left and the section selector on the right in a shared row. It abbreviates the month when the full date would run into the selector, and the accessible date still names the full month. Each populated list uses a single count on the left and its creation actions on the right below that row. The selected favorite, if any, comes before ordinary events. Without a favorite, all cards remain compact. The header has 16-point horizontal insets and 12-point vertical padding. The scrolling list uses 12-point side insets, 10-point gaps, and 12-point card padding. The service footer is fixed below the list at 33 points high with 18-point side insets.
 
 Editor and settings headings occupy a 49-point header with 16-point side insets. The editor's form scrolls while its 58-point bottom action row stays fixed. Form content reserves a 4-point focus-ring inset and separate scroll-indicator clearance. Settings uses 16-point group spacing, 12-point internal group spacing, and 16-point side insets. The icon field is full-width and 38 points high; weather, favorite and retain-after-date checkboxes form the next distinct group after a 13-point gap. Retention is third, with its short explanation directly beneath it.
 
@@ -239,10 +239,9 @@ stays featured above all groups without duplication; mini keeps its plain list, 
 events last. `Вчера`/`N дней назад` uses secondary ink in both surfaces. Section headings use 20-point Georgia, with 24-point section gaps. The event and record grids use
 180-point cards with 12-point gaps. Resizing wraps whole columns and keeps card widths stable
 when crossing a column threshold. List rows fill the available width and use 10-point gaps.
-Events switch directly between grid and feed, with the month and week headings laid out together
-with their cards. Calendar, title and metadata keep their view identities, and wrapped titles
-align each line to the leading edge. Records use a 150 ms ease-in-out reflow with immediate
-switching under Reduce Motion. The desktop footer
+Events and Records switch directly between grid and feed. Event month and week headings are laid
+out together with their cards. Calendar, title and metadata keep their view identities, and wrapped
+titles align each line to the leading edge. The desktop footer
 contains navigation and settings, not timer controls; the compact panel's timer is unchanged.
 
 Desktop checklist completion/reopening animates only the persistent task rows with a 150 ms
@@ -302,7 +301,8 @@ and History ranges use the same native segmented control with the shared selecte
 Both accept the tint at `buttons.selected_segment.tint`. The former History range color keys remain
 valid entries in existing configuration files.
 The chart uses terracotta for a selected point and keeps it readable by label.
-Its native chart selector switches between the two-row cash flow chart and monthly History.
+Its pinned native chart selector switches between the two-row cash flow chart and monthly History.
+The two chart modes keep independent vertical viewports.
 In Today, a terracotta horizontal expense bar and sage-green income bar share a zero-based ruble
 scale. For up to 12 operations, directly labelled signed amounts identify the segments independently
 of color. Interaction highlights the segment and its amount together, with a tinted keyboard focus
@@ -313,6 +313,10 @@ For the longer periods the cash flow chart aligns
 terracotta expense bars above sage-green
 income bars on a common date axis. Each row names its own ruble scale and reports its exact
 selected amount. A shared date target spans both rows for click, focus and selection.
+At the desktop height floor the chart uses a compact arrangement that keeps both rows and their
+common date axis visible initially. When the plot fits horizontally, date labels use their measured
+width and align with the date columns even when each bar is narrower than its label.
+The transaction map remains below the chart in the scroll area.
 The transaction map sits below the two charts in the left scroll area and uses the existing
 Money chart card. A native segmented control selects terracotta expenses or green income.
 The area of a date tile represents its total in the selected mode. Signed labels identify
@@ -327,12 +331,15 @@ Both effects fit inside the existing frames. Date tiles large enough to activate
 appear in the disclosure as read-only amounts. Colors use the resolved `money.spending_tiles` bindings.
 History draws terracotta expenses and sage-green income on one zero-based scale. Round
 markers show the exact position of each month, including the current month. The selected
-month uses a vertical guide and larger markers. A labelled toggle shows or hides each
+month uses a vertical guide and larger markers. The set and positions of date labels remain stable
+when choosing a month. A labelled toggle shows or hides each
 line, and the scale stays stable while toggling. Exact visible-series amounts appear beside
 the selected month. Keep keyboard focus on the plot for arrow navigation and use the
 selected markers and date to show selection, with no blue outline around the plot.
 The History inspector shows a month heading and a scrollable daily summary. Date, spending and
 income are aligned in columns, with padding inside the rows and thin dividers between them.
+Each amount keeps its currency on the same line. The table stacks labeled totals when its widest
+amounts need more room than the available columns.
 The rows are read-only. The day inspector in Income and expenses provides the existing individual
 operation rows and actions.
 Both surfaces use sage-green ink for incoming amounts and nonzero received totals.

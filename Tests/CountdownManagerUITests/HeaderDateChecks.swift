@@ -25,6 +25,9 @@ func testEnglishLocalization() throws {
 
     let day = Day(Day.calendar.date(from: DateComponents(year: 2026, month: 10, day: 16))!)
     precondition(currentDayHeaderLabel(day) == "Fri, October 16")
+    let september = Day(Day.calendar.date(from: DateComponents(year: 2026, month: 9, day: 30))!)
+    precondition(currentDayHeaderLabel(september) == "Wed, September 30")
+    precondition(currentDayHeaderLabel(september, abbreviatedMonth: true) == "Wed, Sep 30")
     precondition(humanDateLabel(day) == "October 16, 2026")
     precondition(humanDateLabel(day, includesYear: false) == "October 16")
     precondition(CalendarDateTilePresentation(day: day).monthLabel == "OCT")

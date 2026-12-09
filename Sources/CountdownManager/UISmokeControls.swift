@@ -11,6 +11,7 @@ final class UISmokeControlRegistry {
         let ownerID: ObjectIdentifier?
         let nativeFrame: (() -> CGRect?)?
         let windowInputFrame: ((NSWindow) -> CGRect?)?
+        let enclosingScrollView: (() -> NSScrollView?)?
     }
 
     static let shared = UISmokeControlRegistry()
@@ -28,6 +29,7 @@ final class UISmokeControlRegistry {
         owner: AnyObject? = nil,
         nativeFrame: (() -> CGRect?)? = nil,
         windowInputFrame: ((NSWindow) -> CGRect?)? = nil,
+        enclosingScrollView: (() -> NSScrollView?)? = nil,
         drop: (([NSItemProvider]) -> Bool)? = nil
     ) {
         let frame = frames[id]
@@ -39,7 +41,8 @@ final class UISmokeControlRegistry {
             isEnabled: isEnabled,
             ownerID: owner.map(ObjectIdentifier.init),
             nativeFrame: nativeFrame,
-            windowInputFrame: windowInputFrame
+            windowInputFrame: windowInputFrame,
+            enclosingScrollView: enclosingScrollView
         )
     }
 
@@ -237,7 +240,8 @@ private struct UISmokeControlModifier: ViewModifier {
 
     private var measuresNativeFrame: Bool {
         switch id {
-        case "desktop.overview.header", "desktop.overview.date", "desktop.weather.overview", "desktop.browser", "editor.scroll",
+        case "desktop.overview.header", "desktop.overview.date", "desktop.weather.overview", "desktop.browser",
+             "desktop.record.browser", "editor.scroll",
              "desktop.detail.identity", "desktop.detail.note", "desktop.detail.checklist",
              "desktop.detail.header", "desktop.detail.copy", "desktop.detail.edit", "desktop.detail.delete": return true
         default:
@@ -259,7 +263,9 @@ private struct UISmokeControlModifier: ViewModifier {
 
     private var measuresWindowInput: Bool {
         if id == "desktop.record.order-gap" || id == "panel.record.order-gap" { return true }
-        if id == "desktop.money.overview" || id.hasPrefix("desktop.money.chart.day.")
+        if ["desktop.money.overview", "desktop.money.chart.mode", "desktop.money.chart.date-axis"].contains(id)
+            || id.hasPrefix("desktop.money.chart.day.")
+            || id.hasPrefix("desktop.money.chart.date-tick.")
             || id.hasPrefix("desktop.money.chart.month.") || id.hasPrefix("desktop.money.spending.")
             || id.hasPrefix("panel.money.delete.") { return true }
         if id.hasPrefix("desktop.money.today.chart.operation.") || id.hasPrefix("desktop.money.today.chart.segment.")
@@ -278,6 +284,10 @@ private struct UISmokeControlModifier: ViewModifier {
             .contains { id.hasPrefix($0) }
     }
 
+    private var measuresEnclosingScrollView: Bool {
+        id == "desktop.browser.content" || id == "desktop.record.browser.content" || id.hasPrefix("desktop.money.overview.scroll.")
+    }
+
     func body(content: Content) -> some View {
         let currentValue = value?()
         content
@@ -287,7 +297,7 @@ private struct UISmokeControlModifier: ViewModifier {
                                             isEnabled: isEnabled, measuresNativeFrame: measuresNativeFrame)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
-                } else if measuresNativeFrame || measuresWindowInput {
+                } else if measuresNativeFrame || measuresWindowInput || measuresEnclosingScrollView {
                     UISmokeFrameMeasurementView(owner: owner)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -337,9 +347,12 @@ private struct UISmokeControlModifier: ViewModifier {
             guard !frame.isEmpty else { return nil }
             return CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
         } : nil
+        let enclosingScrollView: (() -> NSScrollView?)? = measuresEnclosingScrollView ? { [weak owner] in
+            owner?.measuredView?.enclosingScrollView
+        } : nil
         UISmokeControlRegistry.shared.register(
             id: effectiveID, action: action, value: value, isEnabled: enabled, owner: owner,
-            nativeFrame: nativeFrame, windowInputFrame: inputFrame, drop: drop
+            nativeFrame: nativeFrame, windowInputFrame: inputFrame, enclosingScrollView: enclosingScrollView, drop: drop
         )
     }
 }

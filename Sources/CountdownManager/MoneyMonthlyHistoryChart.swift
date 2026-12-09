@@ -21,6 +21,7 @@ struct MoneyMonthlyHistoryChart: View {
     private let plotHeight: CGFloat = 176
     private let labelHeight: CGFloat = 20
     private let markerInset: CGFloat = 6
+    private let monthLabelFontSize: CGFloat = 11
 
     private var gridHeight: CGFloat { plotHeight - markerInset * 2 }
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
@@ -41,6 +42,7 @@ struct MoneyMonthlyHistoryChart: View {
 
     var body: some View {
         let selected = selectedIndex.map { points[$0] }
+        let maximum = points.lazy.map { max($0.totals.expenses, $0.totals.income) }.max() ?? 0
         VStack(alignment: .leading, spacing: 10) {
             header
             HStack(spacing: 5) {
@@ -48,9 +50,9 @@ struct MoneyMonthlyHistoryChart: View {
                 seriesButton("income", color: incomeInk, isOn: $showsIncome)
             }
             if let selected {
-                selectedReadout(selected)
+                selectedReadout(selected, maximum: maximum)
             }
-            timeline(selected)
+            timeline(selected, maximum: maximum)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 18)
@@ -143,8 +145,10 @@ struct MoneyMonthlyHistoryChart: View {
         .uiSmokeControl(id: id, action: toggle, value: { isOn.wrappedValue ? "on" : "off" })
     }
 
-    private func selectedReadout(_ point: MoneyMonthlyHistory.Point) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private func selectedReadout(_ point: MoneyMonthlyHistory.Point, maximum: Int64) -> some View {
+        // Base the arrangement on the range, with room for two fractional digits in every month.
+        let sample = MoneyAmount.format(maximum.isMultiple(of: 100) ? maximum + 1 : maximum, locale: locale)
+        return VStack(alignment: .leading, spacing: 5) {
             Text(periodLabel(point.month))
                 .font(.caption)
                 .foregroundStyle(secondary)
@@ -152,10 +156,10 @@ struct MoneyMonthlyHistoryChart: View {
                 .uiSmokeControl(id: "desktop.money.history.selected-month", value: { monthKey(point.month) })
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 20) {
-                    selectedAmounts(point.totals)
+                    selectedAmounts(point.totals, reserving: sample)
                 }
                 VStack(alignment: .leading, spacing: 5) {
-                    selectedAmounts(point.totals)
+                    selectedAmounts(point.totals, reserving: nil)
                 }
             }
         }
@@ -163,28 +167,31 @@ struct MoneyMonthlyHistoryChart: View {
     }
 
     @ViewBuilder
-    private func selectedAmounts(_ totals: MoneyTotals) -> some View {
+    private func selectedAmounts(_ totals: MoneyTotals, reserving sample: String?) -> some View {
         if showsExpenses {
-            amountReadout("expenses", amount: totals.expenses, color: expenseInk)
+            amountReadout("expenses", amount: totals.expenses, color: expenseInk, reserving: sample)
         }
         if showsIncome {
-            amountReadout("income", amount: totals.income, color: incomeInk)
+            amountReadout("income", amount: totals.income, color: incomeInk, reserving: sample)
         }
     }
 
-    private func amountReadout(_ key: String, amount: Int64, color: Color) -> some View {
+    private func amountReadout(_ key: String, amount: Int64, color: Color, reserving sample: String?) -> some View {
         let formatted = MoneyAmount.format(amount, locale: locale)
         let id = "desktop.money.history.selected.\(key)"
         return HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(seriesTitle(key))
                 .font(.caption)
                 .foregroundStyle(secondary)
-            Text(formatted)
-                .font(.system(size: 18, weight: .semibold))
-                .monospacedDigit()
-                .foregroundStyle(color)
-                .accessibilityIdentifier(id)
-                .uiSmokeControl(id: id, value: { formatted })
+            ZStack(alignment: .leading) {
+                if let sample { Text(sample).hidden().accessibilityHidden(true) }
+                Text(formatted)
+                    .foregroundStyle(color)
+                    .accessibilityIdentifier(id)
+                    .uiSmokeControl(id: id, value: { formatted })
+            }
+            .font(.system(size: 18, weight: .semibold))
+            .monospacedDigit()
         }
         .fixedSize(horizontal: true, vertical: false)
     }
@@ -203,8 +210,7 @@ struct MoneyMonthlyHistoryChart: View {
         key == "expenses" ? AppText.string("money.history.expenses") : AppText.string("money.history.income")
     }
 
-    private func timeline(_ selected: MoneyMonthlyHistory.Point?) -> some View {
-        let maximum = points.lazy.map { max($0.totals.expenses, $0.totals.income) }.max() ?? 0
+    private func timeline(_ selected: MoneyMonthlyHistory.Point?, maximum: Int64) -> some View {
         let scale = MoneyChartScale(maximum: maximum, intervals: 4)
         return HStack(alignment: .top, spacing: 8) {
             axis(scale)
@@ -381,57 +387,71 @@ struct MoneyMonthlyHistoryChart: View {
 
     private var monthAxis: some View {
         GeometryReader { proxy in
-            if let first = points.first?.month, let last = points.last?.month {
-                let columnWidth = columnWidth(for: proxy.size.width)
-                let includesYear = first.year != last.year
-                let labelWidth: CGFloat = includesYear ? 49 : 34
-                ForEach(labelIndices(width: proxy.size.width, columnWidth: columnWidth, labelWidth: labelWidth), id: \.self) { index in
-                    let month = points[index].month
-                    let isSelected = month == selectedMonth
-                    let x = labelCenter(index, width: proxy.size.width, columnWidth: columnWidth, labelWidth: labelWidth)
-                    Text(axisLabel(month, includesYear: includesYear))
-                        .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                        .foregroundStyle(isSelected && showsLines ? expenseInk : secondary)
-                        .fixedSize()
-                        .accessibilityLabel(MoneyOperationPresentation.month(month, locale: locale))
-                        .accessibilityHidden(index != 0)
-                        .accessibilityIdentifier(index == 0 ? "desktop.money.history.first-month" : "")
-                        .position(x: x, y: labelHeight / 2)
-                }
+            ForEach(monthTicks(at: proxy.size.width), id: \.month) { tick in
+                let isFirst = tick.month == points.first?.month
+                let isSelected = tick.month == selectedMonth
+                Text(tick.label)
+                    .font(.system(size: monthLabelFontSize, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected && showsLines ? expenseInk : secondary)
+                    .lineLimit(1)
+                    .frame(width: tick.width)
+                    .accessibilityLabel(MoneyOperationPresentation.month(tick.month, locale: locale))
+                    .accessibilityHidden(!isFirst)
+                    .accessibilityIdentifier(isFirst ? "desktop.money.history.first-month" : "")
+                    .uiSmokeControl(id: "desktop.money.history.tick.\(monthKey(tick.month))")
+                    .position(x: tick.center, y: labelHeight / 2)
             }
         }
         .frame(height: labelHeight)
         .uiSmokeControl(id: "desktop.money.history.first-month", value: { points.first.map { monthKey($0.month) } })
     }
 
-    private func labelIndices(width: CGFloat, columnWidth: CGFloat, labelWidth: CGFloat) -> [Int] {
-        let last = points.count - 1
-        let minimumGap = labelWidth + 4
-        guard last > 0, width >= labelWidth + minimumGap, columnWidth > 0 else { return [0] }
-        let step = max(1, Int(ceil(minimumGap / columnWidth)))
-        var indices = [0, last]
-        if let selectedIndex, selectedIndex != 0, selectedIndex != last,
-           labelsFit(at: selectedIndex, beside: indices, width: width, columnWidth: columnWidth, labelWidth: labelWidth) {
-            indices.append(selectedIndex)
+    private struct MonthTick {
+        let month: MoneyMonth
+        let label: String
+        let center: CGFloat
+        let width: CGFloat
+
+        var leading: CGFloat { center - width / 2 }
+        var trailing: CGFloat { center + width / 2 }
+    }
+
+    private func monthTicks(at width: CGFloat) -> [MonthTick] {
+        guard width.isFinite, width > 0,
+              let firstMonth = points.first?.month, let lastMonth = points.last?.month else { return [] }
+        let columnWidth = columnWidth(for: width)
+        let includesYear = firstMonth.year != lastMonth.year
+        // Reserve the highlighted label's width so selection only changes its appearance.
+        let font = NSFont.systemFont(ofSize: monthLabelFontSize, weight: .semibold)
+        func tick(at index: Int) -> MonthTick {
+            let month = points[index].month
+            let label = axisLabel(month, includesYear: includesYear)
+            let measure = (label as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+            let labelWidth = min(width, measure + 1)
+            let margin = labelWidth / 2
+            let center = min(width - margin, max(margin, columnCenter(index, columnWidth: columnWidth)))
+            return MonthTick(month: month, label: label, center: center, width: labelWidth)
         }
-        for index in stride(from: step, to: last, by: step) {
-            if labelsFit(at: index, beside: indices, width: width, columnWidth: columnWidth, labelWidth: labelWidth) {
-                indices.append(index)
+
+        let first = tick(at: 0)
+        let lastIndex = points.count - 1
+        guard lastIndex > 0, columnWidth > 0 else { return [first] }
+        let last = tick(at: lastIndex)
+        let gap: CGFloat = 4
+        guard first.trailing + gap <= last.leading else { return [first] }
+
+        let step = max(1, Int(ceil((max(first.width, last.width) + gap) / columnWidth)))
+        var ticks = [first]
+        var trailing = first.trailing
+        for index in stride(from: step, to: lastIndex, by: step) {
+            let candidate = tick(at: index)
+            if trailing + gap <= candidate.leading, candidate.trailing + gap <= last.leading {
+                ticks.append(candidate)
+                trailing = candidate.trailing
             }
         }
-        return indices.sorted()
-    }
-
-    private func labelsFit(at index: Int, beside indices: [Int], width: CGFloat, columnWidth: CGFloat, labelWidth: CGFloat) -> Bool {
-        let center = labelCenter(index, width: width, columnWidth: columnWidth, labelWidth: labelWidth)
-        return indices.allSatisfy {
-            abs(center - labelCenter($0, width: width, columnWidth: columnWidth, labelWidth: labelWidth)) >= labelWidth + 4
-        }
-    }
-
-    private func labelCenter(_ index: Int, width: CGFloat, columnWidth: CGFloat, labelWidth: CGFloat) -> CGFloat {
-        let margin = min(width, labelWidth) / 2
-        return min(width - margin, max(margin, columnCenter(index, columnWidth: columnWidth)))
+        ticks.append(last)
+        return ticks
     }
 
     private func columnCenter(_ index: Int, columnWidth: CGFloat) -> CGFloat {
@@ -454,10 +474,21 @@ struct MoneyMonthlyHistoryChart: View {
 
 }
 
+final class MoneyChartFocusTarget: ObservableObject {
+    weak var view: NSView?
+
+    @MainActor func takeFocus() {
+        guard let view, let window = view.window, window.isKeyWindow, window.firstResponder !== view else { return }
+        window.makeFirstResponder(view)
+    }
+}
+
 struct MoneyChartPointerInput: NSViewRepresentable {
     var dateHandoffOnly = false
     let choose: (CGFloat) -> Void
     var step: ((Int) -> Void)?
+    var targetAtX: ((CGFloat) -> AnyHashable?)?
+    var focusTarget: MoneyChartFocusTarget?
 
     func makeNSView(context: Context) -> InputView {
         let view = InputView()
@@ -469,24 +500,45 @@ struct MoneyChartPointerInput: NSViewRepresentable {
         view.dateHandoffOnly = dateHandoffOnly
         view.choose = choose
         view.step = step
+        view.targetAtX = targetAtX
+        focusTarget?.view = view
+        view.isPointerFocusOnly = focusTarget != nil
+        view.isEnabled = context.environment.isEnabled
     }
 
     final class InputView: NSView {
+        private enum Press {
+            case plot
+            case target(AnyHashable)
+        }
+
+        var isEnabled = false {
+            didSet {
+                guard oldValue != isEnabled, !isEnabled else { return }
+                cancelPointerGesture()
+                if let window, window.firstResponder === self {
+                    window.makeFirstResponder(nil)
+                }
+            }
+        }
         var dateHandoffOnly = false
         var choose: (CGFloat) -> Void = { _ in }
         var step: ((Int) -> Void)?
-        private var hasPointerDown = false
+        var targetAtX: ((CGFloat) -> AnyHashable?)?
+        var isPointerFocusOnly = false
+        private var press: Press?
 
-        override var acceptsFirstResponder: Bool { true }
+        override var acceptsFirstResponder: Bool { isEnabled }
+        override var canBecomeKeyView: Bool { !isPointerFocusOnly && super.canBecomeKeyView }
 
         override func hitTest(_ point: NSPoint) -> NSView? {
-            guard !dateHandoffOnly || window?.firstResponder is NSDatePicker else { return nil }
+            guard isEnabled, !dateHandoffOnly || window?.firstResponder is NSDatePicker else { return nil }
             return super.hitTest(point)
         }
 
         override func keyDown(with event: NSEvent) {
             let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift])
-            guard let step, modifiers.isEmpty else {
+            guard isEnabled, let step, modifiers.isEmpty else {
                 super.keyDown(with: event)
                 return
             }
@@ -498,20 +550,30 @@ struct MoneyChartPointerInput: NSViewRepresentable {
         }
 
         override func mouseDown(with event: NSEvent) {
-            hasPointerDown = true
+            let point = convert(event.locationInWindow, from: nil)
+            guard isEnabled, bounds.contains(point) else {
+                cancelPointerGesture()
+                return
+            }
+            if let targetAtX {
+                press = targetAtX(point.x).map(Press.target)
+            } else {
+                press = .plot
+            }
         }
 
         override func mouseUp(with event: NSEvent) {
             defer { cancelPointerGesture() }
             let point = convert(event.locationInWindow, from: nil)
-            guard hasPointerDown, bounds.contains(point) else { return }
+            guard isEnabled, let press, bounds.contains(point) else { return }
+            if case .target(let pressedTarget) = press, targetAtX?(point.x) != pressedTarget { return }
             // The native responder transition finishes any active date edit before selection.
             window?.makeFirstResponder(self)
             choose(point.x)
         }
 
         func cancelPointerGesture() {
-            hasPointerDown = false
+            press = nil
         }
     }
 }

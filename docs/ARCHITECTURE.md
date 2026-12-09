@@ -279,8 +279,8 @@ passes the same derived query to collection cards and details without another sa
 system, as adaptive equal-height grid rows or single-column feed rows. `DesktopOrdinaryCardLayout`
 retains five visual children (calendar, title, metadata, completion container and remaining label)
 across the direct Events mode switch. Title and remaining-label fonts stay constant. The common
-flow layout still interpolates row geometry when the Records browser changes modes with motion
-enabled. Native divider resizing continues to track the pointer directly. Event contents are
+flow layout places only the selected arrangement for Events and Records. Each browser keeps its own
+native scroll view in the retained leading pane. Native divider resizing continues to track the pointer directly. Event contents are
 measured eagerly, with work linear in the number of filtered ordinary events.
 `desktopMinimumPaneWidth` supplies the one-third/320-point constraint to the native `HSplitView`.
 Its direct pane containers retain structural identity; per-event identity is scoped inside the
@@ -750,7 +750,9 @@ operations. On those days, `MoneyTodayChart` connects chart selection and amount
 operation identity. The chart owns its transient highlight and does not mutate the journal.
 `MoneyMonthlyHistory`
 uses the ledger's civil-month buckets for the selected history range. The desktop owns the
-chart mode, shared selected day, range and line visibility. The AppKit plot receives pointer
+chart mode, shared selected day, range and line visibility. Each chart mode keeps a native overview
+scroll view beneath the pinned selector so entering History does not clamp the cash-flow viewport.
+History axis spacing depends on the visible range, locale and available width. The AppKit plot receives pointer
 and keyboard input. The desktop window routes the first pointer sequence to the chart's native input
 when the date editor hands off focus. In Income and expenses, that input participates only in the
 date-editor handoff. The SwiftUI day and month buttons handle ordinary pointer and keyboard input.

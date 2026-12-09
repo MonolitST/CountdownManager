@@ -44,7 +44,7 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Menu identity captures | `./verify.sh menu-identity-capture <marked-output-directory>` | Focused native status-item image/title transitions, 24 isolated PNGs, packaged PDF/AppIcon checks, and retained tested bundle |
 | Real panel captures | `./verify.sh capture <marked-output-directory>` | Opt-in isolated PNG evidence copied only after the capture runtime passes |
 | Weather Real UI Smoke | `./verify.sh weather` | Focused isolated weather controls, shared city selection rendered natively, badges and editor persistence; actual popup input is separate XCUITest |
-| Weather panel captures | `./verify.sh weather-capture <marked-output-directory>` | The focused weather/header scenarios plus ten synthetic PNGs; no general UI rerun |
+| Weather panel captures | `./verify.sh weather-capture <marked-output-directory>` | The focused weather/header scenarios plus eleven synthetic PNGs; no general UI rerun |
 | Empty-state Real UI Smoke | `./verify.sh empty-state` | Focused day creation dates/weekday defaults, Save/Cancel, retained drafts, deletion/expiry and midnight |
 | Empty-state panel captures | `./verify.sh empty-state-capture <marked-output-directory>` | Same focused scenarios plus eight isolated empty/editor captures; no weather HTTP, update or general UI suite |
 | Week-day creation | `./verify.sh week` | Focused isolated production mini-panel/desktop week preview, empty/nonempty entry, Save/Cancel, missing days and shared editing ownership |
@@ -839,6 +839,14 @@ preview and open a month before returning to the overview.
 During manual review, switch periods with the overview first at rest and then slightly scrolled
 with the controls still visible. Record the viewport through slow and rapid changes. Distinguish
 settling at the end of a shorter chart from an unexpected jump or rebound.
+The period scenario also checks both cash-flow rows and the date axis at the desktop size floor.
+It checks full, separated labels at the narrowest split on 30 days and in a monthly drill-down.
+It clicks the edges of the first and last date labels, including with the native date editor focused.
+It checks that release on a different date cancels the press and that pressing an arrow after a
+label click continues from the displayed date.
+It verifies native cash-flow and History scroll offsets through repeated switches and the fixed chart-mode
+selector, stable multi-year History tick frames and single-line currency amounts in the narrow
+inspector. Run it in both application languages. Inspect motion through normal clicks separately.
 With the Money overview already scrolled down and the chart still visible, alternate actual
 chart clicks between a populated and an empty day. The map must show each day without moving
 the chart or resetting the overview's scroll position. Check both directions during relayout,
@@ -1568,6 +1576,9 @@ boundary, both once and rapidly. Resize across a column threshold and check the 
 inspector and scroll position. Confirm that the complete layout changes together in one frame,
 including the week headings, and that no frame shows hybrid card widths or overlapping text.
 Repeat with a filtered list that omits an entire week.
+The monthly browsing scenario also scrolls Events before opening empty Records, checks both
+directions of the Records mode switch for whole, nonoverlapping card frames, and returns through
+Money to confirm each original native viewport. Use external window frames for compositor motion.
 Inspect the actual images before using them in README and preserve historical release captures.
 
 For human acceptance, launch the retained test bundle with both `--visual-preview --desktop-preview`
@@ -1947,9 +1958,10 @@ in-process actions do not claim physical popup clicks, external keyboard or real
 
 `./verify.sh weather-capture <marked-output-directory>` uses the same focused scenarios without
 rerunning the general smoke/continuity suite. The destination must contain `.countdown-ui-capture-output`.
-After PASS it copies ten PNGs plus a version-5 manifest: weather list Dark/Light/Light Increase Contrast,
-OFF Dark, settings Dark/Light, editor Dark/Light, and `weather-header-before-midnight` /
-`weather-header-midnight-empty`. The ordinary capture set remains 31 images. The manifest records
+After PASS it copies eleven PNGs plus a version-5 manifest. These include the weather list in Dark,
+Light and Light Increase Contrast, OFF Dark, settings and editor in Dark and Light, and the three
+header captures. `weather-header-english-september` shows the day number at 390 points for the
+synthetic English date September 30. The ordinary capture set remains 31 images. The manifest records
 exercised bundle version/build, executable SHA256, injected header dates and synthetic forecast source,
 alongside appearance/geometry/color-profile fields. Every isolated app mode uses synthetic +14°C
 forecasts with day +2 deliberately absent, and disables native location and forecast HTTP.
