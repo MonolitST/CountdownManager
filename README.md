@@ -15,16 +15,12 @@
 
 ## Как выглядит приложение
 
-Недельные секции в «Событиях» и расширенный выбор периода в «Деньгах».
+Диапазоны в «Поступлениях и расходах» и «Истории» на демонстрационных данных.
 
-<img src="docs/images/v1.41.0/desktop-events-weeks-feed.png" alt="Лента событий с недельными секциями внутри месяцев" width="900">
-<img src="docs/images/v1.41.0/money-periods/desktop-money-periods-narrow-dark.png" alt="Семь диапазонов графика поступлений и расходов в минимальном окне" width="900">
+<img src="docs/images/v1.42.0/desktop-money-periods-narrow-dark.png" alt="Семь диапазонов графика поступлений и расходов в минимальном окне" width="900">
+<img src="docs/images/v1.42.0/desktop-money-history-narrow-light.png" alt="Четыре диапазона «Истории» с выбранными 12 месяцами" width="900">
 
-«События» сняты в выпуске 1.41.0, «Деньги» — в рабочей сборке с новыми периодами.
-Оба снимка используют демонстрационные данные.
-[Недельные секции в сетке](docs/images/v1.41.0/desktop-events-weeks-grid.png) ·
-[Периоды в «Истории»](docs/images/v1.41.0/money-periods/desktop-money-history-narrow-light.png) ·
-[Как получены снимки «Денег»](docs/images/v1.41.0/money-periods/PROVENANCE.md)
+[Как получены снимки](docs/images/v1.42.0/PROVENANCE.md)
 
 ## Установка и обновления
 

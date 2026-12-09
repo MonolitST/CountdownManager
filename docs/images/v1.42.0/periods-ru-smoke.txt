@@ -1,0 +1,5 @@
+DesktopSmoke
+✓ The All chart has a horizontal viewport with room for the current month's full column and label
+✓ Three calendar months include the current month; All opens the oldest month's saved day and operation
+✓ History's twelve-month and All selectors fit at minimum width, retain the cash-flow range and leave journal files unchanged
+PASS: 3/3

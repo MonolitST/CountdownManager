@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "version": "1.42.0",
+  "build": "77",
+  "executableSHA256": "e1bc845b905aa8c2ef801a87f09be2defa89e25763d39e5c238e2d5358821145",
+  "archiveSHA256": "f7c1faf231e9cbb8526e515b7c4800307cfe5e3d7336962c59a7d294b650b5c9",
+  "macOS": "27.2.1",
+  "profiles": "isolated demonstration profiles",
+  "runs": {
+    "periods-ru": {
+      "passed": 3,
+      "total": 3,
+      "result": "periods-ru-smoke.txt"
+    },
+    "periods-en": {
+      "passed": 3,
+      "total": 3,
+      "result": "periods-en-smoke.txt"
+    },
+    "whats-new-ru": {
+      "passed": 1,
+      "total": 1,
+      "result": "whats-new-ru-smoke.txt"
+    },
+    "whats-new-en": {
+      "passed": 1,
+      "total": 1,
+      "result": "whats-new-en-smoke.txt"
+    }
+  },
+  "images": {
+    "desktop-money-periods-narrow-dark.png": {
+      "scenario": "periods-ru",
+      "sha256": "b0174517045d55cd427ac00fbb3fad6d4f67b470e4e8be33d726b0ded8b6df68"
+    },
+    "desktop-money-history-narrow-light.png": {
+      "scenario": "periods-ru",
+      "sha256": "a649f5339fe64f3f99db0d47c80a8d9259cb80daa2a1c13dd745de7ca149df65"
+    },
+    "whats-new-ru-light.png": {
+      "scenario": "whats-new-ru",
+      "sha256": "84f8cc4d468b5c2fd44c695c41b50c88c1f13e2a024be727c8f4d4b817fdf6f7"
+    },
+    "whats-new-en-light.png": {
+      "scenario": "whats-new-en",
+      "sha256": "a9eed981f77b3ed82db12d9fe9e3eeabf9fb0051caea52072e6bbf2fd3cab2b0"
+    }
+  }
+}
