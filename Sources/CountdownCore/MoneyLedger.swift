@@ -189,24 +189,26 @@ package struct MoneyMonth: Comparable, Hashable, Identifiable, Sendable {
 }
 
 package enum MoneyPeriod: String, CaseIterable, Identifiable, Sendable {
-    case today, sevenDays, thirtyDays, sixMonths, twelveMonths
+    case today, sevenDays, thirtyDays, threeMonths, sixMonths, twelveMonths, all
 
     package var id: Self { self }
 
     package var usesMonthlyBuckets: Bool {
         switch self {
         case .today, .sevenDays, .thirtyDays: false
-        case .sixMonths, .twelveMonths: true
+        case .threeMonths, .sixMonths, .twelveMonths, .all: true
         }
     }
 
-    package func firstDay(through today: Day) -> Day {
+    package func firstDay(through today: Day, operations: [MoneyOperation] = []) -> Day {
         switch self {
         case .today: today
         case .sevenDays: MoneyLedger.adjacentDay(today, by: -6) ?? MoneyLedger.firstSupportedDay
         case .thirtyDays: MoneyLedger.adjacentDay(today, by: -29) ?? MoneyLedger.firstSupportedDay
+        case .threeMonths: MoneyMonth(today).adding(-2)?.firstDay ?? MoneyLedger.firstSupportedDay
         case .sixMonths: MoneyMonth(today).adding(-5)?.firstDay ?? MoneyLedger.firstSupportedDay
         case .twelveMonths: MoneyMonth(today).adding(-11)?.firstDay ?? MoneyLedger.firstSupportedDay
+        case .all: MoneyMonth(operations.lazy.map(\.day).filter { $0 <= today }.min() ?? today).firstDay
         }
     }
 }

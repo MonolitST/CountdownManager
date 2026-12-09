@@ -461,10 +461,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.eventWeeksHeading" = "Events grouped by week";
-"whatsNew.eventWeeksText" = "Upcoming events in the desktop grid and feed are grouped by Monday–Sunday weeks within each month. The grid and feed switch immediately and keep the selected event.";
-"whatsNew.moneyLinkedAmountsHeading" = "See which tile matches a smaller amount";
-"whatsNew.moneyLinkedAmountsText" = "Expand Smaller amounts below the transaction map in Money. Hover over a row or its tile to highlight both.";
+"whatsNew.moneyFullJournalHeading" = "Three months or the full journal";
+"whatsNew.moneyFullJournalText" = "Income and expenses adds 3 mo. and All. Scroll a long chart horizontally and select a month, then a day, to see individual transactions.";
+"whatsNew.moneyHistoryRangeHeading" = "Twelve months in History";
+"whatsNew.moneyHistoryRangeText" = "History adds 12 mo. and uses the same native period selector style as Income and expenses.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
@@ -616,8 +616,10 @@
 "money.period.today" = "Today";
 "money.period.sevenDays" = "7 days";
 "money.period.thirtyDays" = "30 days";
-"money.period.sixMonths" = "6 months";
-"money.period.twelveMonths" = "12 months";
+"money.period.threeMonths" = "3 mo.";
+"money.period.sixMonths" = "6 mo.";
+"money.period.twelveMonths" = "12 mo.";
+"money.period.all" = "All";
 "money.chart.mode" = "Chart";
 "money.chart.expenses" = "Income and expenses";
 "money.chart.todayTitle" = "Income and expenses today";
@@ -627,9 +629,6 @@
 "money.history.chartTitle" = "Expenses and income";
 "money.history.subtitle" = "Total per month";
 "money.history.range" = "History range";
-"money.history.threeMonths" = "3 mo.";
-"money.history.sixMonths" = "6 mo.";
-"money.history.all" = "All";
 "money.history.expenses" = "Expenses";
 "money.history.income" = "Income";
 "money.history.emptySeries" = "Show expenses or income";

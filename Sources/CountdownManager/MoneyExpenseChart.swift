@@ -1,12 +1,38 @@
+import AppKit
+import Combine
 import CountdownCore
 import SwiftUI
 
 struct MoneyChartPoint: Identifiable {
-    let day: Day
+    enum Bucket: Hashable {
+        case day(Day)
+        case month(MoneyMonth)
+    }
+
+    let bucket: Bucket
     let expenses: Int64
     let income: Int64
 
-    var id: String { Self.key(day) }
+    var id: Bucket { bucket }
+    var day: Day {
+        switch bucket {
+        case .day(let day): day
+        case .month(let month): month.firstDay
+        }
+    }
+    var month: MoneyMonth {
+        switch bucket {
+        case .day(let day): MoneyMonth(day)
+        case .month(let month): month
+        }
+    }
+
+    var controlID: String {
+        switch bucket {
+        case .day(let day): "desktop.money.chart.day.\(Self.key(day))"
+        case .month(let month): "desktop.money.chart.month.\(month.year)-\(month.month)"
+        }
+    }
 
     static func key(_ day: Day) -> String { "\(day.year)-\(day.month)-\(day.day)" }
 }
@@ -64,11 +90,14 @@ struct MoneyExpenseChart: View {
     let currentDay: Day
     let isMonthly: Bool
     let expandedMonth: MoneyMonth?
+    let allowsHorizontalMonthScrolling: Bool
     let select: (MoneyChartPoint) -> Void
     let back: () -> Void
 
-    @FocusState private var focused: String?
+    @FocusState private var focused: MoneyChartPoint.ID?
     @State private var restorePlotFocus = false
+    @State private var pendingPlotFocus: MoneyChartPoint.ID?
+    @State private var monthScrollerStyle = NSScroller.preferredScrollerStyle
     @Environment(\.locale) private var locale
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
@@ -78,7 +107,11 @@ struct MoneyExpenseChart: View {
     private let laneSpacing: CGFloat = 10
     private let labelHeight: CGFloat = 19
     private let columnSpacing: CGFloat = 2
+    private let minimumMonthColumnWidth: CGFloat = 60
     private var highContrast: Bool { accessibilitySettings.prefersHighContrast }
+    private var monthScrollerInset: CGFloat {
+        monthScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
+    }
     private var accent: Color { palette.accent(for: colorScheme, highContrast: highContrast) }
     private var secondary: Color { palette.secondaryInk(for: colorScheme) }
     private var stroke: Color { palette.stroke(for: colorScheme, highContrast: highContrast) }
@@ -111,10 +144,15 @@ struct MoneyExpenseChart: View {
                 .strokeBorder(stroke)
                 .allowsHitTesting(false)
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSScroller.preferredScrollerStyleDidChangeNotification)
+            .receive(on: RunLoop.main)) { _ in
+                monthScrollerStyle = NSScroller.preferredScrollerStyle
+            }
         .onChange(of: expandedMonth) { _ in
+            pendingPlotFocus = nil
             guard restorePlotFocus else { return }
             restorePlotFocus = false
-            focused = points.first(where: isSelected)?.id ?? points.last?.id
+            pendingPlotFocus = selectedPoint?.id ?? points.last?.id
         }
     }
 
@@ -172,24 +210,70 @@ struct MoneyExpenseChart: View {
                 .allowsHitTesting(false)
                 VStack(spacing: 0) {
                     Color.clear.frame(width: 0, height: headingHeight)
-                    HStack(alignment: .top, spacing: columnSpacing) {
-                        ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
-                            column(point, lanes: lanes, showsTick: showsTick(at: index))
-                        }
-                    }
-                    .overlay {
-                        if !points.isEmpty {
-                            GeometryReader { proxy in
-                                MoneyChartPointerInput(dateHandoffOnly: true, choose: { x in
-                                    selectAfterDateEditing(at: x, width: proxy.size.width)
-                                })
+                    if allowsHorizontalMonthScrolling {
+                        GeometryReader { proxy in
+                            let minimumWidth = CGFloat(points.count) * (minimumMonthColumnWidth + columnSpacing) - columnSpacing
+                            if minimumWidth > proxy.size.width {
+                                scrollingColumns(lanes)
+                            } else {
+                                fittedColumns(lanes)
                             }
-                            .accessibilityHidden(true)
                         }
+                        .frame(height: plotHeight * 2 + laneSpacing + headingHeight + labelHeight + monthScrollerInset)
+                    } else {
+                        fittedColumns(lanes)
                     }
-                    .onMoveCommand(perform: moveFocus)
                 }
             }
+        }
+    }
+
+    private func fittedColumns(_ lanes: [LanePlot]) -> some View {
+        HStack(alignment: .top, spacing: columnSpacing) {
+            ForEach(Array(points.enumerated()), id: \.element.id) { index, point in
+                column(point, lanes: lanes, showsTick: showsTick(at: index))
+            }
+        }
+        .overlay {
+            if !points.isEmpty {
+                GeometryReader { proxy in
+                    MoneyChartPointerInput(dateHandoffOnly: true, choose: { x in
+                        selectAfterDateEditing(at: x, width: proxy.size.width)
+                    })
+                }
+                .accessibilityHidden(true)
+            }
+        }
+        .onMoveCommand { moveFocus($0, revealsColumn: false) }
+    }
+
+    private func scrollingColumns(_ lanes: [LanePlot]) -> some View {
+        ScrollViewReader { reader in
+            ScrollView(.horizontal) {
+                LazyHStack(alignment: .top, spacing: columnSpacing) {
+                    ForEach(points) { point in
+                        column(point, lanes: lanes, showsTick: true)
+                            .frame(width: minimumMonthColumnWidth)
+                            .overlay {
+                                MoneyChartPointerInput(dateHandoffOnly: true, choose: { _ in
+                                    selectAfterDateEditing(point)
+                                })
+                                .accessibilityHidden(true)
+                            }
+                            .id(point.id)
+                    }
+                }
+            }
+            .onAppear {
+                if let target = selectedPoint ?? points.last { reader.scrollTo(target.id) }
+            }
+            .onChange(of: MoneyMonth(currentDay)) { _ in
+                if let target = selectedPoint { reader.scrollTo(target.id) }
+            }
+            .onChange(of: pendingPlotFocus) { target in
+                if let target { reader.scrollTo(target) }
+            }
+            .onMoveCommand { moveFocus($0, revealsColumn: true) }
         }
     }
 
@@ -198,14 +282,20 @@ struct MoneyExpenseChart: View {
         guard pitch > columnSpacing else { return }
         let index = Int(x / pitch)
         guard points.indices.contains(index), x - CGFloat(index) * pitch < pitch - columnSpacing else { return }
-        let point = points[index]
+        selectAfterDateEditing(points[index])
+    }
+
+    private func selectAfterDateEditing(_ point: MoneyChartPoint) {
+        pendingPlotFocus = nil
         restorePlotFocus = isMonthly
         select(point)
         focused = point.id
     }
 
+    private var selectedPoint: MoneyChartPoint? { points.last(where: isSelected) }
+
     private func laneHeading(_ lane: Lane) -> some View {
-        let point = points.first(where: isSelected)
+        let point = selectedPoint
         return HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(lane.title)
                 .accessibilityAddTraits(.isHeader)
@@ -258,13 +348,14 @@ struct MoneyExpenseChart: View {
 
     private func column(_ point: MoneyChartPoint, lanes: [LanePlot], showsTick: Bool) -> some View {
         let selected = isSelected(point)
-        let title = isMonthly ? MoneyOperationPresentation.month(MoneyMonth(point.day), locale: locale) :
+        let title = isMonthly ? MoneyOperationPresentation.month(point.month, locale: locale) :
             MoneyOperationPresentation.date(point.day, locale: locale)
-        let id = "desktop.money.chart." + (isMonthly ? "month.\(point.day.year)-\(point.day.month)" : "day.\(point.id)")
+        let id = point.controlID
         let spent = MoneyAmount.format(point.expenses, locale: locale)
         let received = MoneyAmount.format(point.income, locale: locale)
         let summary = AppText.string("money.chart.amounts", spent, received)
         return Button {
+            pendingPlotFocus = nil
             if isMonthly { restorePlotFocus = DeletionConfirmationFocus.keyboardEventIsCurrent || focused == point.id }
             select(point)
         } label: {
@@ -291,8 +382,12 @@ struct MoneyExpenseChart: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier(id)
         .uiSmokeControl(id: id, action: { select(point) }, value: { spent })
-        // A month and its first day have the same date but represent different actions.
-        .id(id)
+        .task(id: pendingPlotFocus == point.id) {
+            // The next keyboard target can be realized by the scrolling stack after the key event.
+            guard pendingPlotFocus == point.id else { return }
+            focused = point.id
+            pendingPlotFocus = nil
+        }
     }
 
     private func bar(_ amount: Int64, in plot: LanePlot, selected: Bool) -> some View {
@@ -326,7 +421,7 @@ struct MoneyExpenseChart: View {
     }
 
     private func isSelected(_ point: MoneyChartPoint) -> Bool {
-        isMonthly ? MoneyMonth(point.day).contains(currentDay) : currentDay == point.day
+        isMonthly ? point.month.contains(currentDay) : currentDay == point.day
     }
 
     private func showsTick(at index: Int) -> Bool {
@@ -336,7 +431,13 @@ struct MoneyExpenseChart: View {
     }
 
     private func tickLabel(_ point: MoneyChartPoint) -> String {
-        if isMonthly { return MoneyOperationPresentation.abbreviatedMonth(MoneyMonth(point.day), locale: locale) }
+        if allowsHorizontalMonthScrolling {
+            let calendar = MoneyLedger.civilCalendar
+            let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+                .month(.abbreviated).year(.twoDigits)
+            return point.day.date(calendar: calendar).formatted(style)
+        }
+        if isMonthly { return MoneyOperationPresentation.abbreviatedMonth(point.month, locale: locale) }
         if points.count == 1 { return MoneyOperationPresentation.date(point.day, locale: locale, includeYear: false) }
         return point.day.day.formatted(.number.locale(locale))
     }
@@ -349,13 +450,14 @@ struct MoneyExpenseChart: View {
         amount > 0 && scale.fraction(for: amount) * plotHeight < 1
     }
 
-    private func moveFocus(_ direction: MoveCommandDirection) {
+    private func moveFocus(_ direction: MoveCommandDirection, revealsColumn: Bool) {
         guard direction == .left || direction == .right,
-              let focused, let index = points.firstIndex(where: { $0.id == focused }) else { return }
+              let target = pendingPlotFocus ?? focused,
+              let index = points.lastIndex(where: { $0.id == target }) else { return }
         let next = index + (direction == .left ? -1 : 1)
         guard points.indices.contains(next) else { return }
         let point = points[next]
         if !isMonthly { select(point) }
-        self.focused = point.id
+        if revealsColumn { pendingPlotFocus = point.id } else { focused = point.id }
     }
 }

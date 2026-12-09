@@ -67,62 +67,55 @@ struct MoneyMonthlyHistoryChart: View {
     }
 
     private var header: some View {
-        HStack(alignment: .center, spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(AppText.string("money.history.chartTitle"))
-                    .font(.system(size: 17, weight: .semibold))
-                    .accessibilityAddTraits(.isHeader)
-                Text(AppText.string("money.history.subtitle"))
-                    .font(.caption)
-                    .foregroundStyle(secondary)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                headerTitle.fixedSize(horizontal: true, vertical: false)
+                Spacer(minLength: 0)
+                rangePicker
             }
-            Spacer(minLength: 0)
-            HStack(spacing: 1) {
-                ForEach(MoneyHistoryRange.allCases) { option in
-                    rangeButton(option)
-                }
+            VStack(alignment: .leading, spacing: 8) {
+                headerTitle
+                rangePicker
             }
-            .padding(1)
-            .background(controlSurface, in: RoundedRectangle(cornerRadius: 6))
-            .fixedSize()
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(AppText.string("money.history.range"))
         }
     }
 
-    private func rangeButton(_ option: MoneyHistoryRange) -> some View {
-        let key = option.rawValue
-        let id = "desktop.money.history.range.\(key)"
-        let isSelected = option == range
-        let title = switch option {
-        case .threeMonths: AppText.string("money.history.threeMonths")
-        case .sixMonths: AppText.string("money.history.sixMonths")
-        case .all: AppText.string("money.history.all")
-        }
-        return Button {
-            changeRange(option)
-        } label: {
-            Text(title)
+    private var headerTitle: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(AppText.string("money.history.chartTitle"))
+                .font(.system(size: 17, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Text(AppText.string("money.history.subtitle"))
                 .font(.caption)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .foregroundStyle(isSelected ? palette.color("money.history_chart.range_selected_text", for: colorScheme,
-                                                            highContrast: highContrast, fallback: .white)
-                                            : palette.nativePrimary(for: colorScheme))
-                .background {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(palette.color("money.history_chart.range_selected_background", for: colorScheme,
-                                                highContrast: highContrast,
-                                                fallback: palette.accentInk(for: .light, highContrast: highContrast)))
-                    }
-                }
-                .contentShape(Rectangle())
+                .foregroundStyle(secondary)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-        .accessibilityIdentifier(id)
-        .uiSmokeControl(id: id, action: { changeRange(option) })
+    }
+
+    private var rangePicker: some View {
+        Picker(AppText.string("money.history.range"), selection: Binding(get: { range }, set: changeRange)) {
+            ForEach(MoneyHistoryRange.allCases) { option in
+                Text(rangeTitle(option)).tag(option)
+            }
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .tint(palette.selectedSegment(for: colorScheme, highContrast: highContrast))
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityIdentifier("desktop.money.history.range")
+        .uiSmokeControl(id: "desktop.money.history.range", value: { range.rawValue })
+        .uiSmokeControl(id: "desktop.money.history.range.threeMonths", action: { changeRange(.threeMonths) })
+        .uiSmokeControl(id: "desktop.money.history.range.sixMonths", action: { changeRange(.sixMonths) })
+        .uiSmokeControl(id: "desktop.money.history.range.twelveMonths", action: { changeRange(.twelveMonths) })
+        .uiSmokeControl(id: "desktop.money.history.range.all", action: { changeRange(.all) })
+    }
+
+    private func rangeTitle(_ option: MoneyHistoryRange) -> String {
+        switch option {
+        case .threeMonths: AppText.string("money.period.threeMonths")
+        case .sixMonths: AppText.string("money.period.sixMonths")
+        case .twelveMonths: AppText.string("money.period.twelveMonths")
+        case .all: AppText.string("money.period.all")
+        }
     }
 
     private func seriesButton(_ key: String, color: Color, isOn: Binding<Bool>) -> some View {

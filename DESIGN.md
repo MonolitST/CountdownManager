@@ -297,8 +297,11 @@ the pencil sits beside the heading and the full amount uses a smaller single lin
 Its 28-point focus outline sits inside a 44 × 44 pt click target. The mini-panel uses the
 existing editor surface and the desktop uses its native sheet. Amount input uses the native
 field chrome and keyboard focus.
-The desktop combines period totals and the spending chart with a day inspector. It uses
-terracotta for the selected period or point and keeps the selected point readable by label.
+The desktop combines period totals and the spending chart with a day inspector. The cash-flow
+and History ranges use the same native segmented control with the shared selected-segment tint.
+Both accept the tint at `buttons.selected_segment.tint`. The former History range color keys remain
+valid entries in existing configuration files.
+The chart uses terracotta for a selected point and keeps it readable by label.
 Its native chart selector switches between the two-row cash flow chart and monthly History.
 In Today, a terracotta horizontal expense bar and sage-green income bar share a zero-based ruble
 scale. For up to 12 operations, directly labelled signed amounts identify the segments independently

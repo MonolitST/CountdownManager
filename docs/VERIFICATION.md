@@ -830,6 +830,15 @@ scope and untouched journal bytes. Check the full window before scrolling and af
 a day. The deterministic geometry checks include heavily skewed and dense amounts.
 Run only these scenarios on an existing native package through LaunchServices with
 `--ui-smoke-desktop --ui-smoke-money-map` and a fresh, empty, marked smoke home.
+Use `--ui-smoke-desktop --ui-smoke-money-periods` with another fresh, marked smoke home to
+check the three-month boundary, fit of a month column in the horizontal All chart, the oldest
+saved month-to-day drill-down on the map, and the History twelve-month cutoff at the minimum window size.
+This run compares journal and balance bytes before and after browsing. Inspect the period
+controls in both languages and appearances. Drag the horizontal scrollbar in the isolated
+preview and open a month before returning to the overview.
+During manual review, switch periods with the overview first at rest and then slightly scrolled
+with the controls still visible. Record the viewport through slow and rapid changes. Distinguish
+settling at the end of a shorter chart from an unexpected jump or rebound.
 With the Money overview already scrolled down and the chart still visible, alternate actual
 chart clicks between a populated and an empty day. The map must show each day without moving
 the chart or resetting the overview's scroll position. Check both directions during relayout,

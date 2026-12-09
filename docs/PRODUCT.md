@@ -37,8 +37,8 @@ Native system controls and the content of attached files retain their own render
 
 ## What's new
 
-Release 1.41.0 uses the read-only `What’s New` / `Что нового` screen to describe
-desktop week sections, immediate grid/feed switching, and linked highlights for smaller amounts in Money.
+Release 1.42.0 uses the read-only `What’s New` / `Что нового` screen to describe
+the three-month and full-journal cash-flow ranges, twelve months in History, and shared native period styling.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual
@@ -412,7 +412,9 @@ An accepted journal write finishes before Quit completes. A failed write leaves 
 so its error remains available.
 
 The desktop reports expenses, income and their difference for Today, the last 7 or 30 calendar
-days, or the last 6 or 12 calendar months including the current partial month. In **Today**, two
+days, the last 3, 6 or 12 calendar months, or **All**. Calendar ranges include the current
+partial month. **All** starts with the month of the earliest operation dated on or before today.
+When there are no eligible operations, the period shows the current month. In **Today**, two
 horizontal bars show what was spent and what came in on one zero-based ruble scale. With up to
 12 operations that day, each saved operation has a directly visible signed amount and its label
 when present.
@@ -424,10 +426,11 @@ operation count for each type. The day inspector keeps the complete editable lis
 for days with 13 or more operations. A nonzero total that is smaller than one display pixel is
 represented by a thin mark.
 
-For 7 days, 30 days, 6 months and 12 months, **Income and expenses** displays expense bars above income bars,
+For every range beyond Today, **Income and expenses** displays expense bars above income bars,
 sharing one date axis. Each row has its own ruble scale.
 Selecting a date highlights the same column in both rows and shows both amounts. Daily bars open
 the day's operations. Monthly bars open the month's daily chart and provide a return to the selected period.
+A long **All** chart scrolls horizontally within the overview to keep month labels and buttons readable.
 Using the chart, period selector, or day arrows ends any active editing of the day field.
 The day field remains keyboard-editable when focused directly.
 Each row omits the bar when its amount is zero. A dot with a legend represents a small nonzero
@@ -438,7 +441,7 @@ Below both charts in **Income and expenses**, the transaction map defaults to te
 total for the selected type within the displayed map. Selecting a type affects only the map
 and preserves the current day, period, scroll position, and open drill-down. Signed amounts
 and accessibility values identify the type. The same period selector gives months for
-6 or 12 months, days for 7 or 30 days, and individual transactions for Today. Choosing a month opens
+3, 6 or 12 months and All, days for 7 or 30 days, and individual transactions for Today. Choosing a month opens
 its daily chart and map. Choosing a day on the chart or map shows its transactions below and
 opens the same day in the inspector. An empty day shows its date and an empty map in the same
 canvas area, keeping the chart in place when switching between days. Individual
@@ -461,7 +464,7 @@ uses the existing saved journal without writing to it.
 The desktop chart selector also offers **History**. Two lines on one ruble scale show monthly
 expenses and income. Each line can be shown or hidden independently. Every visible calendar
 month has a point, including zero months and the current month through today. The initial
-range is **All**. **3 mo.** and **6 mo.** include the current month and the preceding months
+range is **All**. **3 mo.**, **6 mo.** and **12 mo.** include the current month and the preceding months
 within available history. The chart shows the selected month's exact totals for visible lines.
 
 Clicking a point or moving with the arrow keys updates the selected month. The right pane shows

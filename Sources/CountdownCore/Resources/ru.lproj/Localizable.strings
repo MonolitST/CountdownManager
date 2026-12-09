@@ -461,10 +461,10 @@
 "week.planned" = "Будет создан";
 "week.remaining" = "До конца недели";
 
-"whatsNew.eventWeeksHeading" = "События по неделям";
-"whatsNew.eventWeeksText" = "В сетке и ленте большого окна предстоящие события собраны по неделям с понедельника по воскресенье внутри каждого месяца. Виды переключаются сразу, сохраняя выбранное событие.";
-"whatsNew.moneyLinkedAmountsHeading" = "Подсветка мелких сумм";
-"whatsNew.moneyLinkedAmountsText" = "Раскройте «Мелкие суммы» под картой операций в разделе «Деньги». Наведите указатель на строку или её плитку, чтобы выделить оба элемента.";
+"whatsNew.moneyFullJournalHeading" = "Три месяца или весь журнал";
+"whatsNew.moneyFullJournalText" = "В «Поступлениях и расходах» появились «3 мес.» и «Всё». Длинный график прокручивается по горизонтали. Выберите месяц, затем день, чтобы открыть его операции.";
+"whatsNew.moneyHistoryRangeHeading" = "Двенадцать месяцев в «Истории»";
+"whatsNew.moneyHistoryRangeText" = "В «Истории» появился период «12 мес.». Переключатель периода теперь оформлен так же, как в «Поступлениях и расходах».";
 "whatsNew.title" = "Что нового";
 
 "app.name" = "Countdown Manager";
@@ -616,8 +616,10 @@
 "money.period.today" = "Сегодня";
 "money.period.sevenDays" = "7 дней";
 "money.period.thirtyDays" = "30 дней";
+"money.period.threeMonths" = "3 мес.";
 "money.period.sixMonths" = "6 мес.";
 "money.period.twelveMonths" = "12 мес.";
+"money.period.all" = "Всё";
 "money.chart.mode" = "График";
 "money.chart.expenses" = "Поступления и расходы";
 "money.chart.todayTitle" = "Поступления и расходы за сегодня";
@@ -627,9 +629,6 @@
 "money.history.chartTitle" = "Расходы и поступления";
 "money.history.subtitle" = "Сумма за месяц";
 "money.history.range" = "Период истории";
-"money.history.threeMonths" = "3 мес.";
-"money.history.sixMonths" = "6 мес.";
-"money.history.all" = "Всё";
 "money.history.expenses" = "Расходы";
 "money.history.income" = "Поступления";
 "money.history.emptySeries" = "Включите расходы или поступления";

@@ -301,7 +301,7 @@ struct MoneyDesktopView<Guidance: View>: View {
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
 
     private var currentDay: Day { min(selectedDay ?? today, today) }
-    private var start: Day { period.firstDay(through: today) }
+    private var start: Day { period.firstDay(through: today, operations: store.operations) }
     private var chartIsMonthly: Bool { period.usesMonthlyBuckets && chartMonth == nil }
     private var journalNeedsAttention: Bool { store.isLoading || store.isUnavailable }
     private var segmentedPickerTint: Color {
@@ -353,6 +353,13 @@ struct MoneyDesktopView<Guidance: View>: View {
             // A native date segment can retain its last edit after an external date change.
             lastDatePickerEdit = nil
             datePickerIdentity &+= 1
+        }
+        .onChange(of: start) { first in
+            if let chartMonth, chartMonth.firstDay < first {
+                self.chartMonth = nil
+                showsDailySpending = false
+            }
+            if currentDay < first { showsDailySpending = false }
         }
         .onChange(of: today) { day in
             if let selectedDay, selectedDay > day { self.selectedDay = nil }
@@ -435,24 +442,36 @@ struct MoneyDesktopView<Guidance: View>: View {
     }
 
     @ViewBuilder private var expenseOverview: some View {
+        let first = start
+        let operations = store.operations.filter { first <= $0.day && $0.day <= today }
+        let points = period == .today ? [] : chartPoints(from: first, operations: operations)
         VStack(alignment: .leading, spacing: 5) {
             ViewThatFits(in: .horizontal) {
                 HStack {
                     periodHeading
                     Spacer(minLength: 12)
-                    periodPicker.fixedSize()
+                    segmentedPeriodPicker
                 }
                 VStack(alignment: .leading, spacing: 8) {
                     periodHeading
-                    periodPicker
+                    ViewThatFits(in: .horizontal) {
+                        segmentedPeriodPicker
+                        segmentedPeriodPicker.controlSize(.small)
+                        periodPicker.pickerStyle(.menu)
+                    }
                 }
             }
-            Text(periodRange)
+            .uiSmokeControl(id: "desktop.money.period.today", action: { changePeriod(.today) }, value: { period.rawValue })
+            .uiSmokeControl(id: "desktop.money.period.sevenDays", action: { changePeriod(.sevenDays) })
+            .uiSmokeControl(id: "desktop.money.period.thirtyDays", action: { changePeriod(.thirtyDays) })
+            .uiSmokeControl(id: "desktop.money.period.threeMonths", action: { changePeriod(.threeMonths) })
+            .uiSmokeControl(id: "desktop.money.period.sixMonths", action: { changePeriod(.sixMonths) })
+            .uiSmokeControl(id: "desktop.money.period.twelveMonths", action: { changePeriod(.twelveMonths) })
+            .uiSmokeControl(id: "desktop.money.period.all", action: { changePeriod(.all) })
+            Text(periodRange(from: first))
                 .font(.system(size: 12))
                 .foregroundStyle(palette.secondaryInk(for: colorScheme))
         }
-        let operations = store.operations.filter { start <= $0.day && $0.day <= today }
-        let points = period == .today ? [] : chartPoints
         periodTotals(MoneyTotals(operations))
         if period == .today {
             MoneyTodayChart(operations: operations) {
@@ -461,20 +480,21 @@ struct MoneyDesktopView<Guidance: View>: View {
             }
         } else {
             MoneyExpenseChart(points: points, currentDay: currentDay, isMonthly: chartIsMonthly,
-                              expandedMonth: chartMonth, select: selectPoint, back: returnToMonths)
+                              expandedMonth: chartMonth, allowsHorizontalMonthScrolling: period == .all && chartIsMonthly,
+                              select: selectPoint, back: returnToMonths)
         }
-        spendingTiles(points: points, operations: operations)
+        spendingTiles(points: points, operations: operations, day: spendingDay(from: first))
     }
 
-    private var spendingDay: Day? {
+    private func spendingDay(from first: Day) -> Day? {
         if period == .today { return today }
-        return showsDailySpending && !chartIsMonthly && currentDay >= start ? currentDay : nil
+        return showsDailySpending && !chartIsMonthly && currentDay >= first ? currentDay : nil
     }
 
-    private func spendingTiles(points: [MoneyChartPoint], operations: [MoneyOperation]) -> some View {
+    private func spendingTiles(points: [MoneyChartPoint], operations: [MoneyOperation], day: Day?) -> some View {
         let scope: MoneySpendingTiles.Scope
         let entries: [MoneySpendingTiles.Entry]
-        if let day = spendingDay {
+        if let day {
             scope = .operations(day)
             entries = operations.filter { $0.day == day && $0.kind == spendingKind }.map {
                 let title = MoneyOperationPresentation.title($0)
@@ -487,7 +507,7 @@ struct MoneyDesktopView<Guidance: View>: View {
                 let total = point[keyPath: amount]
                 guard total > 0 else { return nil }
                 if chartIsMonthly {
-                    let month = MoneyMonth(point.day)
+                    let month = point.month
                     return .init(id: .month(month), title: MoneyOperationPresentation.month(month, locale: locale),
                                  shortTitle: MoneyOperationPresentation.abbreviatedMonth(month, locale: locale), amount: total)
                 }
@@ -497,7 +517,7 @@ struct MoneyDesktopView<Guidance: View>: View {
         }
         return MoneySpendingTiles(scope: scope, entries: entries, currentDay: currentDay, kind: $spendingKind, select: selectSpendingTile,
                                   back: returnFromSpendingDetail,
-                                  canGoBack: chartMonth != nil || (showsDailySpending && spendingDay != nil))
+                                  canGoBack: chartMonth != nil || (showsDailySpending && day != nil))
     }
 
     private func selectSpendingTile(_ id: MoneySpendingTiles.Entry.ID) {
@@ -533,14 +553,14 @@ struct MoneyDesktopView<Guidance: View>: View {
             }
         }
         .labelsHidden()
-        .pickerStyle(.segmented)
-        .tint(segmentedPickerTint)
         .accessibilityIdentifier("desktop.money.period")
-        .uiSmokeControl(id: "desktop.money.period.today", action: { changePeriod(.today) }, value: { period.rawValue })
-        .uiSmokeControl(id: "desktop.money.period.sevenDays", action: { changePeriod(.sevenDays) })
-        .uiSmokeControl(id: "desktop.money.period.thirtyDays", action: { changePeriod(.thirtyDays) })
-        .uiSmokeControl(id: "desktop.money.period.sixMonths", action: { changePeriod(.sixMonths) })
-        .uiSmokeControl(id: "desktop.money.period.twelveMonths", action: { changePeriod(.twelveMonths) })
+    }
+
+    private var segmentedPeriodPicker: some View {
+        periodPicker
+            .pickerStyle(.segmented)
+            .tint(segmentedPickerTint)
+            .fixedSize(horizontal: true, vertical: false)
     }
 
     private func periodName(_ option: MoneyPeriod) -> String {
@@ -548,15 +568,17 @@ struct MoneyDesktopView<Guidance: View>: View {
         case .today: AppText.string("money.period.today")
         case .sevenDays: AppText.string("money.period.sevenDays")
         case .thirtyDays: AppText.string("money.period.thirtyDays")
+        case .threeMonths: AppText.string("money.period.threeMonths")
         case .sixMonths: AppText.string("money.period.sixMonths")
         case .twelveMonths: AppText.string("money.period.twelveMonths")
+        case .all: AppText.string("money.period.all")
         }
     }
 
-    private var periodRange: String {
+    private func periodRange(from first: Day) -> String {
         let end = MoneyOperationPresentation.date(today, locale: locale)
-        if start == today { return end }
-        let beginning = MoneyOperationPresentation.date(start, locale: locale, includeYear: start.year != today.year)
+        if first == today { return end }
+        let beginning = MoneyOperationPresentation.date(first, locale: locale, includeYear: first.year != today.year)
         return AppText.string("money.range", beginning, end)
     }
 
@@ -791,15 +813,15 @@ struct MoneyDesktopView<Guidance: View>: View {
         MoneyLedger.adjacentDay(currentDay, by: offset).flatMap { $0 <= today ? $0 : nil }
     }
 
-    private var chartPoints: [MoneyChartPoint] {
+    private func chartPoints(from first: Day, operations: [MoneyOperation]) -> [MoneyChartPoint] {
         if chartIsMonthly {
-            return MoneyLedger.monthBuckets(store.operations, from: MoneyMonth(start), through: today).map {
-                MoneyChartPoint(day: $0.month.firstDay, expenses: $0.totals.expenses, income: $0.totals.income)
+            return MoneyLedger.monthBuckets(operations, from: MoneyMonth(first), through: today).map {
+                MoneyChartPoint(bucket: .month($0.month), expenses: $0.totals.expenses, income: $0.totals.income)
             }
         }
         let last = chartMonth.map { min($0.lastDay, today) } ?? today
-        return MoneyLedger.dayBuckets(store.operations, from: chartMonth?.firstDay ?? start, through: last).map {
-            MoneyChartPoint(day: $0.day, expenses: $0.totals.expenses, income: $0.totals.income)
+        return MoneyLedger.dayBuckets(operations, from: chartMonth?.firstDay ?? first, through: last).map {
+            MoneyChartPoint(bucket: .day($0.day), expenses: $0.totals.expenses, income: $0.totals.income)
         }
     }
 
@@ -853,7 +875,7 @@ struct MoneyDesktopView<Guidance: View>: View {
 
     private func selectPoint(_ point: MoneyChartPoint) {
         if chartIsMonthly {
-            selectSpendingMonth(MoneyMonth(point.day))
+            selectSpendingMonth(point.month)
         } else {
             selectSpendingDay(point.day)
         }

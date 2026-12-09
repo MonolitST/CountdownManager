@@ -1,5 +1,5 @@
 package enum MoneyHistoryRange: String, CaseIterable, Identifiable {
-    case threeMonths, sixMonths, all
+    case threeMonths, sixMonths, twelveMonths, all
 
     package var id: Self { self }
 
@@ -8,6 +8,7 @@ package enum MoneyHistoryRange: String, CaseIterable, Identifiable {
         switch self {
         case .threeMonths: return max(earliest, latest.adding(-2) ?? earliest)
         case .sixMonths: return max(earliest, latest.adding(-5) ?? earliest)
+        case .twelveMonths: return max(earliest, latest.adding(-11) ?? earliest)
         case .all: return earliest
         }
     }

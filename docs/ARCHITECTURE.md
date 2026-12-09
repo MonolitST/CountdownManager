@@ -741,7 +741,10 @@ including under an isolated test home. Both Money surfaces observe the same Mone
 The existing EventEditorSession retains exclusive ownership across balance and operation
 editors. AppDelegate performs surface handoff through the existing native window actions.
 
-The desktop derives the period views from saved operations. `MoneyTodayBreakdown` provides Today's
+The desktop resolves the civil boundary once for each cash-flow overview. All starts in the
+month of the earliest eligible operation. It uses a chart-local horizontal viewport and
+lazy month buttons when the monthly columns need more room. The chart retains the existing
+month and day navigation. `MoneyTodayBreakdown` provides Today's
 shared scale, exact totals and counts. It builds individual segments only for days with up to 12
 operations. On those days, `MoneyTodayChart` connects chart selection and amount controls by
 operation identity. The chart owns its transient highlight and does not mutate the journal.

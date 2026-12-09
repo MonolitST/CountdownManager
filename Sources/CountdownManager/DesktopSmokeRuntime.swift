@@ -187,6 +187,16 @@ final class DesktopSmokeRuntime {
                     try await verifyRecords()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-money") {
                     try await verifyMoney()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-money-periods") {
+                    try await wait("isolated Money journal loaded") { self.store.money.canMutate }
+                    try require(store.money.operations.isEmpty, "Money periods require an empty isolated journal")
+                    showDesktop()
+                    let window = try value(desktopWindow(), "Money periods desktop")
+                    try await wait("Money periods desktop is ready") {
+                        window.isKeyWindow && self.controls.entries["desktop.section.money"]?.isEnabled == true
+                    }
+                    try await press("desktop.section.money")
+                    try await verifyExpandedMoneyPeriods(in: window, today: store.today)
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-money-map") {
                     try await wait("isolated money journal loaded") { self.store.money.canMutate }
                     try require(store.money.operations.isEmpty, "money map requires an empty isolated journal")
@@ -1312,6 +1322,116 @@ final class DesktopSmokeRuntime {
         try await verifyMoneySpendingTiles(in: desktop, today: today)
         try await verifyMoneyMonthlyHistory(in: desktop, today: today)
         try await verifyMoneyBalanceAdjustment(desktop: desktop, panel: panel)
+    }
+
+    private func verifyExpandedMoneyPeriods(in window: NSWindow, today: Day) async throws {
+        let latest = MoneyMonth(today)
+        let earliest = try value(latest.adding(-42), "first month of a multi-year Money journal")
+        let oldDay = try value(MoneyLedger.adjacentDay(earliest.firstDay, by: 11), "old operation day")
+        let quarter = try value(latest.adding(-2), "first month of the latest quarter")
+        let beforeQuarter = try value(latest.adding(-3), "month just outside the latest quarter")
+        let year = try value(latest.adding(-11), "first month of the latest year")
+        let oldExpense = try MoneyOperation(kind: .expense, day: oldDay, amount: 980_000, note: "Мастерская")
+        let oldIncome = try MoneyOperation(kind: .income, day: oldDay, amount: 240_000, note: "Возврат")
+        try await replaceMoneyFixture(with: [
+            oldExpense, oldIncome,
+            try MoneyOperation(kind: .expense, day: year.firstDay, amount: 280_000),
+            try MoneyOperation(kind: .expense, day: beforeQuarter.firstDay, amount: 440_000),
+            try MoneyOperation(kind: .expense, day: quarter.firstDay, amount: 160_000),
+            try MoneyOperation(kind: .income, day: today, amount: 520_000)
+        ])
+        let support = configuration.dataURL.deletingLastPathComponent()
+        let journal = support.appendingPathComponent("money.json")
+        let balance = support.appendingPathComponent("money-balance.json")
+        let journalBytes = try Data(contentsOf: journal)
+        let balanceBytes = try? Data(contentsOf: balance)
+        let root = try value(window.contentView, "desktop content at the Money period controls")
+        let minimum = DesktopWindowController.minimumContentSize
+        window.setContentSize(minimum)
+        try await wait("Money period controls render at the desktop minimum") {
+            root.bounds.size == minimum && self.controls.frame("desktop.money.period.all") != nil
+        }
+        let scroll = try await moneySpendingScroll(in: window)
+        try scrollBrowser(scroll, toEnd: false)
+        try await press("desktop.money.period.threeMonths")
+        try await expect("desktop.money.period.today", MoneyPeriod.threeMonths.rawValue)
+        let chartPrefix = "desktop.money.chart.month."
+        let quarterIDs = try (0...2).map { offset in
+            let month = try value(latest.adding(-offset), "included quarter month")
+            return "\(chartPrefix)\(month.year)-\(month.month)"
+        }.sorted()
+        try await wait("cash flow uses exactly the three most recent civil months") {
+            self.controls.ids(withPrefix: chartPrefix) == quarterIDs
+        }
+        try await captureMoneyAppearance("desktop-money-periods-minimum", window: window)
+        try await verifyScrollableMoneyChart(in: window, overview: scroll)
+        try await verifyAllMoneyDrillDown(in: window, scroll: scroll, oldest: earliest, operation: oldExpense)
+
+        let history = "desktop.money.history"
+        try scrollBrowser(scroll, toEnd: false)
+        try await press("desktop.money.chart.history")
+        try await expect("\(history).chart", "all")
+        try await expect("\(history).first-month", "\(earliest.year)-\(earliest.month)")
+        try await press("\(history).range.twelveMonths")
+        try await expect("\(history).chart", "twelveMonths")
+        try await expect("\(history).first-month", "\(year.year)-\(year.month)")
+        try await wait("history's four period controls render at minimum desktop width") {
+            self.controls.frame("\(history).range.twelveMonths") != nil
+        }
+        try await captureMoneyAppearance("desktop-money-history-twelve-months-minimum", window: window)
+        try await press("\(history).range.all")
+        try await expect("\(history).first-month", "\(earliest.year)-\(earliest.month)")
+        try await press("desktop.money.chart.expenses")
+        try await expect("desktop.money.period.today", MoneyPeriod.all.rawValue)
+        let finalJournalBytes = try Data(contentsOf: journal)
+        try require(finalJournalBytes == journalBytes && (try? Data(contentsOf: balance)) == balanceBytes,
+                    "Changing Money ranges or opening older operations changed the journal or balance file")
+        passed.append("Three calendar months include the current month; All opens the oldest month's saved day and operation")
+        passed.append("History's twelve-month and All selectors fit at minimum width, retain the cash-flow range and leave journal files unchanged")
+    }
+
+    private func verifyScrollableMoneyChart(in window: NSWindow, overview: NSScrollView) async throws {
+        try await press("desktop.money.period.all")
+        try await expect("desktop.money.period.today", MoneyPeriod.all.rawValue)
+        func horizontalChart() -> NSScrollView? {
+            nativeViews(NSScrollView.self, in: overview.contentView).first {
+                ($0.documentView?.bounds.width ?? 0) > $0.contentView.bounds.width + 1
+            }
+        }
+        try await wait("the long monthly chart mounts its horizontal viewport") { horizontalChart() != nil }
+        let chart = try value(horizontalChart(), "horizontal All chart")
+        let latest = MoneyMonth(store.today)
+        let latestID = "desktop.money.chart.month.\(latest.year)-\(latest.month)"
+        try await wait("the current month fits in the horizontal All chart viewport") {
+            guard let frame = self.controls.inputFrame(latestID, in: window) else { return false }
+            let visible = frame.intersection(self.moneyViewport(chart.contentView, in: window))
+            return abs(visible.width - frame.width) < 2 && abs(visible.height - frame.height) < 2
+        }
+        passed.append("The All chart has a horizontal viewport with room for the current month's full column and label")
+    }
+
+    private func verifyAllMoneyDrillDown(
+        in window: NSWindow, scroll: NSScrollView, oldest: MoneyMonth, operation: MoneyOperation
+    ) async throws {
+        try await expect("desktop.money.period.today", MoneyPeriod.all.rawValue)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        let prefix = "desktop.money.spending"
+        let monthID = "\(prefix).month." + String(format: "%04d-%02d", oldest.year, oldest.month)
+        try await expectSpendingTile(monthID, expenses: operation.amount)
+        try await clickMoneyControl(monthID, in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        let dayID = "\(prefix).day.\(spendingDayKey(operation.day))"
+        try await expectSpendingTile(dayID, expenses: operation.amount)
+        try await clickMoneyControl(dayID, in: window)
+        try await expectMoneyPickerDay(operation.day, in: window, after: "opening the oldest recorded Money day")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile("\(prefix).operation.\(operation.id.uuidString)", expenses: operation.amount)
+        try await clickMoneyControl("\(prefix).back", in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl("\(prefix).back", in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile(monthID, expenses: operation.amount)
+        try await expect("desktop.money.period.today", MoneyPeriod.all.rawValue)
     }
 
     private func verifyMoneySpendingTiles(in window: NSWindow, today: Day) async throws {
