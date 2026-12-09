@@ -1,0 +1,33 @@
+{
+  "version": "1.42.1",
+  "build": "78",
+  "documents": 263,
+  "localReferences": 1177,
+  "homepageImages": 2,
+  "errors": [],
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "247c29c95cfae5b42336ab1e497dc887a314020907b95236ec4b7d4e09ef1675",
+      "bytes": 147162
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "dd2e803bc4a25e65419b2ac2d470f3fa440c305497b5311a1b440d68f96657bb",
+      "bytes": 10609293
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "e64aec25cfe641eeb49c6d3de3e9cf5c26da2af24cce2e44e67175e8c6bece45",
+      "bytes": 3360
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "e64aec25cfe641eeb49c6d3de3e9cf5c26da2af24cce2e44e67175e8c6bece45",
+      "bytes": 3360
+    }
+  },
+  "tagTarget": "6dd6c894f92265111a20ce8e15bfce4e6d236325",
+  "verifiedAt": "2026-12-09T16:05:26+03:00",
+  "homepageImagesRendered": 2
+}

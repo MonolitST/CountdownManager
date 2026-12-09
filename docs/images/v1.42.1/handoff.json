@@ -1,0 +1,13 @@
+{
+  "status": "verified",
+  "installedVersion": "1.42.0",
+  "installedBuild": "77",
+  "publishedVersion": "1.42.1",
+  "publishedBuild": "78",
+  "installedExecutableSHA256": "e1bc845b905aa8c2ef801a87f09be2defa89e25763d39e5c238e2d5358821145",
+  "installedBundleMatchedPreviousPublicZIP": true,
+  "previousBundleEntriesCompared": 175,
+  "previousVersionRunning": true,
+  "manualUpdateLeftToOwner": true,
+  "taskCreatedTemporaryDirectoriesRemoved": 7
+}
