@@ -22,7 +22,11 @@ func testMoneyChartScale() {
         preconditionFailure("Could not create Today chart fixtures: \(error)")
     }
     testMoneySpendingTreemap()
+    testMoneySpendingMosaic()
+    testDenseMoneyMosaic()
 }
+
+private typealias MosaicEntry = (amount: Int64, kind: MoneyOperation.Kind, bucket: Int)
 
 private func testMoneySpendingTreemap() {
     let wide = CGSize(width: 530, height: 232)
@@ -66,22 +70,120 @@ private func testMoneySpendingTreemap() {
 }
 
 private func checkTreemapAreas(_ tiles: [MoneySpendingTreemap.Tile], amounts: [Int64], size: CGSize) {
-    let availableArea = size.width * size.height
     let total = amounts.filter { $0 > 0 }.reduce(CGFloat.zero) { $0 + CGFloat($1) }
+    checkTreemapGeometry(tiles, size: size) { CGFloat(amounts[$0]) / total }
+}
+
+private func testMoneySpendingMosaic() {
+    let entries: [MosaicEntry] = [
+        (100, .expense, 0), (7_500, .income, 0), (0, .expense, 1), (300, .expense, 2), (2_500, .income, 2)
+    ]
+    let wide = CGSize(width: 708, height: 244)
+    let narrow = CGSize(width: 300, height: 244)
+    let expectedFractions: [CGFloat] = [0.125, 0.375, 0, 0.375, 0.125]
+    for size in [wide, narrow] {
+        let tiles = MoneySpendingTreemap.mosaicTiles(entries: entries, size: size)
+        precondition(tiles == MoneySpendingTreemap.mosaicTiles(entries: entries, size: size))
+        precondition(tiles.map(\.index) == [1, 0, 3, 4], "Consecutive periods stay chronological and both kinds share each period")
+        checkTreemapGeometry(tiles, size: size) { expectedFractions[$0] }
+
+        let firstPeriod = tiles[0].frame.union(tiles[1].frame)
+        let lastPeriod = tiles[2].frame.union(tiles[3].frame)
+        precondition(firstPeriod == CGRect(x: 0, y: 0, width: size.width / 2, height: size.height))
+        precondition(lastPeriod == CGRect(x: size.width / 2, y: 0, width: size.width / 2, height: size.height))
+        if size == wide {
+            precondition(tiles[0].frame.maxX == tiles[1].frame.minX, "A wide period splits side by side")
+        } else {
+            precondition(tiles[0].frame.maxY == tiles[1].frame.minY, "A tall period splits vertically")
+        }
+    }
+
+    let singleKind: [MosaicEntry] = [(.max, .income, 0), (0, .expense, 0), (.max, .income, 1), (1, .income, 2)]
+    let singleKindTiles = MoneySpendingTreemap.mosaicTiles(entries: singleKind, size: wide)
+    precondition(singleKindTiles.map(\.index) == [0, 2, 3], "A small amount retains its identity after large amounts")
+    let total = CGFloat(Int64.max) * 2 + 1
+    checkTreemapGeometry(singleKindTiles, size: wide) { CGFloat(singleKind[$0].amount) / total }
+
+    let operations: [MosaicEntry] = (1...120).map { (Int64($0), $0.isMultiple(of: 2) ? .income : .expense, 0) }
+    let operationTiles = MoneySpendingTreemap.mosaicTiles(entries: operations, size: narrow)
+    precondition(Set(operationTiles.map(\.index)) == Set(operations.indices))
+    checkTreemapGeometry(operationTiles, size: narrow) { index in
+        let kindTotal: CGFloat = operations[index].kind == .income ? 3_660 : 3_600
+        return CGFloat(operations[index].amount) / (kindTotal * 2)
+    }
+
+    precondition(MoneySpendingTreemap.mosaicTiles(entries: [MosaicEntry](), size: wide).isEmpty)
+    precondition(MoneySpendingTreemap.mosaicTiles(entries: [(0, .income, 0), (-1, .expense, 0)], size: wide).isEmpty)
+    precondition(MoneySpendingTreemap.mosaicTiles(entries: entries, size: .zero).isEmpty)
+    print("PASS Money mosaic: chronological contiguous periods, independent areas and dense mixed operations")
+}
+
+private func testDenseMoneyMosaic() {
+    let expenses: [Int64] = [
+        14_200, 4_800, 9_800, 4_200, 55_000, 10_500, 18_200, 14_200, 22_500, 12_400,
+        3_100, 6_400, 4_200, 16_800, 21_600, 5_800, 41_800, 14_700, 178_000, 84_200,
+        17_900, 4_000, 9_800, 16_800, 69_000, 14_000, 20_700, 166_000, 6_000, 2_100, 0
+    ]
+    let income: [Int64] = [
+        0, 6_800, 0, 1_800, 192_000, 0, 4_000, 7_500, 0, 14_200, 0, 8_100, 286_000, 0, 6_800, 8_700,
+        0, 0, 3_600, 151_000, 0, 9_200, 6_500, 0, 26_500, 48_000, 0, 132_000, 0, 6_500, 0
+    ]
+    let entries: [MosaicEntry] = expenses.indices.flatMap { index in
+        [(expenses[index], .expense, index + 1), (income[index], .income, index + 1)]
+    }
+    for size in [CGSize(width: 710, height: 244), CGSize(width: 350, height: 244)] {
+        let tiles = MoneySpendingTreemap.mosaicTiles(entries: entries, size: size)
+        let activeIndices = entries.indices.filter { entries[$0].amount > 0 }
+        precondition(Set(tiles.map(\.index)) == Set(activeIndices) && tiles.count == activeIndices.count)
+        checkTreemapGeometry(tiles, size: size) { index in
+            let total = entries[index].kind == .expense ? expenses.reduce(0, +) : income.reduce(0, +)
+            return CGFloat(entries[index].amount) / (CGFloat(total) * 2)
+        }
+
+        let periods = Dictionary(grouping: tiles) { entries[$0.index].bucket }
+        precondition(Set(periods.keys) == Set(1...30), "The empty day does not get a phantom tile")
+        let frames = (1...30).compactMap { day in
+            periods[day]?.reduce(CGRect.null) { $0.union($1.frame) }
+        }
+        let columns = Dictionary(grouping: frames, by: \.minX)
+        precondition(columns.count < frames.count / 2 && columns.values.contains { $0.count >= 3 },
+                     "A dense range needs compact multi-date columns")
+        let tolerance: CGFloat = 0.000_001
+        for (previous, next) in zip(frames, frames.dropFirst()) {
+            if previous.minX == next.minX {
+                precondition(abs(next.minY - previous.maxY) < tolerance, "Dates stack chronologically within each column")
+            } else {
+                precondition(abs(next.minX - previous.maxX) < tolerance && next.minY == 0,
+                             "Columns advance left to right with the earliest remaining date at the top")
+                precondition(abs(previous.maxY - size.height) < tolerance)
+            }
+        }
+    }
+    print("PASS dense Money mosaic: compact ordered columns keep chronology, scale and coverage at two canvas widths")
+}
+
+private func checkTreemapGeometry(
+    _ tiles: [MoneySpendingTreemap.Tile], size: CGSize, expectedFraction: (Int) -> CGFloat
+) {
+    let availableArea = size.width * size.height
     let tolerance = max(size.width, size.height) * 0.000_000_001
+    var occupiedArea: CGFloat = 0
     for (index, tile) in tiles.enumerated() {
         let frame = tile.frame
-        precondition(frame.width > 0 && frame.height > 0, "Positive expenses keep a positive footprint")
+        precondition(frame.width > 0 && frame.height > 0, "Positive amounts keep a positive footprint")
         precondition(frame.minX >= 0 && frame.maxX <= size.width + tolerance)
         precondition(frame.minY >= 0 && frame.maxY <= size.height + tolerance)
-        let expectedArea = availableArea * (CGFloat(amounts[tile.index]) / total)
-        precondition(abs(frame.width * frame.height / expectedArea - 1) < 0.000_000_001)
+        let area = frame.width * frame.height
+        let expectedArea = availableArea * expectedFraction(tile.index)
+        precondition(abs(area / expectedArea - 1) < 0.000_000_001)
+        occupiedArea += area
         precondition((0...2).contains(tile.toneIndex))
         for previous in tiles.prefix(index) {
             let overlap = frame.intersection(previous.frame)
             precondition(overlap.isNull || overlap.width <= tolerance || overlap.height <= tolerance)
         }
     }
+    precondition(abs(occupiedArea / availableArea - 1) < 0.000_000_001, "Tiles fill the rectangle")
 }
 
 private func testMoneyTodayBreakdown() throws {

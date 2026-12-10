@@ -763,12 +763,18 @@ History derives read-only daily spending and income totals from the selected civ
 saved operations. The ledger accumulates by civil day before filling the chart's date range.
 The selected day remains available to the toolbar and the day inspector.
 The desktop transaction map reuses the cash-flow chart's period buckets and the inspector's day.
-`MoneySpendingTreemap` derives weighted rectangles and assigns adjacent tones. `MoneySpendingTiles`
-renders the desktop's selected transaction type and opens months or days through existing
-desktop selection. Its transient highlight pairs a tile and disclosure row by entry identity.
-The map reuses placement and formatted amounts until their inputs change. Pointer tracking
-compares the pointer and painted tile frames in the same window coordinate space when the
-map moves or resizes. Individual operations are read-only tiles built from the same saved journal.
+`MoneySpendingTreemap` normalizes each active type by its own total and packs consecutive
+date buckets into chronological columns. Each date region contains the colored portions
+for its two types. `MoneySpendingTiles` renders the date as one control and passes its
+period to the existing desktop selection. The date region and its disclosure row share a
+bucket identity. A date row provides both totals, including zero, while a supplemental
+amount row provides the value that does not fit on the map. The saved operation ID identifies
+each read-only operation tile. The transient highlight pairs a region or tile with its
+disclosure row by that identity. The map reuses placement and formatted amounts until their
+inputs change. Pointer tracking compares the pointer and the painted regions in the same
+window coordinate space
+when the map moves or resizes. Individual operations are read-only tiles built from the same
+saved journal.
 A mini-panel handoff with a saved date opens the Income and expenses inspector on that day.
 Help and First Steps cover the inspector inside its existing split. The chart stays mounted and
 interactive, and the window retains the period and selection.

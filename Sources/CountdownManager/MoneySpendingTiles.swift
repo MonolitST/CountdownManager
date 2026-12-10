@@ -15,40 +15,53 @@ struct MoneySpendingTiles: View {
     }
 
     struct Entry: Identifiable, Equatable {
-        enum ID: Hashable {
-            case month(MoneyMonth)
-            case day(Day)
+        enum Subject: Hashable {
+            case bucket(MoneyChartPoint.Bucket)
             case operation(UUID)
+        }
 
-            var isOperation: Bool {
-                if case .operation = self { return true }
-                return false
-            }
+        enum ID: Hashable {
+            case bucket(MoneyChartPoint.Bucket, MoneyOperation.Kind)
+            case operation(UUID)
 
             var controlID: String {
                 let prefix = "desktop.money.spending."
                 switch self {
-                case let .month(month):
-                    return prefix + "month." + String(format: "%04d-%02d", month.year, month.month)
-                case let .day(day):
-                    return prefix + "day." + String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+                case let .bucket(.month(month), kind):
+                    let key = String(format: "%04d-%02d", month.year, month.month)
+                    return prefix + "month." + key + (kind == .income ? ".income" : "")
+                case let .bucket(.day(day), kind):
+                    let key = String(format: "%04d-%02d-%02d", day.year, day.month, day.day)
+                    return prefix + "day." + key + (kind == .income ? ".income" : "")
                 case let .operation(id):
                     return prefix + "operation." + id.uuidString
                 }
             }
         }
 
-        let id: ID
+        let subject: Subject
+        let kind: MoneyOperation.Kind
         let title: String
         let shortTitle: String
         let amount: Int64
+
+        var id: ID {
+            switch subject {
+            case let .bucket(bucket): return .bucket(bucket, kind)
+            case let .operation(id): return .operation(id)
+            }
+        }
+
+        var bucket: MoneyChartPoint.Bucket? {
+            if case let .bucket(bucket) = subject { return bucket }
+            return nil
+        }
     }
 
     let scope: Scope
     let entries: [Entry]
     let currentDay: Day
-    @Binding var kind: MoneyOperation.Kind
-    let select: (Entry.ID) -> Void
+    let select: (MoneyChartPoint.Bucket) -> Void
     let back: () -> Void
     let canGoBack: Bool
 
@@ -70,6 +83,7 @@ struct MoneySpendingTiles: View {
 
     private enum FocusTarget: Hashable {
         case back
+        case period(MoneyChartPoint.Bucket)
         case entry(Entry.ID)
         case smallerAmounts
     }
@@ -80,12 +94,22 @@ struct MoneySpendingTiles: View {
     }
 
     private enum HoverTarget: Equatable {
-        case tile(Entry.ID)
+        case canvasOperation(Entry.ID)
+        case canvasPeriod(MoneyChartPoint.Bucket)
         case amount(Entry.ID)
+        case disclosurePeriod(MoneyChartPoint.Bucket)
 
-        var id: Entry.ID {
+        func matches(_ tile: PlacedEntry) -> Bool {
             switch self {
-            case let .tile(id), let .amount(id): return id
+            case let .canvasOperation(id), let .amount(id): return tile.id == id
+            case let .canvasPeriod(bucket), let .disclosurePeriod(bucket): return tile.entry.bucket == bucket
+            }
+        }
+
+        var isOnCanvas: Bool {
+            switch self {
+            case .canvasOperation, .canvasPeriod: return true
+            case .amount, .disclosurePeriod: return false
             }
         }
     }
@@ -122,38 +146,83 @@ struct MoneySpendingTiles: View {
         let toneIndex: Int
         let amount: String
         let showsAmount: Bool
+        let periodFrame: CGRect?
+        let periodTitle: String?
 
         var id: Entry.ID { entry.id }
-        var hasClickTarget: Bool { frame.width >= 32 && frame.height >= 28 }
+        var targetFrame: CGRect { periodFrame ?? frame }
+        var hasClickTarget: Bool { MoneySpendingTiles.canActivate(targetFrame) }
 
         var paintedFrame: CGRect {
+            if periodFrame != nil { return frame }
             let edge = MoneySpendingTiles.tileGap / 2
             return hasClickTarget ? frame.insetBy(dx: edge, dy: edge) : frame
         }
     }
 
+    private struct PlacedPeriod: Identifiable {
+        let id: MoneyChartPoint.Bucket
+        let title: String
+        let frame: CGRect
+        let tiles: [PlacedEntry]
+
+        var controlID: String { Entry.ID.bucket(id, .expense).controlID + ".group" }
+        var hasClickTarget: Bool { MoneySpendingTiles.canActivate(frame) }
+        var visibleTitle: String? { tiles.compactMap(\.periodTitle).first }
+        var showFullDisclosure: Bool { !hasClickTarget || visibleTitle == nil }
+        var disclosedTiles: [PlacedEntry] { showFullDisclosure ? tiles : tiles.filter { !$0.showsAmount } }
+    }
+
+    private enum DisclosureRow: Identifiable {
+        case amount(PlacedEntry)
+        case period(PlacedPeriod)
+
+        var id: String {
+            switch self {
+            case let .amount(tile): return tile.id.controlID
+            case let .period(period): return period.controlID
+            }
+        }
+    }
+
+    private struct Placement {
+        let periods: [PlacedPeriod]
+        let operations: [PlacedEntry]
+
+        var smallerAmounts: [PlacedEntry] {
+            periods.flatMap(\.disclosedTiles) + operations.filter { !$0.showsAmount }
+        }
+
+        var disclosureRows: [DisclosureRow] {
+            let periodRows = periods.flatMap { period -> [DisclosureRow] in
+                let disclosed = period.disclosedTiles
+                if !period.hasClickTarget || disclosed.count > 1 { return [.period(period)] }
+                return disclosed.map(DisclosureRow.amount)
+            }
+            return periodRows + operations.filter { !$0.showsAmount }.map(DisclosureRow.amount)
+        }
+    }
+
     private struct PlacementInput: Equatable {
-        let scope: Scope
-        let kind: MoneyOperation.Kind
         let entries: [Entry]
         let size: CGSize
         let locale: Locale
 
-        func signedAmount(_ value: Int64) -> String {
-            if kind == .income { return "+" + MoneyAmount.format(value, locale: locale) }
-            return MoneyAmount.format(-value, locale: locale)
+        func signedAmount(_ entry: Entry) -> String {
+            if entry.kind == .income { return "+" + MoneyAmount.format(entry.amount, locale: locale) }
+            return MoneyAmount.format(-entry.amount, locale: locale)
         }
     }
 
     private final class PlacementCache {
         // Keep only the current layout. Hover and keyboard state never invalidate it.
-        private var snapshot: (input: PlacementInput, placements: [PlacedEntry])?
+        private var snapshot: (input: PlacementInput, placement: Placement)?
 
-        func placements(for input: PlacementInput, create: () -> [PlacedEntry]) -> [PlacedEntry] {
-            if let snapshot, snapshot.input == input { return snapshot.placements }
-            let placements = create()
-            snapshot = (input, placements)
-            return placements
+        func placement(for input: PlacementInput, create: () -> Placement) -> Placement {
+            if let snapshot, snapshot.input == input { return snapshot.placement }
+            let placement = create()
+            snapshot = (input, placement)
+            return placement
         }
     }
 
@@ -168,11 +237,18 @@ struct MoneySpendingTiles: View {
     private var ink: Color { palette.spendingTileInk(for: colorScheme, highContrast: highContrast) }
     private var secondary: Color { palette.secondaryInk(for: colorScheme) }
 
-    private var linkedEntryID: Entry.ID? {
-        guard showsSmallAmounts && isEnabled else { return nil }
-        if let hovered { return hovered.id }
-        if case let .entry(id) = keyboardFocus { return id }
-        return nil
+    private static func canActivate(_ frame: CGRect) -> Bool {
+        frame.width >= 32 && frame.height >= 28
+    }
+
+    private func isLinked(_ tile: PlacedEntry) -> Bool {
+        guard showsSmallAmounts && isEnabled else { return false }
+        if let hovered { return hovered.matches(tile) }
+        switch keyboardFocus {
+        case let .entry(id): return tile.id == id
+        case let .period(bucket): return tile.entry.bucket == bucket
+        default: return false
+        }
     }
 
     private var heading: String {
@@ -202,7 +278,7 @@ struct MoneySpendingTiles: View {
     }
 
     private var emptyMessageText: String {
-        kind == .expense ? AppText.string("money.spending.emptyExpenses") : AppText.string("money.spending.emptyIncome")
+        AppText.string("money.chart.empty")
     }
 
     private var emptyMessage: some View {
@@ -216,7 +292,7 @@ struct MoneySpendingTiles: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            kindPicker
+            legend
             map
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -236,7 +312,6 @@ struct MoneySpendingTiles: View {
             smallAmountsHeight = 0
         }
         .onChange(of: scope) { _ in resetHover() }
-        .onChange(of: kind) { _ in resetHover() }
         .onChange(of: entries) { _ in resetHover() }
         .onChange(of: locale) { _ in resetHover() }
         .onChange(of: isEnabled) { enabled in
@@ -263,18 +338,37 @@ struct MoneySpendingTiles: View {
         }
     }
 
-    private var kindPicker: some View {
-        Picker(AppText.string("money.kind"), selection: $kind) {
-            Text(AppText.string("money.history.expenses")).tag(MoneyOperation.Kind.expense)
-            Text(AppText.string("money.history.income")).tag(MoneyOperation.Kind.income)
+    private var legend: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                legendKeys
+                Text(AppText.string("money.spending.relativeArea")).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                legendKeys
+                Text(AppText.string("money.spending.relativeArea"))
+            }
         }
-        .labelsHidden()
-        .pickerStyle(.segmented)
-        .tint(palette.selectedSegment(for: colorScheme, highContrast: highContrast))
+        .font(.caption)
+        .foregroundStyle(secondary)
+    }
+
+    private var legendKeys: some View {
+        HStack(spacing: 12) {
+            legendKey("money.history.expenses", tone: .terracotta)
+            legendKey("money.history.income", tone: .sage)
+        }
         .fixedSize(horizontal: true, vertical: false)
-        .accessibilityIdentifier("desktop.money.spending.kind")
-        .uiSmokeControl(id: "desktop.money.spending.kind.expense", action: { kind = .expense }, value: { kind.rawValue })
-        .uiSmokeControl(id: "desktop.money.spending.kind.income", action: { kind = .income })
+    }
+
+    private func legendKey(_ key: String, tone: MoneySpendingTileTone) -> some View {
+        HStack(spacing: 5) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(palette.spendingTileFill(tone, for: colorScheme, highContrast: highContrast))
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            Text(AppText.string(key))
+        }
     }
 
     private var header: some View {
@@ -313,39 +407,85 @@ struct MoneySpendingTiles: View {
 
     private func focusTarget(after navigation: FocusNavigation) -> FocusTarget? {
         if navigation == .goBack {
-            let preferred: Entry.ID = scope == .months ? .month(MoneyMonth(currentDay)) : .day(currentDay)
-            let visible = placedEntries(at: width).filter(\.hasClickTarget)
-            if let tile = visible.first(where: { $0.id == preferred }) ?? visible.first {
-                return .entry(tile.id)
+            let preferred: MoneyChartPoint.Bucket = scope == .months ? .month(MoneyMonth(currentDay)) : .day(currentDay)
+            let visible = placement(at: width).periods.filter(\.hasClickTarget)
+            if let period = visible.first(where: { $0.id == preferred }) ?? visible.first {
+                return .period(period.id)
             }
         }
         return canGoBack ? .back : nil
     }
 
-    private func placedEntries(at width: CGFloat) -> [PlacedEntry] {
-        let input = PlacementInput(scope: scope, kind: kind, entries: entries,
-                                   size: CGSize(width: width, height: mapHeight), locale: locale)
-        return placementCache.placements(for: input) {
+    private func placement(at width: CGFloat) -> Placement {
+        let input = PlacementInput(entries: entries, size: CGSize(width: width, height: mapHeight), locale: locale)
+        return placementCache.placement(for: input) {
             let font = NSFont.monospacedDigitSystemFont(ofSize: amountFontSize, weight: .regular)
-            return MoneySpendingTreemap.tiles(amounts: input.entries.map(\.amount), size: input.size).map {
-                let entry = input.entries[$0.index]
-                let amount = input.signedAmount(entry.amount)
-                let textWidth = $0.frame.width - Self.tileGap - tileInset * 2
-                let fits = $0.frame.width >= 58 && $0.frame.height >= 47
-                    && (amount as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1 <= textWidth
-                return PlacedEntry(entry: entry, frame: $0.frame, toneIndex: $0.toneIndex, amount: amount, showsAmount: fits)
+            let weights = input.entries.map { (amount: $0.amount, kind: $0.kind, bucket: $0.bucket) }
+            let tiles = MoneySpendingTreemap.mosaicTiles(entries: weights, size: input.size)
+            let groups = Dictionary(grouping: tiles) { input.entries[$0.index].bucket }
+            let operations = (groups[nil] ?? []).map { tile in
+                let entry = input.entries[tile.index]
+                let amount = input.signedAmount(entry)
+                let fits = tile.frame.width >= 58 && tile.frame.height >= 47 && textFits(amount, in: tile.frame, font: font)
+                return PlacedEntry(entry: entry, frame: tile.frame, toneIndex: tile.toneIndex,
+                                   amount: amount, showsAmount: fits, periodFrame: nil, periodTitle: nil)
             }
+            var seen = Set<MoneyChartPoint.Bucket>()
+            let periods = tiles.compactMap { tile -> PlacedPeriod? in
+                let entry = input.entries[tile.index]
+                guard let bucket = entry.bucket, seen.insert(bucket).inserted, let parts = groups[bucket] else { return nil }
+                return placedPeriod(bucket, title: entry.title, parts: parts, input: input, amountFont: font)
+            }
+            return Placement(periods: periods, operations: operations)
         }
     }
 
+    private func placedPeriod(
+        _ bucket: MoneyChartPoint.Bucket, title: String, parts: [MoneySpendingTreemap.Tile], input: PlacementInput, amountFont: NSFont
+    ) -> PlacedPeriod {
+        let frame = parts.reduce(CGRect.null) { $0.union($1.frame) }
+        let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        var placedTitle = false
+        let tiles = parts.map { part in
+            let entry = input.entries[part.index]
+            let amount = input.signedAmount(entry)
+            let visibleTitle = placedTitle ? nil : periodTitle(entry, in: part.frame, font: font)
+            placedTitle = placedTitle || visibleTitle != nil
+            let fits = part.frame.height >= (visibleTitle == nil ? 29 : 46) && textFits(amount, in: part.frame, font: amountFont)
+            return PlacedEntry(entry: entry, frame: part.frame, toneIndex: part.toneIndex,
+                               amount: amount, showsAmount: fits, periodFrame: frame, periodTitle: visibleTitle)
+        }
+        return PlacedPeriod(id: bucket, title: title, frame: frame, tiles: tiles)
+    }
+
+    private func periodTitle(_ entry: Entry, in frame: CGRect, font: NSFont) -> String? {
+        guard frame.height >= 25 else { return nil }
+        if textFits(entry.title, in: frame, font: font) { return entry.title }
+        if textFits(entry.shortTitle, in: frame, font: font) { return entry.shortTitle }
+        if case let .day(day)? = entry.bucket {
+            let number = day.day.formatted(.number.locale(locale))
+            if textFits(number, in: frame, font: font) { return number }
+        }
+        return nil
+    }
+
+    private func textFits(_ text: String, in frame: CGRect, font: NSFont) -> Bool {
+        let available = frame.width - Self.tileGap - tileInset * 2
+        return (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 1 <= available
+    }
+
     private var map: some View {
-        let placed = placedEntries(at: width)
-        let smallEntries = placed.filter { !$0.showsAmount }
-        let linked = linkedEntryID
+        let placed = placement(at: width)
+        let smallEntries = placed.smallerAmounts
         return VStack(alignment: .leading, spacing: 10) {
             ZStack(alignment: .topLeading) {
                 if entries.isEmpty { emptyMessage }
-                ForEach(placed) { tile in
+                ForEach(placed.periods) { period in
+                    periodView(period)
+                        .frame(width: period.frame.width, height: period.frame.height)
+                        .position(x: period.frame.midX, y: period.frame.midY)
+                }
+                ForEach(placed.operations) { tile in
                     Group {
                         if tile.hasClickTarget {
                             entryView(tile) { tileLabel(tile) }
@@ -361,74 +501,73 @@ struct MoneySpendingTiles: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: mapHeight, alignment: .topLeading)
+            .uiSmokeControl(id: containerID + ".canvas")
             .contentShape(Rectangle())
             .onContinuousHover(coordinateSpace: .global) { phase in
-                trackTileHover(phase, smallEntries: smallEntries)
+                trackCanvasHover(phase, placement: placed)
             }
             .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }, action: updateCanvasFrame)
-            smallerAmounts(smallEntries)
+            smallerAmounts(placed.disclosureRows)
         }
         .uiSmokeControl(id: containerID + ".highlight", value: {
-            smallEntries.first { $0.id == linked }?.id.controlID ?? ""
+            smallEntries.filter(isLinked).map { $0.id.controlID }.sorted().joined(separator: "|")
         })
     }
 
     private func updateCanvasFrame(_ frame: CGRect) {
         if width != frame.width { width = frame.width }
         if let location = canvasPointer.updateFrame(frame), showsSmallAmounts && isEnabled {
-            updateTileHover(at: location, entries: placedEntries(at: frame.width))
+            updateCanvasHover(at: location, placement: placement(at: frame.width))
         } else {
-            clearTileHover()
+            clearCanvasHover()
         }
     }
 
-    private func trackTileHover(_ phase: HoverPhase, smallEntries: [PlacedEntry]) {
+    private func trackCanvasHover(_ phase: HoverPhase, placement: Placement) {
         guard showsSmallAmounts && isEnabled else { return }
         switch phase {
         case let .active(position):
             if let location = canvasPointer.move(to: position) {
-                updateTileHover(at: location, entries: smallEntries)
+                updateCanvasHover(at: location, placement: placement)
             } else {
-                clearTileHover()
+                clearCanvasHover()
             }
         case .ended:
             canvasPointer.clear()
-            clearTileHover()
+            clearCanvasHover()
         }
     }
 
-    private func updateTileHover(at location: CGPoint, entries: [PlacedEntry]) {
-        // Observe canvas coordinates so passive tiles retain their existing click behavior.
-        let target = entries.first { tile in
-            let frame = tile.paintedFrame
-            return !tile.showsAmount && frame.contains(location) && tileShape.path(in: frame).contains(location)
-        }.map { HoverTarget.tile($0.id) }
-        if target != hovered && (target != nil || isTileHovered) { hovered = target }
+    private func updateCanvasHover(at location: CGPoint, placement: Placement) {
+        // A date has one painted shape even when only one of its amounts needs disclosure.
+        let period = placement.periods.first {
+            $0.frame.contains(location) && !$0.disclosedTiles.isEmpty
+                && periodShape(for: $0.frame).path(in: $0.frame).contains(location)
+        }
+        let target = period.map { HoverTarget.canvasPeriod($0.id) } ?? placement.operations.first { tile in
+            !tile.showsAmount && tile.paintedFrame.contains(location)
+                && tileShape.path(in: tile.paintedFrame).contains(location)
+        }.map { HoverTarget.canvasOperation($0.id) }
+        if target != hovered && (target != nil || hovered?.isOnCanvas == true) { hovered = target }
     }
 
-    private var isTileHovered: Bool {
-        if case .tile = hovered { return true }
-        return false
+    private func clearCanvasHover() {
+        if hovered?.isOnCanvas == true { hovered = nil }
     }
 
-    private func clearTileHover() {
-        if isTileHovered { hovered = nil }
-    }
-
-    private func trackAmountHover(_ id: Entry.ID, phase: HoverPhase) {
+    private func trackDisclosureHover(_ target: HoverTarget, phase: HoverPhase) {
         guard showsSmallAmounts && isEnabled else { return }
         switch phase {
         case .active:
             canvasPointer.clear()
-            let target = HoverTarget.amount(id)
             if hovered != target { hovered = target }
         case .ended:
-            clearAmountHover(id)
+            clearDisclosureHover(target)
         }
     }
 
-    private func clearAmountHover(_ id: Entry.ID) {
-        if hovered == .amount(id) { hovered = nil }
+    private func clearDisclosureHover(_ target: HoverTarget) {
+        if hovered == target { hovered = nil }
     }
 
     private func resetHover() {
@@ -436,8 +575,8 @@ struct MoneySpendingTiles: View {
         hovered = nil
     }
 
-    private func smallerAmounts(_ entries: [PlacedEntry]) -> some View {
-        let visible = showsSmallAmounts || !entries.isEmpty
+    private func smallerAmounts(_ rows: [DisclosureRow]) -> some View {
+        let visible = showsSmallAmounts || !rows.isEmpty
         let title = AppText.string("money.spending.smallTiles")
         let toggle = { showsSmallAmounts.toggle() }
         return VStack(alignment: .leading, spacing: 4) {
@@ -453,12 +592,12 @@ struct MoneySpendingTiles: View {
             .uiSmokeControl(id: smallerAmountsID, value: { showsSmallAmounts ? "expanded" : "collapsed" })
 
             if showsSmallAmounts {
-                if entries.isEmpty {
+                if rows.isEmpty {
                     Text(AppText.string("money.spending.noSmallTiles"))
                         .font(.caption)
                         .foregroundStyle(secondary)
                 } else {
-                    smallAmountRows(entries)
+                    smallAmountRows(rows)
                 }
             }
         }
@@ -522,51 +661,224 @@ struct MoneySpendingTiles: View {
         }
     }
 
-    private func smallAmountRows(_ entries: [PlacedEntry]) -> some View {
+    private func smallAmountRows(_ rows: [DisclosureRow]) -> some View {
         LazyVStack(alignment: .leading, spacing: 2) {
-            ForEach(entries) { tile in
-                let supplement = tile.hasClickTarget
-                entryView(tile, supplement: supplement) { smallEntryLabel(tile, supplement: supplement) }
-                    .onContinuousHover { trackAmountHover(tile.id, phase: $0) }
-                    .onDisappear { clearAmountHover(tile.id) }
+            ForEach(rows) { row in
+                switch row {
+                case let .amount(tile):
+                    let supplement = tile.hasClickTarget
+                    let target = HoverTarget.amount(tile.id)
+                    entryView(tile, supplement: supplement) { smallEntryLabel(tile, supplement: supplement) }
+                        .onContinuousHover { trackDisclosureHover(target, phase: $0) }
+                        .onDisappear { clearDisclosureHover(target) }
+                case let .period(period):
+                    let target = HoverTarget.disclosurePeriod(period.id)
+                    disclosedPeriod(period)
+                        .onContinuousHover { trackDisclosureHover(target, phase: $0) }
+                        .onDisappear { clearDisclosureHover(target) }
+                }
             }
         }
+    }
+
+    private func disclosedPeriod(_ period: PlacedPeriod) -> some View {
+        let target = FocusTarget.period(period.id)
+        let id = period.controlID + ".amounts"
+        let amounts = periodAmounts(period)
+        return Group {
+            if period.hasClickTarget {
+                disclosedPeriodLabel(period).accessibilityElement(children: .ignore)
+            } else {
+                Button {
+                    activate(target, bucket: period.id, fromKeyboard: DeletionConfirmationFocus.keyboardEventIsCurrent)
+                } label: { disclosedPeriodLabel(period) }
+                    .buttonStyle(SpendingEntryButtonStyle(reduceMotion: accessibilitySettings.prefersReducedMotion) {
+                        keyboardFocus = nil
+                    })
+                    .keyboardFocusableAction(focused: keyboardFocus == target) {
+                        activate(target, bucket: period.id, fromKeyboard: true)
+                    }
+                    .focused($focus, equals: target)
+            }
+        }
+        .accessibilityLabel(period.title)
+        .accessibilityValue(amounts)
+        .accessibilityIdentifier(id)
+        .help("\(period.title) · \(amounts)")
+        .uiSmokeControl(id: id, value: { amounts })
+    }
+
+    private func disclosedPeriodLabel(_ period: PlacedPeriod) -> some View {
+        HStack(spacing: 8) {
+            Text(period.title).lineLimit(2)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 2) {
+                ForEach(period.disclosedTiles) { tile in
+                    let id = tile.id.controlID + (period.hasClickTarget ? ".amounts" : "")
+                    Text(tile.amount).monospacedDigit()
+                        .uiSmokeControl(id: id, value: { tile.amount })
+                }
+            }
+            if !period.hasClickTarget && keyboardFocus == .period(period.id) {
+                Circle().fill(ink).frame(width: 5, height: 5).accessibilityHidden(true)
+            }
+        }
+        .font(.caption)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(period.tiles.contains(where: isLinked) ? palette.ink(for: colorScheme).opacity(highContrast ? 0.17 : 0.10) : .clear,
+                    in: RoundedRectangle(cornerRadius: 4))
+        .contentShape(Rectangle())
+    }
+
+    private func periodAmounts(_ period: PlacedPeriod) -> String {
+        let zero = MoneyAmount.format(0, locale: locale)
+        return MoneyOperation.Kind.allCases.map { kind in
+            let amount = period.tiles.first { $0.entry.kind == kind }?.amount ?? zero
+            return "\(kindTitle(kind)) \(amount)"
+        }.joined(separator: ", ")
+    }
+
+    private func periodView(_ period: PlacedPeriod) -> some View {
+        let target = FocusTarget.period(period.id)
+        let amounts = periodAmounts(period)
+        return Group {
+            if period.hasClickTarget {
+                Button {
+                    activate(target, bucket: period.id, fromKeyboard: DeletionConfirmationFocus.keyboardEventIsCurrent)
+                } label: { periodLabel(period) }
+                    .buttonStyle(SpendingEntryButtonStyle(reduceMotion: accessibilitySettings.prefersReducedMotion) {
+                        keyboardFocus = nil
+                    })
+                    .keyboardFocusableAction(focused: keyboardFocus == target) {
+                        activate(target, bucket: period.id, fromKeyboard: true)
+                    }
+                    .focused($focus, equals: target)
+                    .accessibilityLabel(period.title)
+                    .accessibilityValue(amounts)
+                    .accessibilityIdentifier(period.controlID)
+                    .help("\(period.title) · \(amounts)")
+            } else {
+                periodLabel(period)
+                    .contentShape(periodShape(for: period.frame))
+                    .help("\(period.title) · \(amounts)")
+                    .accessibilityHidden(true)
+            }
+        }
+        .uiSmokeControl(id: period.controlID, value: { amounts })
+        .uiSmokeControl(id: period.controlID + ".title", value: { period.visibleTitle })
+    }
+
+    private func periodLabel(_ period: PlacedPeriod) -> some View {
+        let shape = periodShape(for: period.frame)
+        return ZStack(alignment: .topLeading) {
+            ForEach(period.tiles) { tile in
+                periodPiece(tile, in: period)
+                    .position(x: tile.frame.midX - period.frame.minX, y: tile.frame.midY - period.frame.minY)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: period.frame.width, height: period.frame.height)
+        .clipShape(shape)
+        .overlay {
+            if highContrast && period.hasClickTarget { shape.strokeBorder(ink) }
+        }
+        .overlay(alignment: .topTrailing) {
+            if keyboardFocus == .period(period.id) {
+                Circle().fill(ink).frame(width: 5, height: 5)
+                    .padding(tileInset)
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func periodPiece(_ tile: PlacedEntry, in period: PlacedPeriod) -> some View {
+        let tone: MoneySpendingTileTone = tile.entry.kind == .expense ? .terracotta : .sage
+        let id = tile.id.controlID + (period.hasClickTarget ? "" : ".visual")
+        return VStack(alignment: .leading, spacing: 2) {
+            if let title = tile.periodTitle {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .fixedSize()
+            }
+            if tile.showsAmount {
+                Text(tile.amount)
+                    .font(.system(size: amountFontSize))
+                    .monospacedDigit()
+                    .fixedSize()
+            }
+        }
+        .foregroundStyle(ink)
+        .padding(tileInset)
+        .frame(width: tile.frame.width, height: tile.frame.height, alignment: .topLeading)
+        .clipped()
+        .background(palette.spendingTileFill(tone, for: colorScheme, highContrast: highContrast))
+        .overlay {
+            if (!tile.showsAmount || period.showFullDisclosure) && isLinked(tile) {
+                let lineWidth: CGFloat = highContrast ? 3 : 2
+                if min(tile.frame.width, tile.frame.height) <= lineWidth * 2 {
+                    Rectangle().fill(ink)
+                } else {
+                    Rectangle().strokeBorder(ink, lineWidth: lineWidth)
+                }
+            }
+        }
+        .uiSmokeControl(id: id, value: { tile.amount })
+        .uiSmokeControl(id: containerID + ".focus." + id, action: {
+            guard period.hasClickTarget else { return }
+            focusEntry(.period(period.id))
+        })
+    }
+
+    private func periodShape(for frame: CGRect) -> some InsettableShape {
+        tileShape.inset(by: min(Self.tileGap / 2, min(frame.width, frame.height) / 8))
+    }
+
+    private func kindTitle(_ kind: MoneyOperation.Kind) -> String {
+        AppText.string(kind == .income ? "money.income" : "money.expense")
     }
 
     private func entryView<Content: View>(_ tile: PlacedEntry, supplement: Bool = false, @ViewBuilder label: () -> Content) -> some View {
         let entry = tile.entry
         let amount = tile.amount
         let id = supplement ? entry.id.controlID + ".amounts" : entry.id.controlID
+        let target = FocusTarget.entry(entry.id)
+        let kind = kindTitle(entry.kind)
         return Group {
-            if entry.id.isOperation || supplement {
-                label().accessibilityElement(children: .ignore)
-            } else {
+            if let bucket = entry.bucket, !supplement {
                 Button {
-                    activate(entry.id, fromKeyboard: DeletionConfirmationFocus.keyboardEventIsCurrent)
+                    activate(target, bucket: bucket, fromKeyboard: DeletionConfirmationFocus.keyboardEventIsCurrent)
                 } label: { label() }
                     .buttonStyle(SpendingEntryButtonStyle(reduceMotion: accessibilitySettings.prefersReducedMotion) {
                         keyboardFocus = nil
                     })
-                    .keyboardFocusableAction { activate(entry.id, fromKeyboard: true) }
-                    .focused($focus, equals: .entry(entry.id))
-                .uiSmokeControl(id: containerID + ".focus." + id, action: {
-                    resetHover()
-                    keyboardFocus = .entry(entry.id)
-                    focus = .entry(entry.id)
-                })
+                    .keyboardFocusableAction { activate(target, bucket: bucket, fromKeyboard: true) }
+                    .focused($focus, equals: target)
+                    .uiSmokeControl(id: containerID + ".focus." + id, action: {
+                        focusEntry(target)
+                    })
+            } else {
+                label().accessibilityElement(children: .ignore)
             }
         }
-        .accessibilityLabel(entry.title)
+        .accessibilityLabel(entry.title == kind ? kind : "\(entry.title), \(kind)")
         .accessibilityValue(amount)
         .accessibilityIdentifier(id)
         .help("\(entry.title) · \(amount)")
         .uiSmokeControl(id: id, value: { amount })
     }
 
-    private func activate(_ id: Entry.ID, fromKeyboard: Bool) {
-        keyboardFocus = fromKeyboard ? .entry(id) : nil
+    private func focusEntry(_ target: FocusTarget) {
+        resetHover()
+        keyboardFocus = target
+        focus = target
+    }
+
+    private func activate(_ target: FocusTarget, bucket: MoneyChartPoint.Bucket, fromKeyboard: Bool) {
+        keyboardFocus = fromKeyboard ? target : nil
         focusNavigation = fromKeyboard ? .drillDown : nil
-        select(id)
+        select(bucket)
     }
 
     private func tileLabel(_ tile: PlacedEntry) -> some View {
@@ -598,10 +910,10 @@ struct MoneySpendingTiles: View {
 
     private func tileBackground(_ tile: PlacedEntry) -> some View {
         let shape = tileShape
-        let tones: [MoneySpendingTileTone] = kind == .expense ? [.clay, .terracotta, .brick] : [.sage, .fern, .pine]
+        let tones: [MoneySpendingTileTone] = tile.entry.kind == .expense ? [.clay, .terracotta, .brick] : [.sage, .fern, .pine]
         return shape.fill(palette.spendingTileFill(tones[tile.toneIndex], for: colorScheme, highContrast: highContrast))
             .overlay {
-                if !tile.showsAmount && linkedEntryID == tile.id {
+                if !tile.showsAmount && isLinked(tile) {
                     let lineWidth: CGFloat = highContrast ? 3 : 2
                     if min(tile.frame.width, tile.frame.height) <= lineWidth * 2 {
                         shape.fill(ink)
@@ -632,7 +944,7 @@ struct MoneySpendingTiles: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(linkedEntryID == tile.id ? palette.ink(for: colorScheme).opacity(highContrast ? 0.17 : 0.10) : .clear,
+        .background(isLinked(tile) ? palette.ink(for: colorScheme).opacity(highContrast ? 0.17 : 0.10) : .clear,
                     in: RoundedRectangle(cornerRadius: 4))
         .contentShape(Rectangle())
     }

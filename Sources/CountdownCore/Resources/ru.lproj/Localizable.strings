@@ -651,8 +651,7 @@
 "money.spending.byDay" = "Операции по дням";
 "money.spending.byOperation" = "Отдельные операции";
 "money.spending.backToDays" = "К дням";
-"money.spending.emptyExpenses" = "За эти даты расходов нет.";
-"money.spending.emptyIncome" = "За эти даты поступлений нет.";
+"money.spending.relativeArea" = "Площадь сравнима внутри каждого цвета.";
 "money.spending.smallTiles" = "Мелкие суммы";
 "money.spending.collapseSmallTiles" = "Свернуть мелкие суммы";
 "money.spending.noSmallTiles" = "В этом режиме мелких сумм нет.";

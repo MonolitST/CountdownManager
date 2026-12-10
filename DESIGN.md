@@ -316,19 +316,23 @@ selected amount. A shared date target spans both rows for click, focus and selec
 At the desktop height floor the chart uses a compact arrangement that keeps both rows and their
 common date axis visible initially. When the plot fits horizontally, date labels use their measured
 width and align with the date columns even when each bar is narrower than its label.
-The transaction map remains below the chart in the scroll area.
-The transaction map sits below the two charts in the left scroll area and uses the existing
-Money chart card. A native segmented control selects terracotta expenses or green income.
-The area of a date tile represents its total in the selected mode. Signed labels identify
-the amount independently of color. Hover and accessibility values expose the full date or
-transaction and amount.
+The transaction map uses the existing Money chart card below the chart in the left scroll
+area. Terracotta expenses and green income share one rectangular mosaic. Each day or month
+occupies a contiguous region. Chronological columns read from left to right and their dates
+read from top to bottom. Compact columns may stack consecutive periods. Each region uses one
+configured semantic fill for expenses and one for income. A single title and the signed
+amounts identify the date and both types where space permits. The legend explains that areas
+are comparable within each color. Hover and accessibility expose the full date and both
+amounts. Operations use the existing configured tones and expose the description and signed amount.
 Date buttons animate to 99% while pressed and ease back on release. With Reduce Motion they
-dim briefly. Releasing outside the original hit area cancels activation. A dot identifies
-keyboard focus. Operation tiles are read-only. The full smaller amounts row is a click target,
+dim briefly. Releasing outside the original hit area cancels activation. Each date region
+uses one focus indicator and one hit target across both colors. Operation tiles are read-only.
+The full smaller amounts row is a click target,
 including its chevron, title, and padding. The disclosure shows every value that does not fit on
 its tile. Hover over either member of a visible pair to outline its tile and tint its row.
-Both effects fit inside the existing frames. Date tiles large enough to activate keep their usual button and
-appear in the disclosure as read-only amounts. Colors use the resolved `money.spending_tiles` bindings.
+Both effects fit inside the existing frames. A date region that supports activation appears
+in the disclosure with supplemental read-only amounts. A narrow date region can be opened
+from its disclosure row. Colors use the resolved `money.spending_tiles` bindings.
 History draws terracotta expenses and sage-green income on one zero-based scale. Round
 markers show the exact position of each month, including the current month. The selected
 month uses a vertical guide and larger markers. The set and positions of date labels remain stable

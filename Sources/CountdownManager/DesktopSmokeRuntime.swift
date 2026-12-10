@@ -1675,7 +1675,13 @@ final class DesktopSmokeRuntime {
             let amount = Int64(360_000 + (offset * 98_761) % 560_000)
             return try MoneyOperation(kind: .expense, day: month.firstDay, amount: amount, note: "Оплата услуг")
         }
-        try await replaceMoneyFixture(with: todayOperations + [first, twin, dayIncome, later, older, recent, income, recentIncome] + otherMonths)
+        let otherReceipts = try (4...11).filter { $0.isMultiple(of: 2) }.map { offset in
+            let month = try value(currentMonth.adding(-offset), "mixed mosaic fixture month")
+            let amount = Int64(440_000 + (offset * 76_517) % 470_000)
+            return try MoneyOperation(kind: .income, day: month.firstDay, amount: amount, note: "Поступление")
+        }
+        try await replaceMoneyFixture(with: todayOperations + [first, twin, dayIncome, later, older, recent, income, recentIncome]
+                                      + otherMonths + otherReceipts)
         let bytes = try Data(contentsOf: journal)
         window.setContentSize(NSSize(width: 1120, height: 720))
         try await press("desktop.money.chart.expenses")
@@ -1685,39 +1691,28 @@ final class DesktopSmokeRuntime {
         let todayID = "\(prefix).day.\(spendingDayKey(today))"
         let recentID = "\(prefix).day.\(spendingDayKey(recentDay))"
         let olderID = "\(prefix).day.\(spendingDayKey(olderDay))"
-        let incomeID = "\(prefix).day.\(spendingDayKey(incomeDay))"
+        let incomeDayID = "\(prefix).day.\(spendingDayKey(incomeDay))"
+        let incomeID = incomeDayID + ".income"
+        let recentIncomeID = recentID + ".income"
         let locale = AppText.language.locale
-        try await expect("\(prefix).kind.expense", "expense")
         try await captureMoneyAppearance("desktop-money-spending-week-initial", window: window)
         try await revealMoneySpendingTiles(scroll, in: window)
         try await expectSpendingTile(todayID, expenses: 600_000)
         try await expectSpendingTile(recentID, expenses: 300_000)
-        try await wait("weekly expenses omit out-of-period and income-only dates") {
-            self.controls.entries[olderID] == nil && self.controls.entries[incomeID] == nil
-        }
-        let todayFrame = try value(controls.frame(todayID), "today spending tile frame")
-        let recentFrame = try value(controls.frame(recentID), "recent spending tile frame")
-        let areaRatio = (todayFrame.width * todayFrame.height) / (recentFrame.width * recentFrame.height)
-        try require(abs(areaRatio - 2) < 0.12, "weekly tile areas do not reflect the 2:1 spending ratio: \(areaRatio)")
-        try await captureWindowThemes("desktop-money-spending-week-tiles", window: window)
+        try await expectSpendingTile(incomeID, income: income.amount)
+        try await expectSpendingTile(recentIncomeID, income: recentIncome.amount)
+        try require(controls.entries[olderID] == nil && controls.entries[incomeDayID] == nil
+                    && controls.entries[todayID + ".income"] == nil && controls.ids(withPrefix: "\(prefix).kind.").isEmpty,
+                    "weekly mosaic shows only populated amounts in range and has no kind switch")
+        try verifyWeeklyMosaicGeometry(today: todayID, recent: recentID, income: incomeID, recentIncome: recentIncomeID, in: window)
+        try await captureMoneyAppearance("desktop-money-mosaic-week", window: window)
         try await cancelSpendingTilePress(todayID, in: window, capturePress: true)
         try await expectSpendingTile(todayID, expenses: 600_000)
-        let weeklyOrigin = scroll.contentView.bounds.minY
-        try await selectSpendingKind(.income)
-        try await expectSpendingTile(incomeID, income: income.amount)
-        try await expectSpendingTile(recentID, income: recentIncome.amount)
-        try await wait("weekly income omits the expense-only day") { self.controls.entries[todayID] == nil }
-        let incomeFrame = try value(controls.frame(incomeID), "weekly income tile")
-        let recentIncomeFrame = try value(controls.frame(recentID), "second weekly income tile")
-        let incomeRatio = incomeFrame.width * incomeFrame.height / (recentIncomeFrame.width * recentIncomeFrame.height)
-        try require(abs(incomeRatio - 2) < 0.12, "weekly areas must compare the two income totals")
-        try require(abs(scroll.contentView.bounds.minY - weeklyOrigin) < 1, "switching map type moved the weekly chart")
         try await clickMoneyControl(incomeID, in: window)
         try await expectMoneyPickerDay(incomeDay, in: window, after: "income-only tile opens day")
         try await revealMoneySpendingTiles(scroll, in: window)
         try await expect("\(prefix).operation.\(income.id.uuidString)", "+" + MoneyAmount.format(income.amount, locale: locale))
         try await clickMoneyControl("\(prefix).back", in: window)
-        try await selectSpendingKind(.expense)
         try scrollBrowser(scroll, toEnd: false)
         try await clickMoneyControl("desktop.money.chart.day.\(MoneyChartPoint.key(recentDay))", in: window)
         try await expectMoneyPickerDay(recentDay, in: window, after: "weekly chart selection")
@@ -1730,28 +1725,22 @@ final class DesktopSmokeRuntime {
         try await press("desktop.money.period.thirtyDays")
         try await revealMoneySpendingTiles(scroll, in: window)
         try await expectSpendingTile(olderID, expenses: older.amount)
-        try await selectSpendingKind(.income)
         try await expectSpendingTile(incomeID, income: income.amount)
-        try await wait("30-day income excludes the expense-only date") { self.controls.entries[olderID] == nil }
-        try await selectSpendingKind(.expense)
         try await verifySixMonthSpendingMap(in: window, scroll: scroll, today: today, expense: first, income: dayIncome)
         try scrollBrowser(scroll, toEnd: false)
         try await press("desktop.money.period.twelveMonths")
         try await revealMoneySpendingTiles(scroll, in: window)
         let monthID = "\(prefix).month.\(String(format: "%04d-%02d", earlierMonth.year, earlierMonth.month))"
         try await expectSpendingTile(monthID, expenses: 590_100)
-        try await captureMoneyAppearance("desktop-money-spending-year", window: window)
-        try await selectSpendingKind(.income)
-        try await expectSpendingTile(monthID, income: dayIncome.amount)
-        try await captureMoneyAppearance("desktop-money-spending-year-income", window: window)
-        try await selectSpendingKind(.expense)
-        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await expectSpendingTile(monthID + ".income", income: dayIncome.amount)
+        try await captureMoneyAppearance("desktop-money-mosaic-year", window: window)
         try await cancelSpendingTilePress(monthID, in: window)
         try await expectSpendingTile(monthID, expenses: 590_100)
-        try await clickMoneyControl(monthID, in: window)
+        try await clickMoneyControl(monthID + ".income", in: window)
         let dayID = "\(prefix).day.\(spendingDayKey(earlierDay))"
         try await revealMoneySpendingTiles(scroll, in: window)
         try await expectSpendingTile(dayID, expenses: 170_100)
+        try await expectSpendingTile(dayID + ".income", income: dayIncome.amount)
         try await cancelSpendingTilePress(dayID, in: window)
         try await expectMoneyPickerDay(laterDay, in: window, after: "spending tile opens month")
         let root = try value(window.contentView, "Money content before spending day click")
@@ -1789,11 +1778,11 @@ final class DesktopSmokeRuntime {
         let todayIncome = try MoneyOperation(kind: .income, day: today, amount: 96_500, note: "Возврат")
         try await replaceMoneyFixture(with: [todayIncome])
         try await revealMoneySpendingTiles(moneySpendingScroll(in: window), in: window)
-        try await wait("a day with income only shows the expenses empty state") {
-            self.controls.frame("\(prefix).empty") != nil && self.controls.ids(withPrefix: "\(prefix).operation.").isEmpty
-        }
-        try await selectSpendingKind(.income)
-        try await expect("\(prefix).operation.\(todayIncome.id.uuidString)", "+" + MoneyAmount.format(todayIncome.amount, locale: locale))
+        let todayIncomeID = "\(prefix).operation.\(todayIncome.id.uuidString)"
+        try await expectSpendingTile(todayIncomeID, income: todayIncome.amount)
+        try require(controls.frame("\(prefix).empty") == nil
+                    && controls.ids(withPrefix: "\(prefix).operation.") == [todayIncomeID],
+                    "the income-only day uses the map without an expense placeholder")
         try await replaceMoneyFixture(with: [])
         try await wait("empty Today leaves the section mounted without operation tiles") {
             self.controls.frame("\(prefix).tiles") != nil
@@ -1801,15 +1790,290 @@ final class DesktopSmokeRuntime {
         }
         try await revealMoneySpendingTiles(moneySpendingScroll(in: window), in: window)
         try capture("desktop-money-spending-empty", window: window)
-        try await selectSpendingKind(.expense)
         try await verifyExpandedSpendingScroll(in: window, expense: recent, empty: emptyDay)
         try await verifyNarrowSpendingTile(in: window, today: today)
+        try await verifyDenseMoneyMosaic(in: window, today: today, journal: journal)
+        try await verifySmallMixedMosaicFallback(in: window, today: today, journal: journal)
+        try await verifySingleKindMosaicFallback(in: window, today: today)
         try await replaceMoneyFixture(with: original)
-        try await selectSpendingKind(.expense)
         try await press("desktop.money.period.sevenDays")
         try await scrollBrowser(moneySpendingScroll(in: window), toEnd: false)
         passed.append("Chart and tile selection show the same day, including income-only and empty dates, without changing journal bytes")
-        passed.append("The map filters expenses and income in all periods; tile areas follow the selected amounts in the weekly chart")
+        passed.append("The map shows both directions together, preserving chronological groups and each direction's area proportions")
+    }
+
+    private func verifyWeeklyMosaicGeometry(today: String, recent: String, income: String, recentIncome: String, in window: NSWindow) throws {
+        let todayFrame = try value(controls.inputFrame(today, in: window), "today spending tile")
+        let recentFrame = try value(controls.inputFrame(recent, in: window), "recent spending tile")
+        let incomeFrame = try value(controls.inputFrame(income, in: window), "income-only date tile")
+        let recentIncomeFrame = try value(controls.inputFrame(recentIncome, in: window), "mixed date income tile")
+        let recentGroup = recentFrame.union(recentIncomeFrame)
+        try require(mosaicFrame(recentGroup, precedes: incomeFrame) && mosaicFrame(incomeFrame, precedes: todayFrame),
+                    "weekly mosaic does not put the mixed, income-only and expense-only dates in chronological order")
+        func area(_ frame: CGRect) -> CGFloat { frame.width * frame.height }
+        let expenseArea = area(todayFrame) + area(recentFrame)
+        let incomeArea = area(incomeFrame) + area(recentIncomeFrame)
+        try require(abs(area(todayFrame) / area(recentFrame) - 2) < 0.12
+                    && abs(area(incomeFrame) / area(recentIncomeFrame) - 2) < 0.12,
+                    "weekly mosaic tiles do not show the independent 2:1 expense and income ratios")
+        let envelope = area(recentGroup.union(incomeFrame).union(todayFrame))
+        try require(abs(expenseArea / incomeArea - 1) < 0.04 && abs((expenseArea + incomeArea) / envelope - 1) < 0.04,
+                    "expenses and income must share one filled rectangle despite different period totals")
+    }
+
+    private func mosaicFrame(_ first: CGRect, precedes second: CGRect) -> Bool {
+        if abs(first.minX - second.minX) <= 1 {
+            return abs(first.width - second.width) <= 1 && first.maxY <= second.minY + 1
+        }
+        return first.maxX <= second.minX + 1
+    }
+
+    private func verifyDenseMoneyMosaic(in window: NSWindow, today: Day, journal: URL) async throws {
+        let previousCaptureFixture = captureFixture
+        captureFixture = ["scenario": "money-mosaic-thirty-days", "data": "Synthetic daily income and expenses in isolated Application Support"]
+        defer { captureFixture = previousCaptureFixture }
+        let amounts: [(expense: Int64, income: Int64)] = [
+            (14_200, 0), (4_800, 6_800), (9_800, 0), (4_200, 1_800), (55_000, 192_000), (10_500, 0),
+            (18_200, 4_000), (14_200, 7_500), (22_500, 0), (12_400, 14_200), (3_100, 0), (6_400, 8_100),
+            (4_200, 286_000), (16_800, 0), (21_600, 6_800), (5_800, 8_700), (41_800, 0), (14_700, 0),
+            (178_000, 12_600), (84_200, 151_000), (17_900, 0), (4_000, 9_200), (9_800, 6_500), (16_800, 0),
+            (69_000, 26_500), (14_000, 48_000), (20_700, 0), (166_000, 132_000), (6_000, 0), (2_100, 6_500)
+        ]
+        let days = try amounts.indices.map {
+            try value(MoneyLedger.adjacentDay(today, by: $0 - 29), "date in the dense 30-day mosaic")
+        }
+        let operations = try zip(days, amounts).flatMap { day, amounts -> [MoneyOperation] in
+            let expense = try MoneyOperation(kind: .expense, day: day, amount: amounts.expense * 100, note: "Расход")
+            guard amounts.income > 0 else { return [expense] }
+            let income = try MoneyOperation(kind: .income, day: day, amount: amounts.income * 100, note: "Поступление")
+            return [expense, income]
+        }
+        try await replaceMoneyFixture(with: operations)
+        let bytes = try Data(contentsOf: journal)
+        try await press("desktop.money.period.thirtyDays")
+        try await expect("desktop.money.period.today", MoneyPeriod.thirtyDays.rawValue)
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await verifyDenseMoneyMosaicGeometry(days, in: window)
+        try await captureMoneyAppearance("desktop-money-mosaic-thirty-days", window: window)
+
+        let mixed = days[18]
+        let mixedID = "desktop.money.spending.day.\(spendingDayKey(mixed))"
+        let groupID = mixedID + ".group"
+        let back = "desktop.money.spending.back"
+        let groupFrame = try value(controls.inputFrame(groupID, in: window), "mixed date's shared target")
+        let minorPiece = try value(controls.inputFrame(mixedID + ".income", in: window), "small income part of the mixed date")
+        try require(groupFrame.contains(minorPiece) && (minorPiece.width < 32 || minorPiece.height < 28),
+                    "fixture must include a color too small for a separate target inside a clickable date")
+        for id in [mixedID, mixedID + ".income"] {
+            try await wait("the current color center for \(id) is visible in the overview") {
+                guard let frame = self.controls.inputFrame(id, in: window) else { return false }
+                return self.moneyViewport(scroll.contentView, in: window).contains(CGPoint(x: frame.midX, y: frame.midY))
+            }
+            try await clickMoneyControl(id, in: window)
+            try await expectMoneyPickerDay(mixed, in: window, after: "clicking a color inside the shared date target")
+            try await wait("the date map switches to the selected day's operation tiles") {
+                self.controls.inputFrame(groupID, in: window) == nil && self.controls.frame(back) != nil
+            }
+            try await revealMoneySpendingTiles(scroll, in: window)
+            for operation in operations where operation.day == mixed {
+                let amount = MoneyOperationPresentation.signedAmount(operation, locale: AppText.language.locale)
+                try await expect("desktop.money.spending.operation.\(operation.id.uuidString)", amount)
+            }
+            // Both color clicks are native events. Other scenarios exercise the Back pointer hit target.
+            try await press(back)
+            try await wait("Back restores the dense date map after clicking \(id)") {
+                self.controls.frame(back) == nil && self.controls.inputFrame(groupID, in: window) != nil
+                    && self.controls.ids(withPrefix: "desktop.money.spending.operation.").isEmpty
+            }
+            try await revealMoneySpendingTiles(scroll, in: window)
+        }
+        try await verifyDenseMoneyMosaicGeometry(days, in: window)
+        let afterBrowsing = try Data(contentsOf: journal)
+        try require(bytes == afterBrowsing, "browsing a dense mosaic rewrote the journal")
+        passed.append("Thirty native date groups fill chronological columns; both colors, including a tiny piece, open the same date")
+    }
+
+    private func verifyDenseMoneyMosaicGeometry(_ days: [Day], in window: NSWindow) async throws {
+        let prefix = "desktop.money.spending.day."
+        let ids = days.map { prefix + spendingDayKey($0) + ".group" }
+        try await wait("the dense mosaic exposes exactly one frame for each of thirty dates") {
+            self.controls.ids(withPrefix: prefix).filter { $0.hasSuffix(".group") } == ids
+                && ids.allSatisfy { self.controls.inputFrame($0, in: window) != nil }
+        }
+        let frames = try ids.map { try value(controls.inputFrame($0, in: window), $0) }
+        let canvas = try value(controls.inputFrame("desktop.money.spending.tiles.canvas", in: window), "dense mosaic canvas")
+        let neighbors = zip(frames, frames.dropFirst())
+        try require(neighbors.allSatisfy { mosaicFrame($0.0, precedes: $0.1) },
+                    "dense mosaic dates must progress down each neighboring stack before moving right")
+        try require(neighbors.filter { abs($0.0.minX - $0.1.minX) <= 1 }.count >= 3,
+                    "the dense mosaic needs several vertically stacked dates")
+        let usedArea = frames.reduce(CGFloat.zero) { $0 + $1.width * $1.height }
+        let canvasArea = canvas.width * canvas.height
+        try require(canvasArea > 0 && abs(usedArea / canvasArea - 1) < 0.02
+                    && frames.allSatisfy { canvas.insetBy(dx: -1, dy: -1).contains($0) },
+                    "thirty date groups must fill the entire shared rectangular canvas")
+    }
+
+    private func verifySmallMixedMosaicFallback(in window: NSWindow, today: Day, journal: URL) async throws {
+        let smallDay = try value(MoneyLedger.adjacentDay(today, by: -2), "small mixed date")
+        let visibleDay = try value(MoneyLedger.adjacentDay(today, by: -1), "visible date with a small income part")
+        let spent = try MoneyOperation(kind: .expense, day: smallDay, amount: 10_000, note: "Мелкий расход")
+        let received = try MoneyOperation(kind: .income, day: smallDay, amount: 20_000, note: "Мелкое поступление")
+        let visibleExpense = try MoneyOperation(kind: .expense, day: visibleDay, amount: 900_000)
+        let hiddenIncome = try MoneyOperation(kind: .income, day: visibleDay, amount: 40_000)
+        let largeExpense = try MoneyOperation(kind: .expense, day: today, amount: 1_000_000)
+        let largeIncome = try MoneyOperation(kind: .income, day: today, amount: 2_000_000)
+        try await replaceMoneyFixture(with: [spent, received, visibleExpense, hiddenIncome, largeExpense, largeIncome])
+        let bytes = try Data(contentsOf: journal)
+        let balance = journal.deletingLastPathComponent().appendingPathComponent("money-balance.json")
+        let balanceBytes = try? Data(contentsOf: balance)
+        try await press("desktop.money.period.sevenDays")
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        let base = "desktop.money.spending.day.\(spendingDayKey(smallDay))"
+        let group = base + ".group"
+        let row = group + ".amounts"
+        let groupFrame = try value(controls.inputFrame(group, in: window), "passive mixed group frame")
+        try require(groupFrame.width < 32 || groupFrame.height < 28, "fixture must exercise the passive period fallback")
+        try await expect("desktop.money.spending.small", "collapsed")
+        try clickSpendingDisclosure(.title, row: collapsedSpendingDisclosureRow(in: window), scroll: scroll, in: window)
+        try await expect("desktop.money.spending.small", "expanded")
+
+        let locale = AppText.language.locale
+        let signedExpense = MoneyOperationPresentation.signedAmount(spent, locale: locale)
+        let signedIncome = MoneyOperationPresentation.signedAmount(received, locale: locale)
+        try scrollBrowser(scroll, toEnd: true)
+        try await wait("one visible fallback row for the mixed date exposes both signed amounts") {
+            guard let amounts = self.controls.value(row), let frame = self.controls.inputFrame(row, in: window) else { return false }
+            return amounts.contains(signedExpense) && amounts.contains(signedIncome)
+                && self.moneyViewport(scroll.contentView, in: window).contains(CGPoint(x: frame.midX, y: frame.midY))
+        }
+        try require(controls.ids(withPrefix: group + ".amounts") == [row] && controls.entries[base + ".amounts"] == nil
+                    && controls.entries[base + ".income.amounts"] == nil,
+                    "the passive date must have a single disclosure row for both directions")
+
+        let visibleBase = "desktop.money.spending.day.\(spendingDayKey(visibleDay))"
+        let hiddenIncomeID = visibleBase + ".income"
+        try await expectSpendingTile(hiddenIncomeID + ".amounts", income: hiddenIncome.amount)
+        try require(controls.entries[visibleBase + ".amounts"] == nil && controls.entries[visibleBase + ".group.amounts"] == nil,
+                    "the visible mixed date must disclose only its small income part")
+        try await verifyMosaicPointerLink(parts: [visibleBase, hiddenIncomeID], row: hiddenIncomeID + ".amounts",
+                                          linked: [hiddenIncomeID], scroll: scroll, in: window)
+        try await verifyMosaicPointerLink(parts: [base + ".visual", base + ".income.visual"], row: row,
+                                          linked: [base, base + ".income"], scroll: scroll, in: window)
+        let afterHover = try Data(contentsOf: journal)
+        try require(bytes == afterHover && balanceBytes == (try? Data(contentsOf: balance)),
+                    "hovering over the mosaic or disclosure rewrote Money files")
+        passed.append("Native mouse movement links both colors to their disclosed amounts and clears on exit without moving the map")
+
+        try await clickMoneyControl(row, in: window)
+        try await expectMoneyPickerDay(smallDay, in: window, after: "clicking the shared fallback row")
+        for item in [spent, received] {
+            try await expect("desktop.money.spending.operation.\(item.id.uuidString)",
+                             MoneyOperationPresentation.signedAmount(item, locale: locale))
+        }
+        passed.append("One native smaller-amounts row opens a passive mixed date and exposes both signed values")
+    }
+
+    private func verifySingleKindMosaicFallback(in window: NSWindow, today: Day) async throws {
+        let day = try value(MoneyLedger.adjacentDay(today, by: -1), "passive expense-only date")
+        let expense = try MoneyOperation(kind: .expense, day: day, amount: 10_000)
+        let largeExpense = try MoneyOperation(kind: .expense, day: today, amount: 1_000_000)
+        try await replaceMoneyFixture(with: [expense, largeExpense])
+        try await press("desktop.money.period.sevenDays")
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        let base = "desktop.money.spending.day.\(spendingDayKey(day))"
+        let groupID = base + ".group"
+        try await wait("the passive expense-only date is laid out in the period map") {
+            self.controls.inputFrame(groupID, in: window) != nil
+        }
+        let frame = try value(controls.inputFrame(groupID, in: window), "passive expense-only date frame")
+        try require(frame.width < 32 || frame.height < 28, "fixture must exercise the passive singleton fallback")
+        try await expect("desktop.money.spending.small", "collapsed")
+        try clickSpendingDisclosure(.title, row: collapsedSpendingDisclosureRow(in: window), scroll: scroll, in: window)
+        let locale = AppText.language.locale
+        let spent = MoneyOperationPresentation.signedAmount(expense, locale: locale)
+        let zero = MoneyAmount.format(0, locale: locale)
+        let row = base + ".group.amounts"
+        try await expect(row, "\(AppText.string("money.expense")) \(spent), \(AppText.string("money.income")) \(zero)")
+        try require(controls.ids(withPrefix: base).filter { $0.hasSuffix(".amounts") } == [row],
+                    "the passive date must have just one grouped disclosure action")
+        try scrollBrowser(scroll, toEnd: true)
+        try await wait("the expense-only disclosure row is visible in the overview") {
+            guard let frame = self.controls.inputFrame(row, in: window) else { return false }
+            return self.moneyViewport(scroll.contentView, in: window).contains(CGPoint(x: frame.midX, y: frame.midY))
+        }
+        try await clickMoneyControl(row, in: window)
+        try await expectMoneyPickerDay(day, in: window, after: "one click on the expense-only fallback row")
+        try await expect("desktop.money.spending.operation.\(expense.id.uuidString)", spent)
+        passed.append("A passive expense-only date has one fallback action with the signed expense and exact zero income")
+    }
+
+    private func verifyMosaicPointerLink(
+        parts: [String], row: String, linked: [String], scroll: NSScrollView, in window: NSWindow
+    ) async throws {
+        let ids = parts + [row]
+        try await wait("the date's two colors and disclosure row have native pointer frames") {
+            ids.allSatisfy { self.controls.inputFrame($0, in: window) != nil }
+        }
+        let frames = try ids.map { try value(controls.inputFrame($0, in: window), "pointer geometry for \($0)") }
+        let rowFrame = try value(frames.last, "mosaic disclosure row")
+        let canvas = try value(controls.inputFrame("desktop.money.spending.tiles.canvas", in: window), "mosaic canvas")
+        let viewport = moneyViewport(scroll.contentView, in: window)
+        let neutral = CGPoint(x: canvas.minX - 4, y: canvas.midY)
+        let tilePoints = frames.dropLast().map { CGPoint(x: $0.midX, y: $0.midY) }
+        let rowPoints = [CGPoint(x: rowFrame.midX, y: rowFrame.midY), CGPoint(x: rowFrame.maxX - 4, y: rowFrame.midY)]
+        let sweep = tilePoints + rowPoints + Array(tilePoints.reversed())
+        try require(([neutral] + sweep).allSatisfy { viewport.contains($0) },
+                    "mosaic hover fixture places both color parts, its row and the exit point in the current viewport")
+        let origin = scroll.contentView.bounds.origin
+        let date = controls.value("desktop.money.day.date")
+        let highlight = "desktop.money.spending.tiles.highlight"
+        let expected = linked.sorted().joined(separator: "|")
+        let originalPointer = CGEvent(source: nil)?.location
+        defer { if let originalPointer { CGWarpMouseCursorPosition(originalPointer) } }
+        for (index, point) in sweep.enumerated() {
+            try await moveMosaicPointer(to: neutral, in: window)
+            try await wait("mosaic highlight clears before hover point \(index + 1)") {
+                self.controls.value(highlight)?.isEmpty == true
+            }
+            try await moveMosaicPointer(to: point, in: window)
+            try await wait("mosaic hover point \(index + 1) at \(point) links \(expected)") {
+                self.controls.value(highlight) == expected
+            }
+            try require(scroll.contentView.bounds.origin == origin && controls.value("desktop.money.day.date") == date,
+                        "hovering over the mosaic changed the scroll position or selected date")
+        }
+        try await moveMosaicPointer(to: neutral, in: window)
+        try await expect(highlight, "")
+        let after = ids.map { controls.inputFrame($0, in: window) }
+        try require(frames.map(Optional.some) == after && scroll.contentView.bounds.origin == origin
+                    && controls.value("desktop.money.day.date") == date,
+                    "leaving the mosaic highlight changed geometry, scroll position or selected date")
+    }
+
+    private func moveMosaicPointer(to point: CGPoint, in window: NSWindow) async throws {
+        let location = CGPoint(x: point.x, y: window.frame.height - point.y)
+        let screen = try value(NSScreen.screens.first, "main screen for mosaic pointer")
+        let screenPoint = window.convertPoint(toScreen: location)
+        let cursor = CGPoint(x: screenPoint.x, y: screen.frame.maxY - screenPoint.y)
+        // SwiftUI tracking also consults the live cursor location when it updates a hover area.
+        // Align it with the local event and let AppKit deliver that event before testing the next point.
+        try require(CGWarpMouseCursorPosition(cursor) == .success, "mosaic cursor did not move to \(point)")
+        var delivered = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { event in
+            if event.windowNumber == window.windowNumber && event.locationInWindow == location { delivered = true }
+            return event
+        }
+        if let monitor {
+            defer { NSEvent.removeMonitor(monitor) }
+            try postReorderMouse(.mouseMoved, at: point, in: window)
+            try await wait("AppKit delivers the mosaic mouse movement at \(point)") { delivered }
+        } else {
+            throw Failure("Cannot observe mosaic mouse movement")
+        }
     }
 
     private func verifySixMonthSpendingMap(
@@ -1818,16 +2082,19 @@ final class DesktopSmokeRuntime {
         let month = MoneyMonth(expense.day)
         let monthPrefix = "desktop.money.spending.month."
         let monthID = monthPrefix + String(format: "%04d-%02d", month.year, month.month)
-        let expectedChartIDs = try (0...5).map { offset in
-            let included = try value(MoneyMonth(today).adding(-offset), "month in the six-month range")
-            return "desktop.money.chart.month.\(included.year)-\(included.month)"
+        let includedMonths = try (0...5).map { offset in
+            try value(MoneyMonth(today).adding(-offset), "month in the six-month range")
+        }
+        let expectedChartIDs = includedMonths.map { "desktop.money.chart.month.\($0.year)-\($0.month)" }.sorted()
+        let expectedMapIDs = includedMonths.map {
+            monthPrefix + String(format: "%04d-%02d", $0.year, $0.month) + ".group"
         }.sorted()
         try scrollBrowser(scroll, toEnd: false)
         try await press("desktop.money.period.sixMonths")
         try await expect("desktop.money.period.today", MoneyPeriod.sixMonths.rawValue)
         try await wait("six-month cash flow contains exactly the six most recent calendar months") {
             self.controls.ids(withPrefix: "desktop.money.chart.month.") == expectedChartIDs
-                && self.controls.ids(withPrefix: monthPrefix).count == 6
+                && self.controls.ids(withPrefix: monthPrefix).filter { $0.hasSuffix(".group") } == expectedMapIDs
         }
         let root = try value(window.contentView, "six-month desktop window")
         let previous = root.bounds.size
@@ -1837,26 +2104,29 @@ final class DesktopSmokeRuntime {
             root.bounds.size == minimum && self.controls.frame("desktop.money.period.sixMonths") != nil
         }
         try await captureMoneyAppearance("desktop-money-six-months-minimum", window: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await captureMoneyAppearance("desktop-money-mosaic-six-months-minimum", window: window)
         window.setContentSize(previous)
         try await revealMoneySpendingTiles(scroll, in: window)
         try await expectSpendingTile(monthID, expenses: 590_100)
-        try await selectSpendingKind(.income)
-        try await expectSpendingTile(monthID, income: income.amount)
-        try await selectSpendingKind(.expense)
-        try await expectSpendingTile(monthID, expenses: 590_100)
+        try await expectSpendingTile(monthID + ".income", income: income.amount)
         try await clickMoneyControl(monthID, in: window)
         let dayID = "desktop.money.spending.day.\(spendingDayKey(expense.day))"
         try await expectSpendingTile(dayID, expenses: 170_100)
+        try await expectSpendingTile(dayID + ".income", income: income.amount)
         try await revealMoneySpendingTiles(scroll, in: window)
         try await clickMoneyControl(dayID, in: window)
         try await expectMoneyPickerDay(expense.day, in: window, after: "six-month day tile opens operations")
         try await expectMoneyChartAmounts(expenses: 170_100, income: income.amount)
         let operationID = "desktop.money.spending.operation.\(expense.id.uuidString)"
         try await expectSpendingTile(operationID, expenses: expense.amount)
+        try await expectSpendingTile("desktop.money.spending.operation.\(income.id.uuidString)", income: income.amount)
         try await clickMoneyControl("desktop.money.spending.back", in: window)
         try await expectSpendingTile(dayID, expenses: 170_100)
+        try await expectSpendingTile(dayID + ".income", income: income.amount)
         try await clickMoneyControl("desktop.money.spending.back", in: window)
         try await expectSpendingTile(monthID, expenses: 590_100)
+        try await expectSpendingTile(monthID + ".income", income: income.amount)
         try await expect("desktop.money.period.today", MoneyPeriod.sixMonths.rawValue)
         passed.append("Six calendar months include the current month and return to the same range after drill-down")
     }
@@ -1994,11 +2264,10 @@ final class DesktopSmokeRuntime {
         let income = try MoneyOperation(kind: .income, day: previous, amount: 60_000, note: "Возврат")
         let largerIncome = try MoneyOperation(kind: .income, day: today, amount: 940_000, note: "Поступление")
         try await replaceMoneyFixture(with: [income, largerIncome])
-        try await selectSpendingKind(.income)
         try await press("desktop.money.period.sevenDays")
         let scroll = try await moneySpendingScroll(in: window)
         try await revealMoneySpendingTiles(scroll, in: window)
-        let id = "desktop.money.spending.day.\(spendingDayKey(previous))"
+        let id = "desktop.money.spending.day.\(spendingDayKey(previous)).income"
         try await expectSpendingTile(id, income: income.amount)
         let tile = try value(controls.frame(id), "narrow tile frame")
         try require(tile.width < 58, "fixture must exercise a clickable tile without enough room for its amount")
@@ -2077,17 +2346,12 @@ final class DesktopSmokeRuntime {
         try await expect(id, signed)
     }
 
-    private func selectSpendingKind(_ kind: MoneyOperation.Kind) async throws {
-        try await press("desktop.money.spending.kind.\(kind.rawValue)")
-        try await expect("desktop.money.spending.kind.expense", kind.rawValue)
-    }
-
     private func verifySpendingOperationTiles(
         _ operations: [MoneyOperation], scroll: NSScrollView, in window: NSWindow
     ) async throws {
         let prefix = "desktop.money.spending"
         let locale = AppText.language.locale
-        for operation in operations where operation.kind == .expense {
+        for operation in operations {
             try await expect("\(prefix).operation.\(operation.id.uuidString)", MoneyOperationPresentation.signedAmount(operation, locale: locale))
         }
         let root = try value(window.contentView, "desktop content at the operation level")
@@ -2100,25 +2364,22 @@ final class DesktopSmokeRuntime {
         let operation = try value(operations.first, "operation in the day map")
         try await clickMoneyControl("\(prefix).operation.\(operation.id.uuidString)", in: window)
         try await expectMoneyPickerDay(operation.day, in: window, after: "clicking a read-only operation tile")
-        try await captureMoneyAppearance("desktop-money-spending-operation-minimum", window: window)
-        let origin = scroll.contentView.bounds.minY
-        try await selectSpendingKind(.income)
         let incoming = try value(operations.first { $0.kind == .income }, "income on the selected day")
         try await expect("\(prefix).operation.\(incoming.id.uuidString)", MoneyOperationPresentation.signedAmount(incoming, locale: locale))
-        try await wait("the income view hides the expense tile and retains the journal row") {
-            self.controls.entries["\(prefix).operation.\(operation.id.uuidString)"] == nil &&
-                self.controls.frame("desktop.money.edit.\(operation.id.uuidString)") != nil
+        try await wait("both directions retain their editable operations in the inspector") {
+            [operation, incoming].allSatisfy {
+                self.controls.frame("desktop.money.edit.\($0.id.uuidString)") != nil
+            }
         }
-        try await expectMoneyPickerDay(operation.day, in: window, after: "switching the day map to income")
-        try require(abs(scroll.contentView.bounds.minY - origin) < 1, "switching map type moved the day chart")
-        try await selectSpendingKind(.expense)
+        try await captureMoneyAppearance("desktop-money-spending-operation-minimum", window: window)
         passed.append("Releasing a month or day tile outside cancels navigation; operation tiles show signed amounts without selecting a row")
     }
 
     private func cancelSpendingTilePress(_ id: String, in window: NSWindow, capturePress: Bool = false) async throws {
         let frame = try value(controls.inputFrame(id, in: window), "spending tile before pressing")
+        let sharedTarget = try value(controls.inputFrame(id + ".group", in: window), "shared date target before pressing")
         let inside = CGPoint(x: frame.midX, y: frame.midY)
-        let outside = CGPoint(x: frame.minX - 11, y: frame.midY)
+        let outside = CGPoint(x: sharedTarget.minX - 11, y: frame.midY)
         if capturePress {
             accessibilitySettings.setIsolatedCaptureOverrides(highContrast: false, reduceMotion: false)
         }
@@ -7420,9 +7681,11 @@ final class DesktopSmokeRuntime {
     private func reorderMouseEvent(_ type: NSEvent.EventType, at topDown: CGPoint, in window: NSWindow) throws -> NSEvent {
         // The input measurements use top-down window coordinates. NSEvent uses bottom-up window coordinates.
         let location = CGPoint(x: topDown.x, y: window.frame.height - topDown.y)
+        let isMouseMove = type == .mouseMoved
         return try value(NSEvent.mouseEvent(with: type, location: location,
             modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-            context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1), "native reorder input")
+            context: nil, eventNumber: 0, clickCount: isMouseMove ? 0 : 1,
+            pressure: isMouseMove || type == .leftMouseUp ? 0 : 1), "native reorder input")
     }
 
     private func requireSavedTaskOrder(_ expected: [Subtask], eventID: UUID) async throws {

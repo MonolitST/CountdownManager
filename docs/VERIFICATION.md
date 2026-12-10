@@ -821,14 +821,15 @@ at the desktop minimum size. The dense Today scenario crosses the 12-operation b
 directions, clears the prior chart selection, and exercises a 100-operation day with two exact
 totals, counts and a compact card. The day inspector retains the editable list through its last
 operation. Capture the compact chart at standard and minimum window sizes.
-The longer income and expenses periods check both rows and their exact selected amounts across
-daily and monthly views. The six-month map scenario checks the calendar boundaries, both map
-modes, a month-to-operation drill-down, and return to the selected period.
-The desktop transaction map in the Money smoke checks all five periods, both directions,
-independent area proportions, exact totals for mixed dates, first-click handoff from the date field, month and day
-drill-down, read-only operation tiles, return navigation, the minimum window, an empty
-scope and untouched journal bytes. Check the full window before scrolling and after opening
-a day. The deterministic geometry checks include heavily skewed and dense amounts.
+The longer income and expenses periods check both upper chart rows and their exact selected
+amounts across daily and monthly views. The six-month map scenario checks the calendar
+boundaries, a month-to-operation drill-down, and return to the selected period.
+The desktop transaction map in the Money smoke exercises simultaneous expenses and income,
+exact signed amounts, first-click handoff from the date field, month and day drill-down,
+read-only operation tiles, return navigation, the minimum window, an empty scope and untouched
+journal bytes. Check the full window before scrolling and after opening a day. The deterministic
+geometry checks cover complete rectangular coverage, chronological columns and within-column
+order, independent area proportions, heavily skewed and dense amounts.
 Run only these scenarios on an existing native package through LaunchServices with
 `--ui-smoke-desktop --ui-smoke-money-map` and a fresh, empty, marked smoke home.
 Use `--ui-smoke-desktop --ui-smoke-money-periods` with another fresh, marked smoke home to
@@ -856,24 +857,34 @@ At the end of a long expanded list, switch days via the inspector arrows. For an
 the stationary left viewport shows the empty message and an explicit collapse action.
 Returning to the populated day restores the list at that offset. Collapsing explicitly removes
 the reserved space and leaves the empty map in view.
-Switch between expenses and income on a scrolled map and in day details. Verify that the same
-day stays selected and that only the map's signed amounts, tile areas and colors change.
+Inspect the mosaic on a scrolled map and in day details. Verify that the two colors share a
+filled rectangle and both types for a day or month occupy one region. Read the columns from
+left to right and dates within each column from top to bottom. Check proportions within each
+color and a period with only one type. In a mixed period, verify one title, both signed
+amounts where they fit, one keyboard stop and one activation target for each date. Click each
+colored part of the same region and check that both open the same date.
 Drag a pressed date tile outside its hit area and release. Compare the resting, held and canceled
 captures for the 99% press state, preserved date and absence of pointer-induced focus decoration.
-Inspect signed labels, color sections and focus using the standard and
+Inspect signed labels, the legend and focus using the standard and
 increased-contrast Light and Dark captures. For a palette override, use an isolated config
 and check the desktop binding in both appearances.
 In the isolated desktop preview, use Tab and Space to open a month and a day and use Return on
 the back control. Focus moves to the map's return action after drill-down and back to a visible
-tile on return. Verify actual pointer clicks on the smaller amounts title, chevron, the gap between
+date region on return. Verify actual pointer clicks on the smaller amounts title, chevron, the gap between
 them and the trailing edge. Check the collapse label at the end of a long list. Open the disclosure
-to inspect signed values and thin date targets. In each map scope, hover a small tile and then
-its matching row, including the space between the title and value. Check several adjacent pairs,
+to inspect exact signed values by type and choose a date from a narrow region's row. In each
+map scope, hover a small tile or date region and then its matching row, including the space
+between the title and value. Check several adjacent pairs,
 including an unlabeled tile without a click target. Confirm that the highlighted pair tracks the
 pointer and clears on exit. Sweep across the map and list in both directions while watching for
 flashes, jumping rows, or scroll movement. Repeat across both transaction types and after
 resizing, drilling down, and switching sections. The narrow date-tile smoke check exercises
-focus-driven highlighting and compares the tile, row and overview viewport at rest.
+focus-driven highlighting. The mixed-date fixture delivers AppKit mouse movement over both
+colors, through the disclosed row and out of the map for a regular date and a narrow shared
+row. It checks matching highlights, selected date, settled frames, viewport and Money file bytes.
+The focused Money XCUITest checks accessible values for a regular expense-only date and a
+narrow expense-only date in the disclosure. Both include zero income alongside the exact
+expense. The narrow date has one actionable disclosure row.
 The History scenario selects months from both lines, verifies exact monthly and daily totals,
 and checks 3-month, 6-month and all-history ranges. It checks empty and current months, returns
 from Help, and verifies the day anchor when switching charts. It uses plot clicks and both arrow

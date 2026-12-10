@@ -439,28 +439,35 @@ The day field remains keyboard-editable when focused directly.
 Each row omits the bar when its amount is zero. A dot with a legend represents a small nonzero
 amount below that row's display scale. The selectable point still reports the exact amounts.
 
-Below both charts in **Income and expenses**, the transaction map defaults to terracotta
-**Expenses** and can switch to green **Income**. Each tile's area is proportional to its
-total for the selected type within the displayed map. Selecting a type affects only the map
-and preserves the current day, period, scroll position, and open drill-down. Signed amounts
-and accessibility values identify the type. The same period selector gives months for
-3, 6 or 12 months and All, days for 7 or 30 days, and individual transactions for Today. Choosing a month opens
-its daily chart and map. Choosing a day on the chart or map shows its transactions below and
-opens the same day in the inspector. An empty day shows its date and an empty map in the same
-canvas area, keeping the chart in place when switching between days. Individual
-tiles display amounts and descriptions. The day inspector owns the
-operation actions. Releasing a pressed date tile outside its hit area preserves the current
+Below both charts in **Income and expenses**, terracotta expenses and green income fill one
+rectangular transaction map. Read columns from left to right and dates within each column
+from top to bottom. Adjacent dates can share a column, in chronological order. Each day or
+month occupies one contiguous region with one title and both signed amounts where they fit.
+The two types each receive half the layout area when both are present. When only one type
+is present, it fills the map. Each colored area is proportional to its amount within its
+own type. A zero total has no colored area. The same period selector gives months for 3,
+6 or 12 months and All, days for 7 or 30 days, and individual transactions for Today.
+
+Each date region has one focus target and one action across its colored areas. Its accessibility
+description gives the date and the signed amounts. Choosing a month opens its daily chart
+and map. Choosing a day on the chart or map shows its transactions in the map and opens the
+same day in the inspector. An empty day shows its date and an empty map in the same canvas area,
+keeping the chart in place when switching between days. Individual tiles display
+descriptions and signed amounts for both types. They are read-only, with operation actions
+in the day inspector. Using a date tile ends any active editing of the day field.
+Releasing a pressed date tile outside its hit area preserves the current
 level and day. The overview scroll includes the map and its return actions. Click anywhere on the
-smaller amounts row to open or close the list. It makes narrow date targets and transaction amounts
-available. With the list open, hovering a row or its tile highlights that pair until the pointer
-leaves it. This works on month, day and operation maps for both expenses and income. Keyboard
+smaller amounts row to open or close the list. It shows exact amounts per type when they do not
+fit on the map, and offers one date action for a narrow region. With the list open, hovering a
+row or its region highlights that pair until the pointer leaves it. This works on month, day and
+operation maps for both expenses and income. Keyboard
 focus on an existing date target also highlights its pair. The highlight preserves layout,
 scroll position, and the current selection. In day details, an open
 smaller-amounts list keeps its space while switching days. When a new day's list ends above
 the visible area, a collapse action stays in view. An empty map also shows its empty message
 there. Returning to the previous day restores the open list at the same scroll position.
-A date appears when it has an operation of the selected type. A scope without such
-transactions shows an empty state. Search results and Help retain the
+A date appears when it has an expense or an income operation. A scope with neither type
+shows an empty state. Search results and Help retain the
 right pane while active. Clearing search or closing Help restores the current day. Browsing
 uses the existing saved journal without writing to it.
 

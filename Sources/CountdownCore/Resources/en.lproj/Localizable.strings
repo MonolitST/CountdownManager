@@ -651,8 +651,7 @@
 "money.spending.byDay" = "Transactions by day";
 "money.spending.byOperation" = "Individual transactions";
 "money.spending.backToDays" = "Back to days";
-"money.spending.emptyExpenses" = "No expenses for these dates.";
-"money.spending.emptyIncome" = "No income for these dates.";
+"money.spending.relativeArea" = "Compare areas within each color.";
 "money.spending.smallTiles" = "Smaller amounts";
 "money.spending.collapseSmallTiles" = "Collapse smaller amounts";
 "money.spending.noSmallTiles" = "No smaller amounts for this selection.";

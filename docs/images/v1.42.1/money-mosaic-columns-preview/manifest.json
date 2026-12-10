@@ -1,0 +1,45 @@
+{
+  "applicationBuild": "78",
+  "applicationVersion": "1.42.1",
+  "captures": [
+    {
+      "appearanceName": "NSAppearanceNameAqua",
+      "canBecomeKey": true,
+      "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+      "colorSchemeOverride": "light",
+      "file": "desktop-money-mosaic-six-months-minimum-light.png",
+      "fixture": {
+        "data": "Synthetic RUB transactions across 12 months in isolated Application Support",
+        "scenario": "money-spending-tiles"
+      },
+      "height": 1336,
+      "highContrast": false,
+      "isKeyWindow": true,
+      "observationUptime": 27949.20080204167,
+      "reduceMotion": true,
+      "scale": 2,
+      "width": 1920
+    },
+    {
+      "appearanceName": "NSAppearanceNameDarkAqua",
+      "canBecomeKey": true,
+      "captureMethod": "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+      "colorSchemeOverride": "dark",
+      "file": "desktop-money-mosaic-thirty-days-dark.png",
+      "fixture": {
+        "data": "Synthetic daily income and expenses in isolated Application Support",
+        "scenario": "money-mosaic-thirty-days"
+      },
+      "height": 1496,
+      "highContrast": false,
+      "isKeyWindow": true,
+      "observationUptime": 27957.951334041667,
+      "reduceMotion": true,
+      "scale": 2,
+      "width": 2240
+    }
+  ],
+  "executableSHA256": "7cfcac8fc592a9a4f69556c074b4636777dc0b6fa4205c55dfa40abe1b8b70c8",
+  "scope": "Unreleased native desktop implementation; retained AppKit window render, not external desktop capture",
+  "syntheticData": true
+}

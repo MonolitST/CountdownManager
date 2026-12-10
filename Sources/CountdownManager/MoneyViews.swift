@@ -279,7 +279,6 @@ struct MoneyDesktopView: View {
     let guidance: () -> AnyView
 
     @State private var period = MoneyPeriod.sevenDays
-    @State private var spendingKind = MoneyOperation.Kind.expense
     @State private var chartMonth: MoneyMonth?
     @State private var showsDailySpending = false
     @State private var chartMode = ChartMode.expenses
@@ -326,7 +325,6 @@ struct MoneyDesktopView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.money")
         .uiSmokeControl(id: "desktop.money")
-        .onChange(of: spendingKind) { _ in endDateEditing() }
         .onChange(of: editingBalance) { balanceFocusPending = !$0 }
         .onChange(of: showsGuidance) { showing in
             if showing { endDateEditing() }
@@ -503,38 +501,44 @@ struct MoneyDesktopView: View {
         let entries: [MoneySpendingTiles.Entry]
         if let day {
             scope = .operations(day)
-            entries = operations.filter { $0.day == day && $0.kind == spendingKind }.map {
+            entries = operations.filter { $0.day == day }.map {
                 let title = MoneyOperationPresentation.title($0)
-                return .init(id: .operation($0.id), title: title, shortTitle: title, amount: $0.amount)
+                return .init(subject: .operation($0.id), kind: $0.kind, title: title, shortTitle: title, amount: $0.amount)
             }
         } else {
             scope = chartIsMonthly ? .months : .days(chartMonth)
-            let amount: KeyPath<MoneyChartPoint, Int64> = spendingKind == .expense ? \.expenses : \.income
-            entries = points.compactMap { point in
-                let total = point[keyPath: amount]
-                guard total > 0 else { return nil }
-                if chartIsMonthly {
-                    let month = point.month
-                    return .init(id: .month(month), title: MoneyOperationPresentation.month(month, locale: locale),
-                                 shortTitle: MoneyOperationPresentation.abbreviatedMonth(month, locale: locale), amount: total)
-                }
-                return .init(id: .day(point.day), title: MoneyOperationPresentation.date(point.day, locale: locale),
-                             shortTitle: MoneyOperationPresentation.abbreviatedDate(point.day, locale: locale), amount: total)
-            }
+            entries = points.flatMap(spendingEntries)
         }
-        return MoneySpendingTiles(scope: scope, entries: entries, currentDay: currentDay, kind: $spendingKind, select: selectSpendingTile,
+        return MoneySpendingTiles(scope: scope, entries: entries, currentDay: currentDay, select: selectSpendingBucket,
                                   back: returnFromSpendingDetail,
                                   canGoBack: chartMonth != nil || (showsDailySpending && day != nil))
     }
 
-    private func selectSpendingTile(_ id: MoneySpendingTiles.Entry.ID) {
-        switch id {
+    private func spendingEntries(_ point: MoneyChartPoint) -> [MoneySpendingTiles.Entry] {
+        guard point.expenses > 0 || point.income > 0 else { return [] }
+        let title: String
+        let shortTitle: String
+        switch point.bucket {
+        case let .month(month):
+            title = MoneyOperationPresentation.month(month, locale: locale)
+            shortTitle = MoneyOperationPresentation.abbreviatedMonth(month, locale: locale)
+        case let .day(day):
+            title = MoneyOperationPresentation.date(day, locale: locale)
+            shortTitle = MoneyOperationPresentation.abbreviatedDate(day, locale: locale)
+        }
+        return MoneyOperation.Kind.allCases.compactMap { kind in
+            let amount = kind == .expense ? point.expenses : point.income
+            guard amount > 0 else { return nil }
+            return .init(subject: .bucket(point.bucket), kind: kind, title: title, shortTitle: shortTitle, amount: amount)
+        }
+    }
+
+    private func selectSpendingBucket(_ bucket: MoneyChartPoint.Bucket) {
+        switch bucket {
         case let .month(month):
             selectSpendingMonth(month)
         case let .day(day):
             selectSpendingDay(day)
-        case .operation:
-            break
         }
     }
 
@@ -884,11 +888,7 @@ struct MoneyDesktopView: View {
     }
 
     private func selectPoint(_ point: MoneyChartPoint) {
-        if chartIsMonthly {
-            selectSpendingMonth(point.month)
-        } else {
-            selectSpendingDay(point.day)
-        }
+        selectSpendingBucket(point.bucket)
     }
 
     private func selectSpendingDay(_ day: Day) {

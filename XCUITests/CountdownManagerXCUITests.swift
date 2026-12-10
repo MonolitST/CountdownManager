@@ -700,6 +700,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         let historicalDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 12, to: historicalMonth))
         let laterDate = try XCTUnwrap(calendar.date(byAdding: .day, value: 3, to: historicalDate))
         let editedDate = try XCTUnwrap(calendar.date(byAdding: .day, value: -1, to: laterDate))
+        let tinyDate = try XCTUnwrap(calendar.date(byAdding: .day, value: -3, to: historicalDate))
         let fields = moneyDayFields(for: historicalDate)
         let monthKey = String(format: "%04d-%02d", fields["year", default: 0], fields["month", default: 0])
         let dayKey = monthKey + String(format: "-%02d", fields["day", default: 0])
@@ -712,7 +713,9 @@ final class CountdownManagerXCUITests: XCTestCase {
                                         day: moneyDayFields(for: laterDate), amount: 1_200_000, note: "742")
         let searchMatch = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(220), kind: "expense",
                                               day: moneyDayFields(for: today), amount: 12_300, note: "743")
-        let bytes = try JSONEncoder().encode(expenses + [income, later, searchMatch])
+        let tiny = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(221), kind: "expense",
+                                        day: moneyDayFields(for: tinyDate), amount: 5_000, note: "744")
+        let bytes = try JSONEncoder().encode(expenses + [income, later, searchMatch, tiny])
         try bytes.write(to: moneyURL, options: .atomic)
         try configureDesktopPreview()
         let desktop = launchDesktopMoney()
@@ -721,14 +724,25 @@ final class CountdownManagerXCUITests: XCTestCase {
         let dateFormat = Date.FormatStyle(locale: Locale(identifier: "ru_RU")).year().month(.wide).day()
 
         desktop.radioButtons["12 мес."].click()
-        let month = desktop.buttons["\(prefix).month.\(monthKey)"]
+        let monthID = "\(prefix).month.\(monthKey)"
+        let month = desktop.buttons[monthID + ".group"]
         func mapCurrency(_ cents: Int) -> String {
             (Decimal(cents) / 100).formatted(
                 .currency(code: "RUB").precision(.fractionLength(cents.isMultiple(of: 100) ? 0 : 2))
                     .locale(Locale(identifier: "ru_RU"))
             )
         }
-        XCTAssertTrue(waitForValue(month, equals: mapCurrency(-(expenses.count * first.amount + later.amount))))
+        func assertGroupedAmounts(_ target: XCUIElement, id: String, spent: Int, received: Int) {
+            let incomeValue = "Приход " + (received == 0 ? "" : "+") + mapCurrency(received)
+            let bothAmounts = NSPredicate(format: "value CONTAINS %@ AND value CONTAINS %@",
+                                          mapCurrency(-spent), incomeValue)
+            let rendered = XCTNSPredicateExpectation(predicate: bothAmounts, object: target)
+            XCTAssertEqual(XCTWaiter.wait(for: [rendered], timeout: 3), .completed,
+                           "One period target must expose separate signed amounts for both directions")
+            XCTAssertFalse(desktop.buttons[id].exists)
+            XCTAssertFalse(desktop.buttons[id + ".income"].exists)
+        }
+        assertGroupedAmounts(month, id: monthID, spent: expenses.count * first.amount + later.amount + tiny.amount, received: income.amount)
         let overview = desktop.scrollViews.containing(.button, identifier: month.identifier).firstMatch
         XCTAssertTrue(overview.waitForExistence(timeout: 3))
         let initialMonthFrame = month.frame
@@ -740,8 +754,9 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(waitForValue(date, equals: laterDate.formatted(dateFormat)))
 
         let picker = desktop.datePickers["desktop.money.day.picker"]
-        let day = desktop.buttons["\(prefix).day.\(dayKey)"]
-        XCTAssertTrue(waitForValue(day, equals: mapCurrency(-expenses.count * first.amount)))
+        let dayID = "\(prefix).day.\(dayKey)"
+        let day = desktop.buttons[dayID + ".group"]
+        assertGroupedAmounts(day, id: dayID, spent: expenses.count * first.amount, received: income.amount)
         picker.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5)).withOffset(CGVector(dx: 10, dy: 0)).click()
         app.typeKey(.downArrow, modifierFlags: [])
         XCTAssertTrue(waitForValue(date, equals: editedDate.formatted(dateFormat)))
@@ -754,46 +769,78 @@ final class CountdownManagerXCUITests: XCTestCase {
 
         let search = desktop.textFields["desktop.money.search"]
         let searchResult = desktop.buttons["desktop.money.search.edit.\(searchMatch.id.uuidString)"]
+        let expenseTileID = "\(prefix).operation.\(first.id.uuidString)"
+        let expenseTile = desktop.descendants(matching: .any).matching(identifier: expenseTileID).firstMatch
         let incomeTileID = "\(prefix).operation.\(income.id.uuidString)"
         let incomeTile = desktop.descendants(matching: .any).matching(identifier: incomeTileID).firstMatch
-        XCTAssertFalse(incomeTile.exists)
-        let mapKind = desktop.descendants(matching: .any).matching(identifier: "\(prefix).kind").firstMatch
-        mapKind.radioButtons["Поступления"].click()
+        XCTAssertTrue(expenseTile.waitForExistence(timeout: 3))
         XCTAssertTrue(incomeTile.waitForExistence(timeout: 3))
-        XCTAssertTrue(waitForValue(date, equals: historicalDate.formatted(dateFormat)))
+        XCTAssertFalse(desktop.descendants(matching: .any).matching(identifier: "\(prefix).kind").firstMatch.exists)
+        XCTAssertFalse(desktop.buttons[expenseTileID].exists)
         XCTAssertFalse(desktop.buttons[incomeTileID].exists)
         replace(search, with: "123")
         XCTAssertTrue(searchResult.waitForExistence(timeout: 3))
         XCTAssertTrue(incomeTile.exists)
-        mapKind.radioButtons["Расходы"].click()
         clickSpendingTile(desktop.buttons["\(prefix).back"], in: desktop)
         let laterFields = moneyDayFields(for: laterDate)
         let laterDayKey = monthKey + String(format: "-%02d", laterFields["day", default: 0])
-        clickSpendingTile(desktop.buttons["\(prefix).day.\(laterDayKey)"], in: desktop)
+        let laterDayID = "\(prefix).day.\(laterDayKey)"
+        let laterGroup = desktop.buttons[laterDayID + ".group"]
+        assertGroupedAmounts(laterGroup, id: laterDayID, spent: later.amount, received: 0)
+        clickSpendingTile(laterGroup, in: desktop)
         XCTAssertTrue(waitForValue(search, equals: "123"))
         XCTAssertTrue(searchResult.exists, "Browsing the tiles must keep the search inspector visible")
         desktop.buttons["desktop.money.search.clear"].click()
         XCTAssertTrue(waitForAbsence(searchResult))
         XCTAssertTrue(waitForValue(date, equals: laterDate.formatted(dateFormat)))
         XCTAssertTrue(desktop.buttons["desktop.money.edit.\(later.id.uuidString)"].waitForExistence(timeout: 3))
+
+        clickSpendingTile(desktop.buttons["\(prefix).back"], in: desktop)
+        clickSpendingTile(desktop.buttons["\(prefix).small"], in: desktop)
+        let tinyDayKey = monthKey + String(format: "-%02d", moneyDayFields(for: tinyDate)["day", default: 0])
+        let tinyDayID = "\(prefix).day.\(tinyDayKey)"
+        let tinyRow = desktop.buttons[tinyDayID + ".group.amounts"]
+        assertGroupedAmounts(tinyRow, id: tinyDayID, spent: tiny.amount, received: 0)
+        XCTAssertFalse(desktop.buttons[tinyDayID + ".group"].exists, "The passive canvas group must not duplicate the fallback button")
+        clickSpendingTile(tinyRow, in: desktop)
+        XCTAssertTrue(waitForValue(date, equals: tinyDate.formatted(dateFormat)))
+        XCTAssertTrue(desktop.buttons["desktop.money.edit.\(tiny.id.uuidString)"].waitForExistence(timeout: 3))
         XCTAssertEqual(try Data(contentsOf: moneyURL), bytes)
     }
 
     private func clickSpendingTile(_ tile: XCUIElement, in desktop: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(tile.waitForExistence(timeout: 3), file: file, line: line)
-        let overview = desktop.scrollViews.containing(.button, identifier: tile.identifier).firstMatch
-        XCTAssertTrue(overview.waitForExistence(timeout: 3), file: file, line: line)
-        for _ in 0..<4 where !overview.frame.insetBy(dx: -1, dy: -1).contains(tile.frame) {
-            let viewport = overview.frame
+        guard tile.waitForExistence(timeout: 3) else {
+            XCTFail("Missing mosaic target: \(tile)", file: file, line: line)
+            return
+        }
+        let id = tile.identifier
+        let overview = desktop.scrollViews.containing(.button, identifier: id).firstMatch
+        guard overview.waitForExistence(timeout: 3) else {
+            XCTFail("Missing scroll view containing \(id)", file: file, line: line)
+            return
+        }
+        for attempt in 0...4 {
+            let scrollFrame = overview.frame
+            let viewport = scrollFrame.intersection(desktop.frame)
             let target = tile.frame
+            let visible = target.intersection(viewport)
+            if visible.width >= 12, visible.height >= 12 {
+                // Deliver a pointer event where the user can see the group, independent of its AX hit point.
+                overview.coordinate(withNormalizedOffset: .zero).withOffset(
+                    CGVector(dx: visible.midX - scrollFrame.minX, dy: visible.midY - scrollFrame.minY)
+                ).click()
+                return
+            }
+            guard attempt < 4, !target.isEmpty, !viewport.isEmpty else {
+                XCTFail("\(id) lacks a visible click area. Target \(target), viewport \(viewport), intersection \(visible)",
+                        file: file, line: line)
+                return
+            }
             overview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
                 .scroll(byDeltaX: 0, deltaY: target.minY < viewport.minY ? 180 : -180)
             let moved = NSPredicate { _, _ in tile.exists && tile.frame != target }
             _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: nil)], timeout: 1)
         }
-        XCTAssertTrue(overview.frame.insetBy(dx: -1, dy: -1).contains(tile.frame), file: file, line: line)
-        XCTAssertTrue(tile.isHittable, file: file, line: line)
-        tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
     }
 
     private func assertMoneyHistoryDay(in desktop: XCUIElement, row: String, spending: Int, income: Int) {
