@@ -9,40 +9,8 @@ description: Implement and review Countdown Manager native macOS desktop and men
 
 Use this skill for implementation and non-trivial code review in Countdown Manager.
 
-This includes desktop windows and interfaces shared with the menu-bar panel when the requested product change authorizes them. For native interface design or mockups, use `.agents/skills/macos-desktop-design/SKILL.md`; a design proposal alone does not authorize adding a window.
-
-The goal is production-quality Swift that is clear, idiomatic, maintainable, platform-correct, and no more abstract than the current problem requires.
-
-Prefer the simplest design that preserves the product contract, makes ownership obvious, respects platform semantics, and can be verified reliably.
-
-## Sources of truth
-
-Use repository contracts first:
-
-- product behaviour: `docs/PRODUCT.md`;
-- current implementation structure: `docs/ARCHITECTURE.md`;
-- verification strategy: `docs/VERIFICATION.md`;
-- accepted technical constraints: `docs/decisions/`.
-
-For Swift, SwiftUI, AppKit, Foundation, accessibility, lifecycle, concurrency, or other platform behaviour, prefer current first-party sources:
-
-1. [Apple Developer Documentation](https://developer.apple.com/documentation);
-2. Apple Human Interface Guidelines when interaction semantics matter;
-3. Apple release notes and framework documentation;
-4. official Swift documentation and Swift Evolution proposals;
-5. direct observation on the supported runtime when documentation is insufficient.
-
-For a platform-sensitive decision, read the specific framework, symbol or task documentation and its relevant sample code or release notes. Check macOS availability, deprecations, isolation and lifecycle requirements against the project's deployment target, SDK and Swift language mode. If a page requires JavaScript, try its offered Markdown version or locate the specific official page through search. Report any remaining evidence gap.
-
-Use [Habr](https://habr.com/ru/feed/) to discover practical engineering articles relevant to a concrete question about Swift, architecture, debugging, testing or performance. Read the selected article's reasoning and examples before relying on them. Check publication/update dates, the author's environment and linked primary sources. Verify Apple API claims through first-party documentation and performance claims through applicable measurements. Search by topic when useful to the decision.
-
-Use [Swift by Sundell articles](https://www.swiftbysundell.com/articles/) as a supplementary source for practical Swift and SwiftUI architecture, state ownership, concurrency, and testing patterns. Check article dates and examples against the project's Swift language mode, supported macOS versions, and current first-party documentation. Consult relevant articles for the task rather than reading the archive by default. Repository contracts and first-party sources retain priority.
-
-Use [Swift API Design Guidelines](https://www.swift.org/documentation/api-design-guidelines/) for API naming and clarity at the call site. The [Habr GoF cheat sheet](https://habr.com/ru/articles/210288/) is a supplementary pattern index from 2014, not guidance on current Apple API behaviour. Its class diagrams are not Swift implementation templates. UIKit examples in supplementary sources require checking their applicability to macOS; do not transfer UIKit lifecycle assumptions to SwiftUI or AppKit.
-
-Do not prefer blog patterns, historical Stack Overflow workarounds, copied architecture templates, or community folklore over current first-party guidance.
-
-Do not perform broad platform research for ordinary code. When a material technical decision depends on uncertain macOS, SwiftUI, or AppKit behaviour, use `.agents/skills/macos-platform-research/SKILL.md`.
+Use the product contract, affected implementation and verification map linked in the repository's `AGENTS.md`.
+For native design or mockups, use `.agents/skills/macos-desktop-design/SKILL.md`. A design proposal alone does not authorize implementation.
 
 ## 1 — Start from the contract
 
@@ -73,17 +41,12 @@ another visual/action family merely because the feature is new.
 
 ### Verify the approach before writing dependent code
 
-Use the affected contract and implementation to decide what needs external evidence.
-
-- For a new capability or unfamiliar API, check the relevant current Apple/Swift guidance before choosing the mechanism. For an architecture choice, search task-specific practices when they can resolve a concrete trade-off.
-- For uncertain macOS behaviour that can change the decision, use `.agents/skills/macos-platform-research/SKILL.md` to resolve the smallest material question.
-- For a local change covered by an established implementation and verified contract, reuse that evidence while its version and platform assumptions remain applicable.
-
-Define the question and decision criteria before searching. Examine limitations, counterexamples and failure modes as well as supporting examples. Compare the candidate with the simplest viable existing solution. Use supplementary articles to discover approaches, checking their compatibility under the source rules above.
-
-Finish research when the material assumptions have sufficient support, the approach fits project constraints and a verification path is clear. If focused reading leaves a critical question open, use a minimal isolated experiment. Continue independent work while an unresolved question is being investigated. Revisit sources when implementation or tests contradict the assumptions.
-
-For a consequential choice, briefly explain the solution, the assumptions checked, direct supporting links and any remaining uncertainty in an existing progress update. Distinguish documented guarantees, runtime observations and inference. Keep routine choices concise.
+Reuse applicable repository evidence for local changes. For a new capability or unfamiliar platform API,
+check the relevant Apple or Swift documentation for availability, isolation and lifecycle in the supported macOS
+versions and Swift language mode. When an unresolved platform question can change the decision, use
+`.agents/skills/macos-platform-research/SKILL.md` for focused research or an isolated experiment.
+Consult supplementary sources when they can resolve a concrete trade-off. Explain consequential choices with
+the evidence and remaining uncertainty.
 
 ## 2 — Prefer native, direct solutions
 
@@ -226,26 +189,11 @@ Before adding a component, view, controller, helper, or modifier that is almost 
 
 Extract shared behaviour when the common semantics and variation points are real today. Do not force small or coincidental duplication into a generic abstraction whose contract is still unclear. Reuse and DRY are decision criteria, not a reason for premature abstraction.
 
-### Apply SOLID and patterns to the current problem
-
-Use SOLID to evaluate boundaries being changed, not as a mandate to refactor the project:
-
-- **Single responsibility:** separate independent reasons to change, such as persistence policy and window presentation. A cohesive owner may still contain several methods and helpers.
-- **Open/closed:** isolate an actual variation point when new implementations must preserve a stable consumer contract. Do not build extension mechanisms for hypothetical features; editing a concrete type is often the simplest correct change.
-- **Liskov substitution:** conformers and subclasses must preserve the consumer's behavioural expectations, including errors, mutation, ordering and isolation. Protocol conformance alone does not prove substitutability; a test double must preserve the semantics relevant to the test.
-- **Interface segregation:** expose the capabilities a consumer needs rather than passing a broad store or service through unrelated code. A closure or concrete value may be sufficient; do not create a protocol for every method.
-- **Dependency inversion:** keep domain policy independent of filesystem, networking and presentation details at meaningful boundaries. Supply dependencies explicitly; dependency injection is a wiring technique, not by itself proof that dependencies point in the right direction.
-
-Before introducing a named pattern, identify the concrete pressure it resolves and compare it with a direct function, enum, closure or existing platform facility. Prefer composition over a custom inheritance hierarchy unless framework subclassing or a real subtype contract requires inheritance. In particular:
-
-- use a strategy for genuinely interchangeable behaviour; a closure may express the whole contract;
-- use an adapter at an API boundary, including SwiftUI/AppKit interoperability, without duplicating authoritative state;
-- prefer the project's supported observation mechanism over building a parallel observer system;
-- model mutually exclusive lifecycle states with an enum when that prevents invalid combinations; state classes need an additional justification;
-- introduce factories only when construction has meaningful variation or lifecycle policy;
-- do not introduce a mutable global singleton to make dependencies convenient.
-
-Pattern names do not justify extra layers. Record a consequential architectural choice in `docs/decisions/` only when its rationale needs to outlive the local code; routine choices do not need a separate document.
+Make shared contracts explicit about errors, mutation, ordering and isolation. Use concrete types or closures
+when they expose the capabilities callers need. Keep domain policy independent of platform effects at real
+boundaries. Prefer composition and explicit dependencies. Model mutually exclusive lifecycle states with an
+enum when it prevents invalid combinations. Record architectural rationale in `docs/decisions/` when it
+needs to outlive the local code.
 
 ## 9 — Keep types cohesive
 
@@ -389,21 +337,5 @@ Check for:
 
 Prefer deleting accidental complexity over documenting it.
 
-## Completion standard
-
-A coding change is ready for verification when:
-
-- it implements the repository contract without inventing new product semantics;
-- ownership and mutation authority are clear;
-- side effects and lifetimes have clear owners;
-- concurrency assumptions are explicit and justified;
-- platform-sensitive behaviour follows current first-party guidance or has been investigated;
-- abstractions exist only for current, meaningful boundaries;
-- existing components were reused where their contract fits, without introducing a speculative abstraction;
-- large controllers or views were checked for mixed responsibilities rather than judged by line count alone;
-- the diff contains no unrelated architectural cleanup;
-- relevant persisted-data compatibility has been considered;
-- new features and bug fixes have focused regression coverage, or an explicit reliable-automation limitation and manual acceptance path;
-- the changed failure mode can be verified using `docs/VERIFICATION.md`.
-
-Then run only the verification required by the changed behaviour and failure mode.
+Follow [code acceptance](../../../docs/VERIFICATION.md#code-acceptance) and select verification for the
+changed behaviour and failure mode.

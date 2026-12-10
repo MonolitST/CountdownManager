@@ -31,13 +31,6 @@ def run(
     )
 
 
-def git_root() -> Path:
-    result = run(["git", "rev-parse", "--show-toplevel"], cwd=Path.cwd())
-    if result.returncode != 0:
-        raise RuntimeError(result.stdout.strip() or "Not inside a Git repository.")
-    return Path(result.stdout.strip()).resolve()
-
-
 def read_event() -> dict[str, Any]:
     try:
         value = json.load(sys.stdin)
@@ -73,16 +66,32 @@ def changed_paths(before: dict[str, str], after: dict[str, str]) -> list[str]:
     return sorted(path for path in paths if before.get(path) != after.get(path))
 
 
-def state_path(root: Path, session_id: str) -> Path:
-    git_path = run(
-        ["git", "rev-parse", "--git-path", "codex-hook-state"], cwd=root
-    ).stdout.strip()
-    state_directory = Path(git_path)
-    if not state_directory.is_absolute():
-        state_directory = root / state_directory
+def hook_paths(cwd: Path, session_id: str) -> tuple[Path, Path]:
+    result = run(
+        ["git", "rev-parse", "--path-format=absolute", "--show-toplevel",
+         "--git-path", "codex-hook-state"],
+        cwd=cwd,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(result.stdout.strip() or "Cannot locate the Git checkout.")
+
+    paths = result.stdout.splitlines()
+    if len(paths) == 2 and all(Path(path).is_absolute() for path in paths):
+        root, state_directory = map(Path, paths)
+    else:
+        # Git separates results with newlines, which may also occur in a path.
+        root_result = run(["git", "rev-parse", "--show-toplevel"], cwd=cwd)
+        if root_result.returncode != 0:
+            raise RuntimeError(root_result.stdout.strip() or "Cannot locate the Git checkout.")
+        root = Path(root_result.stdout.removesuffix("\n"))
+        state_result = run(["git", "rev-parse", "--git-path", "codex-hook-state"], cwd=root)
+        if state_result.returncode != 0:
+            raise RuntimeError(state_result.stdout.strip() or "Cannot locate Git hook state.")
+        state_directory = root / state_result.stdout.removesuffix("\n")
+
     state_directory.mkdir(parents=True, exist_ok=True)
     token = hashlib.sha256(session_id.encode()).hexdigest()
-    return state_directory / f"{token}.json"
+    return root.resolve(), state_directory / f"{token}.json"
 
 
 def load_state(path: Path) -> dict[str, Any] | None:
@@ -295,9 +304,8 @@ def main() -> int:
     event = read_event()
     stage = sys.argv[1]
     try:
-        root = git_root()
         session_id = str(event.get("session_id") or "unknown-session")
-        path = state_path(root, session_id)
+        root, path = hook_paths(Path.cwd(), session_id)
 
         # Serialize the complete read/modify/write cycle for this session.
         # Keep the lock file in place so waiting processes share the same inode.

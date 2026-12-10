@@ -2,6 +2,7 @@
 
 import contextlib
 from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import importlib.util
 import io
 import json
@@ -54,9 +55,8 @@ def worker(root, stage):
         return original_replace(path, target)
 
     with (
-        patch.object(harness, "git_root", return_value=root),
+        patch.object(harness, "hook_paths", return_value=(root, root / "state.json")),
         patch.object(harness, "read_event", return_value={"session_id": "concurrent"}),
-        patch.object(harness, "state_path", return_value=root / "state.json"),
         patch.object(harness, "swift_snapshot", return_value={"Example.swift": "new"}),
         patch.object(harness, "lint_command", return_value=(0, "")),
         patch.object(harness, "run", return_value=subprocess.CompletedProcess([], 0, "")),
@@ -73,6 +73,28 @@ def state_for(snapshot=None, *, touched=False, gate=None):
 
 
 class SwiftHarnessChecks(unittest.TestCase):
+    def test_hook_paths_respect_separate_git_directory_from_a_nested_cwd(self):
+        with tempfile.TemporaryDirectory(prefix="countdown-hook-paths-") as directory:
+            base = Path(directory).resolve()
+            for checkout_name, expected_calls in (("checkout with spaces", 1), ("checkout\nwrapped", 3)):
+                with self.subTest(checkout_name=checkout_name):
+                    root = base / checkout_name
+                    git_directory = base / f"{checkout_name}.git"
+                    subprocess.run(
+                        ["git", "init", "--quiet", "--separate-git-dir", str(git_directory), str(root)],
+                        check=True, capture_output=True,
+                    )
+                    nested = root / "Sources" / "CountdownCore"
+                    nested.mkdir(parents=True)
+                    with patch.object(harness, "run", wraps=harness.run) as git:
+                        checkout, state = harness.hook_paths(nested, "existing-session")
+
+                    token = hashlib.sha256(b"existing-session").hexdigest()
+                    self.assertEqual(checkout, root)
+                    self.assertEqual(state, git_directory / "codex-hook-state" / f"{token}.json")
+                    self.assertTrue(state.parent.is_dir())
+                    self.assertEqual(git.call_count, expected_calls)
+
     def test_parallel_lifecycle_calls_preserve_state(self):
         with tempfile.TemporaryDirectory(prefix="countdown-hook-check-") as directory:
             root = Path(directory)
@@ -159,9 +181,8 @@ class SwiftHarnessChecks(unittest.TestCase):
             path = root / "state.json"
             path.write_text("{broken")
             with (
-                patch.object(harness, "git_root", return_value=root),
+                patch.object(harness, "hook_paths", return_value=(root, path)),
                 patch.object(harness, "read_event") as event,
-                patch.object(harness, "state_path", return_value=path),
                 patch.object(harness, "swift_snapshot", return_value={"Example.swift": "new"}),
                 patch.object(harness, "lint_command") as lint,
             ):
@@ -470,9 +491,8 @@ class SwiftHarnessChecks(unittest.TestCase):
             dependency.mkdir()
             output = io.StringIO()
             with (
-                patch.object(harness, "git_root", return_value=root),
+                patch.object(harness, "hook_paths", return_value=(root, path)),
                 patch.object(harness, "read_event", return_value={"session_id": "test"}),
-                patch.object(harness, "state_path", return_value=path),
                 patch.object(harness, "swift_snapshot", return_value=snapshot),
                 patch.object(harness, "lint_command") as lint,
                 patch.object(harness, "run") as run,

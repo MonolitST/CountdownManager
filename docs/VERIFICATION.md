@@ -97,6 +97,7 @@ focused/unfocused visual matrix below remains necessary for native drawing and o
 Codex hooks run SwiftLint only on changed Swift files after an edit. Before Swift or shipped
 `Resources/config.yaml` changes complete, they run full SwiftLint and `./verify.sh fast`.
 Real UI Smoke and XCUITest remain evidence selected for the actual runtime risk.
+The hook resolves the checkout root and its Git-managed state directory in one Git call.
 
 SessionStart establishes the verification baseline for each session in its current checkout. If
 PostToolUse or Stop first encounters missing state, it saves the current Swift snapshot and marks
