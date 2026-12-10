@@ -15,13 +15,13 @@
 
 ## Как выглядит приложение
 
-Мозаика расходов и поступлений за 30 дней и за полугодие в рабочей сборке.
+Мозаика расходов и поступлений за 30 дней и за полугодие.
 На снимках демонстрационные данные. Второй снимок сделан при минимальном размере окна.
 
-<img src="docs/images/v1.42.1/money-mosaic-columns-preview/desktop-money-mosaic-thirty-days-dark.png" alt="Карта за 30 дней с хронологическими колонками и одной областью на дату. Цвет различает расходы и поступления." width="900">
-<img src="docs/images/v1.42.1/money-mosaic-columns-preview/desktop-money-mosaic-six-months-minimum-light.png" alt="Полугодовая карта в минимальном окне. Месяцы заполняют один прямоугольник, каждый со своей подписью и суммами." width="900">
+<img src="docs/images/v1.43.0/desktop-money-mosaic-thirty-days-dark.png" alt="Карта за 30 дней с хронологическими колонками и одной областью на дату. Цвет различает расходы и поступления." width="900">
+<img src="docs/images/v1.43.0/desktop-money-mosaic-six-months-minimum-light.png" alt="Полугодовая карта в минимальном окне. Месяцы заполняют один прямоугольник, каждый со своей подписью и суммами." width="900">
 
-[Как получены снимки](docs/images/v1.42.1/money-mosaic-columns-preview/PROVENANCE.md)
+[Как получены снимки](docs/images/v1.43.0/PROVENANCE.md)
 
 ## Установка и обновления
 
