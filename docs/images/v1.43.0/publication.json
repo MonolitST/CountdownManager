@@ -1,0 +1,37 @@
+{
+  "status": "verified",
+  "version": "1.43.0",
+  "build": "79",
+  "publishedAtMoscow": "2026-12-11T00:54:47+03:00",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.43.0",
+  "releaseId": 477368264,
+  "publishedAsLatest": true,
+  "tagCommit": "6df52c9d7bf53315100c3abd3218ad27f356cdc1",
+  "defaultBranch": "main",
+  "defaultBranchCommitAtVerification": "6df52c9d7bf53315100c3abd3218ad27f356cdc1",
+  "readmeSHA256": "f1765dacc4e3c55420bea878780e6475851db009d6f201939cb591bae3036be6",
+  "archiveSHA256": "10ab431c8ea21f21272fb6ccb5f62854c58199b34d80792416a0abb78799502f",
+  "appcastSHA256": "54ff45fcbfc2abad50b1f24092be0fe45aa3faefa251ba25354efe495eb9ee3e",
+  "publicAssetStatuses": {
+    "archive.zip": 200,
+    "versioned-appcast.xml": 200,
+    "stable-appcast.xml": 200
+  },
+  "homepageImages": {
+    "docs/images/v1.43.0/desktop-money-mosaic-thirty-days-dark.png": {
+      "status": 200,
+      "sha256": "553aafbed9ddd73dd2403d7d067e0111bf4a55a7b439d2f7da1f9d03746bd366"
+    },
+    "docs/images/v1.43.0/desktop-money-mosaic-six-months-minimum-light.png": {
+      "status": 200,
+      "sha256": "bb23e86ddf672a3c936bf634a3541a8ef8a04e3420e4f95311b8aa0e9ad0dcba"
+    }
+  },
+  "releaseBodyMatchesReviewedNotes": true,
+  "publicAssetsMatchLocal": true,
+  "readmeMatchesDefaultBranch": true,
+  "renderedHomepageContainsBothImages": true,
+  "publicationWorkflow": "GitHub release form in the Codex in-app browser",
+  "publicReleasePageShowsLatest": true,
+  "publishedAssetRowsCheckedBeforePublish": 2
+}
