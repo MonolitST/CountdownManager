@@ -461,12 +461,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.browsingPositionHeading" = "Keep your place";
-"whatsNew.browsingPositionText" = "Records switches instantly between grid and list. Events, Records, and the two Money views return to their own scroll positions.";
-"whatsNew.moneyChartNavigationHeading" = "Dates and amounts in Money";
-"whatsNew.moneyChartNavigationText" = "Both scales and the dates fit in the smallest window. Click a date label and use the arrow keys to continue from that date. In History, labels stay in place and amounts stay with their currency.";
-"whatsNew.miniDateHeading" = "Dates in the mini panel";
-"whatsNew.miniDateText" = "Long English dates abbreviate the month when needed so the day number stays visible.";
+"whatsNew.moneyMosaicHeading" = "Expenses and income in one map";
+"whatsNew.moneyMosaicText" = "Expenses and income share one mosaic in Money. Compare tile areas within each color.";
+"whatsNew.moneyMosaicDatesHeading" = "Dates in order";
+"whatsNew.moneyMosaicDatesText" = "Read dates down each column, then move right. Click either color of a day or month to open it.";
+"whatsNew.moneySmallAmountsHeading" = "Exact values for narrow dates";
+"whatsNew.moneySmallAmountsText" = "Open Smaller amounts to read exact values that do not fit on the map. Hover over a date or its row to highlight the matching amounts.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
