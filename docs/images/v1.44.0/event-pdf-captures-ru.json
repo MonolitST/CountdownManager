@@ -13,10 +13,10 @@
         "interaction" : "layout only; neither fixture was ordered or activated",
         "scenario" : "event-pdf"
       },
-      "height" : 1344,
+      "height" : 1336,
       "highContrast" : false,
       "isKeyWindow" : false,
-      "observationUptime" : 54846.617183541668,
+      "observationUptime" : 55240.186206583334,
       "reduceMotion" : false,
       "scale" : 2,
       "width" : 1920
@@ -32,10 +32,10 @@
         "interaction" : "layout only; neither fixture was ordered or activated",
         "scenario" : "event-pdf"
       },
-      "height" : 1344,
+      "height" : 1336,
       "highContrast" : false,
       "isKeyWindow" : false,
-      "observationUptime" : 54846.836214333336,
+      "observationUptime" : 55240.426382333339,
       "reduceMotion" : false,
       "scale" : 2,
       "width" : 1920
@@ -54,7 +54,7 @@
       "height" : 1200,
       "highContrast" : false,
       "isKeyWindow" : false,
-      "observationUptime" : 54847.022460250002,
+      "observationUptime" : 55240.616337666674,
       "reduceMotion" : false,
       "scale" : 2,
       "width" : 780
@@ -73,13 +73,13 @@
       "height" : 1200,
       "highContrast" : false,
       "isKeyWindow" : false,
-      "observationUptime" : 54847.195065541673,
+      "observationUptime" : 55240.795328500004,
       "reduceMotion" : false,
       "scale" : 2,
       "width" : 780
     }
   ],
-  "executableSHA256" : "5c939af1104035659d4660a199787fe26409e9de29f8ca2a11d17600c4bc01dd",
+  "executableSHA256" : "b4538a3450b39cce5ab34f847e2a1fb7a0270e5463c48c1fbbf9d49fa681b3d5",
   "scope" : "Unreleased native desktop implementation; retained AppKit window render, not external desktop capture",
   "syntheticData" : true
 }
