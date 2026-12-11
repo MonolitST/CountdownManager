@@ -1,0 +1,14 @@
+{
+  "status": "verified",
+  "installedVersion": "1.43.0",
+  "installedBuild": "79",
+  "publishedVersion": "1.44.0",
+  "publishedBuild": "80",
+  "installedExecutableSHA256": "7846b0a62f54de5fd75294c9ba92c851317725fd3d00df73734eefee454cb1f1",
+  "installedBundleMatchedPreviousPublicZIP": true,
+  "previousBundleEntriesCompared": 175,
+  "previousVersionRunning": true,
+  "manualUpdateLeftToOwner": true,
+  "releaseAndPreviewScratchPathsRemoved": 27,
+  "releaseScratchPathsRetained": 0
+}

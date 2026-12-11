@@ -1,0 +1,37 @@
+{
+  "status": "verified",
+  "version": "1.44.0",
+  "build": "80",
+  "publishedAtMoscow": "2026-12-12T02:40:27+03:00",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.44.0",
+  "releaseId": 478988702,
+  "publishedAsLatest": true,
+  "tagCommit": "9b2280330066e88917ed7b32cf535aa452ab4cc3",
+  "defaultBranch": "main",
+  "defaultBranchCommitAtVerification": "9b2280330066e88917ed7b32cf535aa452ab4cc3",
+  "readmeSHA256": "f375861370b83db4bf69b05d86d566ddc4d3837d4532c72849c1485dc9191003",
+  "archiveSHA256": "da0da7daee045702d1807993e447f74f5e7d7ed905194f27abfd7f9069b20a7d",
+  "appcastSHA256": "573179c841956481a4fb472fed6f377aac820b7dbfa07a4585067522b74a05db",
+  "publicAssetStatuses": {
+    "archive.zip": 200,
+    "versioned-appcast.xml": 200,
+    "stable-appcast.xml": 200
+  },
+  "homepageImages": {
+    "docs/images/v1.44.0/event-pdf-desktop-light.png": {
+      "status": 200,
+      "sha256": "8f1a796104d17018794909d419ebe6f12ba7bc6e82c0c76034c599741a482ccf"
+    },
+    "docs/images/v1.44.0/event-pdf-mini-dark.png": {
+      "status": 200,
+      "sha256": "70c5153806265a6c76dbae389a2d44fd22ee6e264f0e2ec07bf2e0a5c90bce1d"
+    }
+  },
+  "releaseBodyMatchesReviewedNotes": true,
+  "publicAssetsMatchLocal": true,
+  "readmeMatchesDefaultBranch": true,
+  "renderedHomepageContainsBothImages": true,
+  "publicationWorkflow": "GitHub release form in the Codex in-app browser",
+  "publicReleasePageShowsLatest": true,
+  "publishedAssetRowsCheckedBeforePublish": 2
+}

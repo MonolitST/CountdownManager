@@ -2,19 +2,19 @@
 
 ## Current published release
 
-[Countdown Manager 1.43.0 / build 79](https://github.com/MonolitST/CountdownManager/releases/tag/v1.43.0)
+[Countdown Manager 1.44.0 / build 80](https://github.com/MonolitST/CountdownManager/releases/tag/v1.44.0)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-11 Moscow time. The desktop Money map combines expenses and income in a
-chronological mosaic. Each date has one target across both colors. The Smaller amounts
-disclosure exposes exact values for narrow dates and links each row to its date region.
+2026-12-12 Moscow time. Saved events can be exported as PDFs from the desktop details
+and the mini-panel card menu. The system dialog lets the user choose a name and location.
+The PDF contains the title, full date, note and checklist with completion marks.
 Updates preserve an existing local configuration.
-[Release status](releases/v1.43.0.md) and [release notes](releases/v1.43.0-notes.md).
+[Release status](releases/v1.44.0.md) and [release notes](releases/v1.44.0-notes.md).
 
-The annotated tag targets reviewed main commit `6df52c9d7bf53315100c3abd3218ad27f356cdc1`.
-[Public verification](images/v1.43.0/publication.json) and
-[package evidence](images/v1.43.0/PROVENANCE.md) record the signed assets and README.
-The handoff left verified 1.42.1 / build 78 running for the owner's manual update.
-[Handoff record](images/v1.43.0/handoff.json).
+The annotated tag targets reviewed main commit `9b2280330066e88917ed7b32cf535aa452ab4cc3`.
+[Public verification](images/v1.44.0/publication.json) and
+[package evidence](images/v1.44.0/PROVENANCE.md) record the signed assets and README.
+The handoff left verified 1.43.0 / build 79 running for the owner's manual update.
+[Handoff record](images/v1.44.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
