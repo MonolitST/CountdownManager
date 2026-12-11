@@ -3353,6 +3353,118 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: dataURL), originalBytes)
     }
 
+    func testEventPDFNativeMenuAndSave() throws {
+        let ordinaryID = "44444444-4444-4444-8444-444444444444"
+        var events = try persistedItems()
+        events.append([
+            "id": ordinaryID, "title": "Ordinary PDF event", "note": "Ordinary PDF note",
+            "date": ["year": 2099, "month": 12, "day": 31], "emoji": "", "subtasks": []
+        ])
+        try writeItems(events, primaryID: nil)
+        try Data().write(to: testHome.appendingPathComponent(".countdown-visual-preview-environment"))
+        app.launchArguments = ["--visual-preview", "-CountdownLaunchLanguage", "ru", "-AppleLanguages", "(ru)"]
+        app.launch()
+
+        let mini = app.windows["main.panel"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 4))
+        let status = app.statusItems["Countdown Manager"]
+        try XCTSkipUnless(status.isHittable, "The isolated app's status item must be visible")
+        status.click()
+        XCTAssertTrue(waitForAbsence(mini))
+        status.click()
+        XCTAssertTrue(mini.waitForExistence(timeout: 4))
+
+        let ordinaryMenu = app.menuButtons["event.actions.\(ordinaryID)"]
+        XCTAssertTrue(ordinaryMenu.waitForExistence(timeout: 4))
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        ordinaryMenu.coordinate(withNormalizedOffset: center).click()
+        let export = app.menuItems["Сохранить в PDF…"]
+        XCTAssertTrue(export.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.menuItems["Создать копию…"].exists)
+        export.click()
+        cancelEventPDF(in: mini, expectedName: "2099-12-31 — Ordinary PDF event")
+        XCTAssertTrue(ordinaryMenu.exists)
+        ordinaryMenu.coordinate(withNormalizedOffset: center).click()
+        app.menuItems["Создать копию…"].click()
+        let title = mini.textFields["editor.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        XCTAssertEqual(title.value as? String, "Ordinary PDF event")
+        mini.buttons["editor.cancel"].click()
+        XCTAssertTrue(waitForAbsence(title))
+
+        mini.buttons["event.primary.\(eventID)"].coordinate(withNormalizedOffset: center).click()
+        let favoriteMenu = app.menuButtons["event.actions.\(eventID)"]
+        XCTAssertTrue(favoriteMenu.waitForExistence(timeout: 4))
+        let canExport = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in favoriteMenu.isEnabled }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [canExport], timeout: 4), .completed)
+        let savedEvents = try Data(contentsOf: dataURL)
+        favoriteMenu.coordinate(withNormalizedOffset: center).click()
+        export.click()
+        cancelEventPDF(in: mini, expectedName: "2099-12-31 — XCUITest Event")
+        favoriteMenu.coordinate(withNormalizedOffset: center).click()
+        export.click()
+        let renamed = try saveEventPDF(in: mini, filename: "731")
+        XCTAssertTrue(renamed.contains("XCUITest Event") && renamed.contains("Isolated fixture"))
+
+        mini.buttons["desktop.open"].coordinate(withNormalizedOffset: center).click()
+        let desktop = app.windows["desktop.window"]
+        let desktopExport = desktop.buttons["Сохранить в PDF…"]
+        XCTAssertTrue(desktopExport.waitForExistence(timeout: 4))
+        desktopExport.coordinate(withNormalizedOffset: center).click()
+        cancelEventPDF(in: desktop, expectedName: "2099-12-31 — XCUITest Event")
+        XCTAssertTrue(desktopExport.exists)
+        desktopExport.coordinate(withNormalizedOffset: center).click()
+        let text = try saveEventPDF(in: desktop)
+        XCTAssertTrue(text.contains("XCUITest Event") && text.contains("Isolated fixture"))
+        XCTAssertTrue(text.contains("Active fixture subtask") && text.contains("Completed fixture subtask"))
+        XCTAssertEqual(try Data(contentsOf: dataURL), savedEvents)
+    }
+
+    private func saveEventPDF(in host: XCUIElement, filename: String? = nil) throws -> String {
+        let sheet = host.sheets["save-panel"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 4))
+        let name = sheet.textFields["saveAsNameTextField"]
+        if let filename {
+            name.click()
+            name.typeKey(try currentLayoutShortcutKey("a"), modifierFlags: .command)
+            name.typeText(filename)
+            XCTAssertEqual(name.value as? String, filename)
+        }
+        name.click()
+        try beginNativePathTyping()
+        app.typeKey(try currentLayoutShortcutKey("g"), modifierFlags: [.command, .shift])
+        let folderSheet = app.sheets["GoToWindow"]
+        let folder = folderSheet.textFields["PathTextField"]
+        XCTAssertTrue(folder.waitForExistence(timeout: 3))
+        folder.click()
+        folder.typeKey(try currentLayoutShortcutKey("a"), modifierFlags: .command)
+        folder.typeKey(.delete, modifierFlags: [])
+        folder.typeText(testHome.path)
+        XCTAssertEqual(folder.value as? String, testHome.path)
+        folder.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(folderSheet))
+        try restorePathInputSourceIfNeeded()
+        sheet.buttons["OKButton"].click()
+        XCTAssertTrue(waitForAbsence(sheet))
+        let destination = testHome.appendingPathComponent((filename ?? "2099-12-31 — XCUITest Event") + ".pdf")
+        let written = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            FileManager.default.fileExists(atPath: destination.path)
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [written], timeout: 5), .completed)
+        return try XCTUnwrap(PDFDocument(url: destination)?.string)
+    }
+
+    private func cancelEventPDF(in host: XCUIElement, expectedName: String) {
+        let sheet = host.sheets["save-panel"]
+        XCTAssertTrue(sheet.waitForExistence(timeout: 4), "The export chooser must belong to the invoking window")
+        let name = sheet.textFields["saveAsNameTextField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 3))
+        XCTAssertTrue([expectedName, expectedName + ".pdf"].contains(name.value as? String ?? ""))
+        sheet.buttons["CancelButton"].click()
+        XCTAssertTrue(waitForAbsence(sheet))
+        XCTAssertTrue(host.exists, "Cancel must leave the invoking window visible")
+    }
+
     func testDesktopWeekCreationNativeMenuCancelSaveAndRepeat() throws {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .autoupdatingCurrent

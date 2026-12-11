@@ -258,7 +258,7 @@ Ordinary grid cards retain separate date/weather rows with a reserved
 16-point weather slot, including when the forecast is absent. That empty slot contains no
 visible or accessible placeholder. Mini-panel layouts are unchanged.
 
-The desktop detail action group uses neutral primary ink for the outline star, pencil, copy and trash.
+The desktop detail action group uses neutral primary ink for the outline star, pencil, copy, PDF export and trash.
 Only a selected, filled favorite star uses the accent color. Color communicates favorite state,
 not a permanent difference between otherwise equal icon actions; mini-panel controls are unchanged.
 
@@ -378,11 +378,12 @@ Cards use softly squared corners (8 points), fields use tighter corners (4 point
 
 Creation is a compact terracotta square (31 × 31 points, 8-point corners); timer start is 32 × 32 with 6-point corners. Both use light content in light appearance and dark content against the lighter dark-mode accent. Favorite, edit and copy actions use SF Symbols within 28-point targets. Save and Cancel keep native bordered-prominent and bordered button styles, large control size, default/cancel shortcuts, and platform focus and disabled states. Plain service actions remain visually quiet. Custom plain buttons do not add an invented universal hover animation; native keyboard focus remains available.
 
-Event copying adds native `doc.on.doc` to this same `AuroraSymbolAction` family. Desktop details
-order favorite, pencil, copy and trash. Featured and ordinary mini-panel cards order favorite,
-pencil and copy. The copy action uses each surface's existing neutral tone, 28-point target,
-hover help `Создать копию…` and an explicit accessible name. The ordinary mini header reserves
-space for all three actions within its existing 51-point height.
+Desktop event details order favorite, pencil, copy (`doc.on.doc`), PDF export (`arrow.down.doc`)
+and trash in the existing `AuroraSymbolAction` family. Copy and export use neutral ink, equal
+28-point targets, hover help and accessible names. Featured and ordinary mini-panel cards keep
+three targets in the order favorite, pencil and a neutral ellipsis action menu. The native menu
+offers `Сохранить в PDF…`, followed by `Создать копию…`, with the same symbols as desktop.
+The ordinary mini header keeps its 51-point height and existing title width.
 
 The copy opens the existing editor as `Копия события`, with date focus, the same scrolling form
 and fixed Save/Cancel footer. A past source adds a quiet explanatory caption by the date field.
@@ -618,7 +619,7 @@ collection-grid metadata keeps its existing layout.
 Saved event drop targets use the existing 8-point event silhouette, accent tint and a stationary
 2-point accent outline only while targeted. They add no resting upload container or add button to
 saved material sections. Number/symbol summaries and mini disclosure state remain unchanged.
-The context menu adds `Вставить текст как вложение…` without changing the star/pencil/copy/trash family.
+The context menu adds `Вставить текст как вложение…` to the saved card.
 
 Text composition follows the shared editor: 21-point Georgia title in a 49-point header, 16-point
 insets, native rounded filename field, a scrolling 13-point system text editor and a fixed 58-point
@@ -700,7 +701,7 @@ required native appearance matrix. `Resources/config.yaml` owns the shipped pale
 `ApplicationPalette.swift` resolves overrides. `AuroraInstrument.swift` retains the fallback recipe and shared
 primary, secondary and symbol-action components. Use `auroraPrimaryAction()` for editor Save and
 text-attachment Create, `auroraSecondaryAction()` for their Cancel actions, and `AuroraSymbolAction`
-for the existing event star/pencil/copy/trash family. Toolbar Event and Create-day use
+for direct event actions. Toolbar Event and Create-day use
 `auroraToolbarAction()` and `AuroraToolbarLabel`; the date menu explicitly uses native
 `menuStyle(.button)`, hides the framework indicator and places the standard neutral `chevron.down`
 in that shared label. It retains its existing today/tomorrow/date choices without a second action. Surface-specific native styles, targets and state

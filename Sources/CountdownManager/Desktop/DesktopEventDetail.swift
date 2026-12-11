@@ -105,6 +105,14 @@ struct DesktopEventDetail: View {
             .accessibilityIdentifier("desktop.detail.copy")
             .uiSmokeControl(id: "desktop.detail.copy", action: copy)
             .disabled(!canMutate)
+        let export = { store.saveEventPDF(item.id, from: .desktop) }
+        AuroraSymbolAction(symbolName: EventPDF.symbol, surface: .desktop, tone: .ink,
+            accessibilityLabel: AppText.string("event.pdf.save"), action: export)
+            .fixedSize()
+            .help(AppText.string("event.pdf.save"))
+            .accessibilityIdentifier("desktop.detail.exportPDF")
+            .uiSmokeControl(id: "desktop.detail.exportPDF", action: export)
+            .disabled(!canMutate || confirmingDeletion || store.hasPendingPersistence || store.isExportingEventPDF)
         AuroraSymbolAction(symbolName: "trash", surface: .desktop, tone: .ink, role: .destructive,
             accessibilityLabel: AppText.string("desktop.detail.deleteNamed", item.displayTitle), action: requestDeletion)
             .fixedSize()
@@ -327,7 +335,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: isEvent ? 3 : 8) {
             Text(heading)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(palette.secondaryInk(for: colorScheme))
@@ -337,7 +345,8 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
             actions(confirmingDeletion, $deletionFocus, $showsDeletionFocusEffect, requestDeletion)
         }
         .font(.system(size: 16, weight: .regular))
-        .padding(.horizontal, 24)
+        .padding(.leading, 24)
+        .padding(.trailing, isEvent ? 12 : 24)
         .frame(height: 54)
         .uiSmokeControl(id: isEvent ? "desktop.detail.header" : "desktop.record.detail.header")
     }

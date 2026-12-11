@@ -53,6 +53,7 @@ different boundaries; apparent duplication is not enough reason to delete either
 | Single-subtask transfer captures | `./verify.sh subtask-transfer-capture <marked-output-directory>` | The same focused scenario plus native Light/Dark/Increase Contrast images, manifest and retained tested app |
 | Event copying | `./verify.sh event-copy` | Focused isolated mini/desktop copy actions, native date focus, Save/Cancel, editor ownership and independent files |
 | Event-copy captures | `./verify.sh event-copy-capture <marked-output-directory>` | The focused copy scenario plus native Light/Dark/Increase Contrast images, manifest and retained tested app |
+| Event PDF controls | `./verify.sh event-pdf-capture <marked-output-directory>` | Offscreen production desktop and mini-panel layouts in both appearances with isolated events and executable provenance |
 | Undated records | `./verify.sh records` | Focused native record creation, scoped search, checklist, editing, and dated-event navigation using an isolated profile |
 | Record captures | `./verify.sh records-capture <marked-output-directory>` | The same focused scenario with native window and mini-panel captures, executable manifest and retained app |
 | Money journal | `./verify.sh money` | Isolated native balance setup and adjustment, read-only daily history, operation editor, handoff, annual drill-down and report sheet |
@@ -437,7 +438,7 @@ Deletion ownership is checked through the Core/repository cleanup boundary.
 
 `event-copy` and `event-copy-capture` mount the production mini root and desktop root on one isolated
 Store with a controlled civil clock. The mini fixture is a key-capable 390 × 600 NSPanel. The scenario
-checks ordinary and favorite copy targets against the neighboring 28-point pencil, actual native
+checks ordinary and favorite action-menu targets against the neighboring 28-point pencil, actual native
 NSDatePicker first-responder ownership, source-date defaults, retained hide/show, cross-surface
 editing exclusion, zero-write/file Cancel, native desktop sheet/date change and Save with independent
 PDF bytes and new identities. Far-future and retained-past source dates have separate observations.
@@ -447,7 +448,24 @@ Registry activation invokes production actions in process. Native date changes a
 NSDatePicker target/action. These checks establish the controlled native workflow and settled renders.
 Physical status-item interaction, Spaces, VoiceOver speech and perceived transition smoothness require
 their corresponding external or manual evidence. The copy action uses the existing symbol-action
-family, editor form and single editing reservation.
+family on desktop, with the same editor form and single editing reservation from the mini menu.
+
+### Event PDF export
+
+`EventPDFChecks.swift` reads exported files through PDFKit and verifies the event snapshot,
+the localized date, long wrapped Cyrillic text, both checkbox states, displayed checklist order,
+pagination, tab and continuation placement, and a write failure followed by a successful retry.
+The background capture route renders actual desktop and mini-panel controls without ordering
+either fixture window, checks the neighboring action frames and writes a synthetic example PDF.
+
+The native menu, chooser targeting and cancellation are covered by
+`./run-xcui-tests.sh -only-testing:CountdownManagerXCUITests/CountdownManagerXCUITests/testEventPDFNativeMenuAndSave`.
+For native interaction acceptance, open the desktop export from the selected event and the
+mini-panel export from an ordinary card and from the favorite card. Confirm that each chooser
+belongs to the invoking surface, Cancel returns to the same event without a file, and saving to
+an isolated folder produces the named event. Verify that Duplicate from the same mini menu
+still opens that card's draft. Offscreen layouts and direct in-process action calls cannot verify
+opening the native menu, selecting its items, or restoring key-window focus.
 
 ### Retained past events
 

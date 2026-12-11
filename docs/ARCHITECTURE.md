@@ -722,6 +722,15 @@ retry. Success makes the independent copies durable before releasing attempt pin
 uses its ordinary draft cleanup. JSON and file bytes retain their existing ordered persistence and
 crash-cleanup guarantees. Persisted records keep the existing event schema.
 
+### Event PDF export
+
+The desktop details action and mini-panel event menu call `Store.saveEventPDF` with the saved
+event's identity. Store captures the localized document values once and attaches a native
+`NSSavePanel` to the source window. A single reservation spans the chooser and write.
+`EventPDF` uses Core Text for wrapped, selectable text and pagination. The file writer renders
+and writes the chosen destination atomically outside the main actor. The event repository
+does not participate in export.
+
 ## Money journal
 
 `CountdownCore/MoneyLedger.swift` owns operation validation, integer minor units, civil-date

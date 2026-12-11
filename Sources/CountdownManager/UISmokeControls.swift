@@ -228,7 +228,8 @@ private struct UISmokeControlModifier: ViewModifier {
     private var effectiveID: String { scope + id }
 
     private var usesNativeRegistration: Bool {
-        drop != nil || id.hasPrefix("event.primary.") || id.hasPrefix("event.edit.") || id.hasPrefix("event.copy.")
+        drop != nil || id.hasPrefix("event.primary.") || id.hasPrefix("event.edit.") || id.hasPrefix("event.actions.")
+            || id.hasPrefix("event.copy.") || id.hasPrefix("event.exportPDF.")
             || id.hasPrefix("subtask.transfer.")
             || id.hasPrefix("desktop.event.")
             || id.hasPrefix("editor.links") || id.hasPrefix("desktop.links.") || id.hasPrefix("panel.links.")
@@ -243,10 +244,11 @@ private struct UISmokeControlModifier: ViewModifier {
         case "desktop.overview.header", "desktop.overview.date", "desktop.weather.overview", "desktop.browser",
              "desktop.record.browser", "editor.scroll",
              "desktop.detail.identity", "desktop.detail.note", "desktop.detail.checklist",
-             "desktop.detail.header", "desktop.detail.copy", "desktop.detail.edit", "desktop.detail.delete": return true
+             "desktop.detail.header", "desktop.detail.copy", "desktop.detail.edit", "desktop.detail.delete",
+             "desktop.detail.exportPDF": return true
         default:
             // Custom Layout placement can leave geometry preferences stale after a retained card resizes.
-            return ["event.copy.", "event.edit.", "event.primary.", "desktop.card.", "desktop.favorite.identity.", "desktop.favorite.metadata.",
+            return ["event.actions.", "event.edit.", "event.primary.", "desktop.card.", "desktop.favorite.identity.", "desktop.favorite.metadata.",
                     "desktop.event.", "desktop.month.", "desktop.week.", "desktop.favorite.", "desktop.presentation.",
                     "desktop.summary.", "desktop.collection.remaining.",
                     "desktop.date.browser.", "desktop.weather.browser.", "desktop.attachments.indicator.", "desktop.links.indicator.",

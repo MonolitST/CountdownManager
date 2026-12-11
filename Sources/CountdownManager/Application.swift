@@ -176,7 +176,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var languageSubscription: AnyCancellable?
     private var subscription: AnyCancellable?
     private var timerCompletionSubscription: AnyCancellable?
-    private var moneyTerminationSubscription: AnyCancellable?
+    private var writeTerminationSubscription: AnyCancellable?
     private var weatherSubscription: AnyCancellable?
     private var weatherEnvironmentSubscriptions = Set<AnyCancellable>()
     private lazy var timerCompletionAlert = TimerCompletionAlertPresenter(
@@ -265,6 +265,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         ) { [weak self] in
             guard let self else { return AppText.string("app.lifecycle.terminating") }
             if self.store.isExportingDiagnostics { return AppText.string("app.lifecycle.waitForDiagnostics") }
+            if self.store.isExportingEventPDF { return AppText.string("app.lifecycle.waitForEventPDF") }
             let timerIsRunning: Bool
             if case .running = self.timer.phase { timerIsRunning = true } else { timerIsRunning = false }
             return updateRestartBlockReason(
@@ -1077,13 +1078,22 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
             DiagnosticLog.shared.record("updates.termination cancelled-active-work")
             return .terminateCancel
         }
-        guard let money = store?.money, money.isSaving else { return .terminateNow }
-        if moneyTerminationSubscription == nil {
-            moneyTerminationSubscription = money.$isSaving.filter { !$0 }.prefix(1)
+        guard let store, store.money.isSaving || store.isExportingEventPDF else { return .terminateNow }
+        if writeTerminationSubscription == nil {
+            writeTerminationSubscription = store.money.$isSaving.combineLatest(store.$eventPDFExportPhase)
+                .scan((money: false, pdf: false, busy: true, failed: false)) { observed, current in
+                    let (moneySaving, pdfPhase) = current
+                    let moneyParticipated = observed.money || moneySaving
+                    let pdfParticipated = observed.pdf || pdfPhase.isActive
+                    let moneyFailed = moneyParticipated && !moneySaving && store.money.error != nil
+                    let pdfFailed = pdfParticipated && pdfPhase == .failed
+                    return (moneyParticipated, pdfParticipated, moneySaving || pdfPhase.isActive, moneyFailed || pdfFailed)
+                }
+                .first(where: { !$0.busy || $0.failed })
                 .receive(on: RunLoop.main)
-                .sink { [weak self, weak sender] _ in
-                    self?.moneyTerminationSubscription = nil
-                    if money.error == nil { sender?.terminate(nil) }
+                .sink { [weak self, weak sender] result in
+                    self?.writeTerminationSubscription = nil
+                    if !result.failed { sender?.terminate(nil) }
                 }
         }
         // Keep the main run loop available to the write and retry Quit after it settles.

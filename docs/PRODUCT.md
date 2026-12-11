@@ -284,10 +284,10 @@ disabled forecasts must not shift surrounding content for otherwise unchanged ev
 window geometry.
 This layout rule and checklist animation apply only to the desktop, not the mini-panel.
 
-The desktop details header has four equal icon-only controls in order — favorite, a simple pencil
-for direct editing, `doc.on.doc` for `Создать копию…`, and trash for direct event deletion. There is no persistent editing caption or
-overflow menu; accessible names and hover help identify the actions. An unselected outline star
-uses the same neutral primary ink as pencil, copy and trash. Only the selected filled star uses accent
+The desktop details header has equal icon-only controls in order — favorite, a simple pencil
+for direct editing, `doc.on.doc` for `Создать копию…`, `arrow.down.doc` for `Сохранить в PDF…`,
+and trash for direct event deletion. Accessible names and hover help identify the actions.
+An unselected outline star uses the same neutral primary ink as the other actions. Only the selected filled star uses accent
 color. This state-based color rule is desktop-only. Trash opens an
 inline confirmation naming the target event and warning that deletion cannot be undone. Only
 explicit confirmation deletes it; choosing Keep It, pressing Escape while the confirmation owns
@@ -723,9 +723,9 @@ Editing does not change durable event data until the user explicitly saves.
 ### Copying an event
 
 `Создать копию…` opens a prepared new-event draft from an available saved event, including a
-retained past event. The action is the native `doc.on.doc` symbol beside the pencil on both
-featured and ordinary mini-panel cards. Desktop details place it between pencil and trash.
-Hover help and accessibility identify the action. It opens the shared editor directly.
+retained past event. Featured and ordinary mini-panel cards offer it as the second item of
+the ellipsis menu beside the pencil. Desktop details show the `doc.on.doc` button beside the pencil.
+The action opens the shared editor directly.
 
 The editor is titled `Копия события`. Its initial date is the source date when that date is today
 or later. A copy of 15 September 2044 initially keeps 15 September 2044. A retained past source
@@ -760,6 +760,19 @@ An inherited file collection above the configured limit is copied completely or 
 contain only inherited references. Adding new files follows the ordinary remaining-capacity rule.
 Copying shares the existing single cross-surface editor reservation, explicit Save/Cancel, mini-panel
 hide/show continuity and desktop native-sheet protections.
+
+### Saving an event as a PDF
+
+`Сохранить в PDF…` is the first item of the mini-panel card's ellipsis menu and a direct
+button in desktop event details. It exports the saved event associated with the control, including
+a retained past event. The native Save dialog lets the user choose a location and edit the
+suggested name, which starts with the event date and title.
+
+The PDF contains the displayed title, full calendar date, optional note and complete checklist.
+The checklist follows the displayed order, with incomplete tasks before completed ones and a
+visible checkbox for each. The single-column format wraps text and continues onto additional
+pages as needed. Its content is a snapshot from when the command was opened. Cancel creates no
+file. A failed write is reported and the user can retry. Export does not change saved event data.
 
 ### Automatic event titles
 

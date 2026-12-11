@@ -2,6 +2,7 @@
 
 "app.lifecycle.terminating" = "Countdown Manager is quitting.";
 "app.lifecycle.waitForDiagnostics" = "Wait for diagnostics to finish saving.";
+"app.lifecycle.waitForEventPDF" = "Finish saving the event PDF before installing the update.";
 "app.loadingEvents" = "Loading events…";
 "app.menu.autoCheckUpdates" = "Automatically Check for Updates";
 "app.menu.checkForUpdates" = "Check for Updates…";
@@ -294,8 +295,12 @@
 "note.optional" = "Note · optional";
 "note.prompt" = "A few words about the event";
 
-"panel.copyNamed" = "Duplicate event: %1$@";
+"event.pdf.save" = "Save as PDF…";
+"event.pdf.saveFailed" = "Couldn’t save the event as a PDF. Try another location or check available disk space.";
+
 "panel.editNamed" = "Edit event: %1$@";
+"panel.eventActions" = "More Event Actions";
+"panel.eventActionsNamed" = "More actions for %1$@";
 "panel.favorite" = "Make Favorite";
 "panel.favoriteNamed" = "Make favorite: %1$@";
 "panel.keepAwakeOff" = "Keep Awake is off";
@@ -461,12 +466,10 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyMosaicHeading" = "Expenses and income in one map";
-"whatsNew.moneyMosaicText" = "Expenses and income share one mosaic in Money. Compare tile areas within each color.";
-"whatsNew.moneyMosaicDatesHeading" = "Dates in order";
-"whatsNew.moneyMosaicDatesText" = "Read dates down each column, then move right. Click either color of a day or month to open it.";
-"whatsNew.moneySmallAmountsHeading" = "Exact values for narrow dates";
-"whatsNew.moneySmallAmountsText" = "Open Smaller amounts to read exact values that do not fit on the map. Hover over a date or its row to highlight the matching amounts.";
+"whatsNew.eventPDFHeading" = "Save an event as a PDF";
+"whatsNew.eventPDFText" = "Use the document with a down arrow in event details to choose a file name and folder. The PDF includes the date, note and complete checklist with checkmarks.";
+"whatsNew.eventActionsHeading" = "Event actions in the mini panel";
+"whatsNew.eventActionsText" = "Open the three dots on a card to save that event as a PDF or create a copy.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

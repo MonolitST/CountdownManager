@@ -27,6 +27,7 @@ enum UIChecks {
         testMoneyChartScale()
         try testMoneyOperationSearch()
         try testMoneyMonthlyReport(in: directory.appendingPathComponent("money-report"))
+        try await testEventPDF(in: directory.appendingPathComponent("event-pdf"))
         try await testMoneyStorePersistenceAndRecovery(in: directory.appendingPathComponent("money-store"))
         try await testSubtaskReorderPersistence(in: directory.appendingPathComponent("subtask-reorder"))
         let today = Day(Date())

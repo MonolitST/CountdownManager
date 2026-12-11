@@ -466,6 +466,8 @@ package final class Store: ObservableObject {
     @Published package private(set) var isLoading = true
     @Published package private(set) var isLoadingRecords = true
     @Published package private(set) var isExportingDiagnostics = false
+    @Published private(set) var eventPDFExportPhase: EventPDFExportPhase = .idle
+    var isExportingEventPDF: Bool { eventPDFExportPhase.isActive }
     @Published package var error: String?
     @Published package private(set) var loginStatus: SMAppService.Status
     package let loginItemManagementIsAvailable: Bool
@@ -1125,6 +1127,46 @@ package final class Store: ObservableObject {
             } catch {
                 recordDiagnostic("diagnostics.open-folder failure \(DiagnosticPrivacy.errorFields(error))")
                 self.error = AppText.string("store.diagnosticsOpenFailed", String((error as NSError).code))
+            }
+        }
+    }
+
+    func saveEventPDF(_ id: UUID, from source: EventPDFSource) {
+        guard !isExportingEventPDF, !hasPendingPersistence,
+              let event = active.first(where: { $0.id == id }) else { return }
+        guard let host = NSApp.windows.first(where: { $0.identifier?.rawValue == source.rawValue && $0.isVisible }),
+              host.attachedSheet == nil else { return }
+        let pdf = EventPDF(event: event)
+        let panel = NSSavePanel()
+        panel.appearanceSource = host
+        panel.allowedContentTypes = [.pdf]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = pdf.filename
+        eventPDFExportPhase = .choosingDestination
+
+        panel.beginSheetModal(for: host) { [weak self] response in
+            panel.orderOut(nil)
+            guard let self else { return }
+            guard response == .OK, let destination = panel.url else {
+                if response == .cancel {
+                    self.eventPDFExportPhase = .idle
+                } else {
+                    self.error = AppText.string("event.pdf.saveFailed")
+                    self.eventPDFExportPhase = .failed
+                }
+                return
+            }
+            self.eventPDFExportPhase = .writing
+            Task {
+                do {
+                    try await EventPDFFileWriter().write(pdf, to: destination)
+                    if self.error == AppText.string("event.pdf.saveFailed") { self.error = nil }
+                    self.eventPDFExportPhase = .idle
+                } catch {
+                    self.recordDiagnostic("events.export-pdf failure \(DiagnosticPrivacy.errorFields(error))")
+                    self.error = AppText.string("event.pdf.saveFailed")
+                    self.eventPDFExportPhase = .failed
+                }
             }
         }
     }

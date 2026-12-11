@@ -2,6 +2,7 @@
 
 "app.lifecycle.terminating" = "Приложение завершает работу.";
 "app.lifecycle.waitForDiagnostics" = "Дождитесь сохранения диагностики.";
+"app.lifecycle.waitForEventPDF" = "Завершите сохранение события в PDF перед установкой обновления.";
 "app.loadingEvents" = "Загружаем события…";
 "app.menu.autoCheckUpdates" = "Проверять обновления автоматически";
 "app.menu.checkForUpdates" = "Проверить обновления…";
@@ -294,8 +295,12 @@
 "note.optional" = "Заметка · необязательно";
 "note.prompt" = "Пара слов о событии";
 
-"panel.copyNamed" = "Создать копию события: %1$@";
+"event.pdf.save" = "Сохранить в PDF…";
+"event.pdf.saveFailed" = "Не удалось сохранить событие в PDF. Выберите другую папку или проверьте свободное место.";
+
 "panel.editNamed" = "Редактировать событие: %1$@";
+"panel.eventActions" = "Дополнительные действия события";
+"panel.eventActionsNamed" = "Дополнительные действия: %1$@";
 "panel.favorite" = "Сделать основным событием";
 "panel.favoriteNamed" = "Сделать основным событием: %1$@";
 "panel.keepAwakeOff" = "Не спать выключено";
@@ -461,12 +466,10 @@
 "week.planned" = "Будет создан";
 "week.remaining" = "До конца недели";
 
-"whatsNew.moneyMosaicHeading" = "Расходы и поступления на одной карте";
-"whatsNew.moneyMosaicText" = "В «Деньгах» расходы и поступления видны в общей мозаике. Сравнивайте площади плиток внутри каждого цвета.";
-"whatsNew.moneyMosaicDatesHeading" = "Даты по порядку";
-"whatsNew.moneyMosaicDatesText" = "Читайте даты сверху вниз, затем переходите к следующей колонке справа. Нажмите на любой цвет, чтобы открыть день или месяц.";
-"whatsNew.moneySmallAmountsHeading" = "Точные суммы для узких плиток";
-"whatsNew.moneySmallAmountsText" = "В «Мелких суммах» видны значения, которым не хватило места. Наведение на дату или строку выделяет связанные суммы.";
+"whatsNew.eventPDFHeading" = "Сохранение события в PDF";
+"whatsNew.eventPDFText" = "Нажмите документ со стрелкой вниз в деталях события, чтобы выбрать имя файла и папку. PDF содержит дату, заметку и полный список подзадач с галочками.";
+"whatsNew.eventActionsHeading" = "Действия события в мини-панели";
+"whatsNew.eventActionsText" = "Откройте три точки на карточке, чтобы сохранить это событие в PDF или создать его копию.";
 "whatsNew.title" = "Что нового";
 
 "app.name" = "Countdown Manager";

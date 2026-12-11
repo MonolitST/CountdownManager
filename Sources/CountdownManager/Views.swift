@@ -938,13 +938,44 @@ struct ManagerView: View {
                 accessibilityLabel: AppText.string("panel.editNamed", item.displayTitle), action: { edit(item.id) })
             .accessibilityIdentifier("event.edit.\(item.id.uuidString)")
             .uiSmokeControl(id: "event.edit.\(item.id.uuidString)", action: { edit(item.id) })
-            AuroraSymbolAction(symbolName: "doc.on.doc", surface: .mini, tone: .secondary,
-                accessibilityLabel: AppText.string("panel.copyNamed", item.displayTitle), action: { copyEvent(item.id) })
-            .help(AppText.string("event.copy"))
-            .accessibilityIdentifier("event.copy.\(item.id.uuidString)")
-            .uiSmokeControl(id: "event.copy.\(item.id.uuidString)", action: { copyEvent(item.id) })
+            eventActionsMenu(item)
         }
         .fixedSize()
+    }
+
+    private func eventActionsMenu(_ item: Countdown) -> some View {
+        let menuName = AppText.string("panel.eventActionsNamed", item.displayTitle)
+        let export = { store.saveEventPDF(item.id, from: .panel) }
+        let copy = { copyEvent(item.id) }
+        let unavailable = editorSession.hasActiveEditor || !store.eventCreationIsAvailable || store.hasPendingPersistence
+        return Menu {
+            Button(action: export) {
+                Label(AppText.string("event.pdf.save"), systemImage: EventPDF.symbol)
+            }
+            .accessibilityIdentifier("event.exportPDF.\(item.id.uuidString)")
+            .disabled(store.isExportingEventPDF)
+            Button(action: copy) {
+                Label(AppText.string("event.copy"), systemImage: "doc.on.doc")
+            }
+            .accessibilityIdentifier("event.copy.\(item.id.uuidString)")
+        } label: {
+            Label(menuName, systemImage: "ellipsis")
+                .labelStyle(.iconOnly)
+                .foregroundStyle(palette.secondaryInk(for: colorScheme))
+                .frame(width: 28, height: 28)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(width: 28, height: 28)
+        .help(AppText.string("panel.eventActions"))
+        .accessibilityLabel(menuName)
+        .accessibilityIdentifier("event.actions.\(item.id.uuidString)")
+        .uiSmokeControl(id: "event.actions.\(item.id.uuidString)")
+        .uiSmokeControl(id: "event.copy.\(item.id.uuidString)", action: copy)
+        .uiSmokeControl(id: "event.exportPDF.\(item.id.uuidString)", action: export)
+        .disabled(unavailable)
     }
 
     private func togglePrimary(_ id: UUID) {

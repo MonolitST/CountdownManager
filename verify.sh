@@ -8,7 +8,7 @@ capture_output_dir=""
 help_start=help
 case "$mode" in
     fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey|money|onboarding) ;;
-    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|attachment-reader-capture|week-capture|event-copy-capture|subtask-transfer-capture|editor-stability-capture|deletion-capture|localization-capture|records-capture|records-monkey-capture|money-capture|onboarding-capture|onboarding-help-capture)
+    capture|weather-capture|empty-state-capture|compact-capture|completed-subtasks-capture|menu-identity-capture|automatic-title-capture|desktop-capture|attachments-capture|attachment-reader-capture|week-capture|event-copy-capture|event-pdf-capture|subtask-transfer-capture|editor-stability-capture|deletion-capture|localization-capture|records-capture|records-monkey-capture|money-capture|onboarding-capture|onboarding-help-capture)
         if [[ "$mode" == onboarding-help-capture && $# -eq 3 && "$3" == --offscreen ]]; then
             help_start=help-layout
         elif [[ $# -ne 2 ]]; then
@@ -22,7 +22,7 @@ case "$mode" in
         fi
         ;;
     *)
-        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey|money|onboarding|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|attachment-reader-capture <directory>|week-capture <directory>|event-copy-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|deletion-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>|money-capture <directory>|onboarding-capture <directory>|onboarding-help-capture <directory> [--offscreen]]" >&2
+        echo "Usage: ./verify.sh [fast|ui|full|weather|empty-state|editor|desktop|attachments|week|event-copy|subtask-transfer|editor-stability|deletion|records|records-monkey|money|onboarding|capture <directory>|weather-capture <directory>|empty-state-capture <directory>|compact-capture <directory>|completed-subtasks-capture <directory>|menu-identity-capture <directory>|automatic-title-capture <directory>|desktop-capture <directory>|attachments-capture <directory>|attachment-reader-capture <directory>|week-capture <directory>|event-copy-capture <directory>|event-pdf-capture <directory>|subtask-transfer-capture <directory>|editor-stability-capture <directory>|deletion-capture <directory>|localization-capture <directory>|records-capture <directory>|records-monkey-capture <directory>|money-capture <directory>|onboarding-capture <directory>|onboarding-help-capture <directory> [--offscreen]]" >&2
         exit 64
         ;;
 esac
@@ -111,8 +111,8 @@ run_smoke() {
     if [[ "$launch_argument" == "--ui-smoke-attachment-preview" ]]; then
         launch_arguments=(--ui-smoke-desktop --ui-smoke-attachment-preview)
     fi
-    if [[ "$launch_argument" == "--ui-smoke-attachment-reader-capture" ]]; then
-        launch_arguments=(--ui-smoke-desktop --ui-smoke-attachment-reader-capture)
+    if [[ "$launch_argument" == "--ui-smoke-attachment-reader-capture" || "$launch_argument" == "--ui-smoke-event-pdf-capture" ]]; then
+        launch_arguments=(--ui-smoke-desktop "$launch_argument")
         open_options+=(-g)
         timeout_seconds=70
     fi
@@ -418,6 +418,16 @@ case "$mode" in
             copy_focused_desktop_evidence subtask-transfer captures subtask-transfer-smoke
         fi
         echo "PASS: focused native single-subtask transfer in desktop and mini-panel"
+        ;;
+    event-pdf-capture)
+        build_ui_app
+        echo "Verification: background event PDF controls"
+        if ! run_smoke event-pdf-smoke --ui-smoke-event-pdf-capture; then
+            copy_focused_desktop_evidence event-pdf failed event-pdf-smoke
+            exit 1
+        fi
+        test -s "$verify_root/event-pdf-smoke/Captures/manifest.json"
+        copy_focused_desktop_evidence event-pdf captures event-pdf-smoke
         ;;
     event-copy|event-copy-capture)
         build_ui_app

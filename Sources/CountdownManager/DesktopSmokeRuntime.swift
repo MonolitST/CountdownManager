@@ -214,6 +214,8 @@ final class DesktopSmokeRuntime {
                     try await verifyDeletionConfirmations()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-event-copy") {
                     try await verifyEventCopy()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-event-pdf-capture") {
+                    try await captureOffscreenEventPDF()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-week-creation") {
                     try await verifyWeekCreation()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-editor-stability") {
@@ -4311,14 +4313,14 @@ final class DesktopSmokeRuntime {
         try await wait("copy mini key") { mini.isKeyWindow }
         for event in [favorite, ordinary] {
             try await wait("native copy sibling frames") {
-                self.controls.frame(miniScope + "event.copy.\(event.id)") != nil
+                self.controls.frame(miniScope + "event.actions.\(event.id)") != nil
                     && self.controls.frame(miniScope + "event.edit.\(event.id)") != nil
             }
-            let copyFrame = try value(controls.frame(miniScope + "event.copy.\(event.id)"), "mini copy frame")
+            let copyFrame = try value(controls.frame(miniScope + "event.actions.\(event.id)"), "mini action menu frame")
             let editFrame = try value(controls.frame(miniScope + "event.edit.\(event.id)"), "mini edit frame")
             try require(abs(copyFrame.width - 28) < 1 && abs(copyFrame.height - 28) < 1
                         && abs(editFrame.height - copyFrame.height) < 1 && !copyFrame.intersects(editFrame),
-                        "copy must reuse the mini 28pt action group without overlap")
+                        "the menu must fit the mini 28pt action group without overlap")
         }
         try await captureWindowThemes("event-copy-mini-list", window: mini)
         try await press(miniScope + "event.copy.\(ordinary.id)")
@@ -5846,6 +5848,62 @@ final class DesktopSmokeRuntime {
         }
         try await verifyAttachmentThumbnails()
         try await verifyQuickPreviewWorkflow()
+    }
+
+    private func captureOffscreenEventPDF() async throws {
+        try await wait("isolated event PDF store loaded") { !self.store.isLoading }
+        try require(store.active.isEmpty && desktopWindow() == nil && !NSApp.isActive,
+                    "event PDF captures require an empty inactive fixture")
+        let checklist = try [
+            Subtask(text: "Проверить время отправления"),
+            Subtask(text: "Взять документы и зарядное устройство"),
+            Subtask(text: "Купить билеты", isCompleted: true)
+        ]
+        let favorite = Countdown(title: "Поездка на выходные", note: "Встречаемся у главного входа.",
+                                 date: store.today, emoji: "", subtasks: checklist)
+        let ordinary = Countdown(title: "Подготовить материалы к понедельнику и разослать участникам",
+                                 date: Day(store.tomorrow), emoji: "")
+        let favoriteSaved = await store.save(favorite, primary: true)
+        let ordinarySaved = await store.save(ordinary, primary: false)
+        try require(favoriteSaved && ordinarySaved, "could not seed event PDF fixtures")
+
+        let updates = ApplicationUpdates(info: [:], enabled: false) { nil }
+        let controller = DesktopWindowController(rootView: DesktopRootView(
+            store: store, updates: updates, editorSession: editorSession,
+            keepAwake: keepAwake, weather: weather, accessibilitySettings: accessibilitySettings,
+            visualEnvironment: visualEnvironment, appPreferences: appPreferences, showPanel: {}, switchToPanel: { _ in },
+            diagnosticsContext: { makeDiagnosticExportContext(timer: self.timer, updates: updates, weather: self.weather) }
+        ), editorSession: editorSession)
+        let desktop = try value(controller.window, "event PDF desktop")
+        if desktop.contentMinSize.width > 0 { desktop.setContentSize(desktop.contentMinSize) }
+        let mini = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 390, height: 600),
+                           styleMask: [.borderless], backing: .buffered, defer: false)
+        mini.isReleasedWhenClosed = false
+        mini.contentViewController = NSHostingController(rootView: CountdownManagerRootView(
+            timer: timer, store: store, updates: updates, editorSession: editorSession, keepAwake: keepAwake, weather: weather,
+            accessibilitySettings: accessibilitySettings, visualEnvironment: visualEnvironment, appPreferences: appPreferences
+        ).uiSmokeControlScope("event-pdf-mini."))
+        defer { mini.close(); controller.close() }
+        captureFixture = ["scenario": "event-pdf", "data": "synthetic",
+                          "interaction": "layout only; neither fixture was ordered or activated"]
+        try await captureWindowThemes("event-pdf-desktop", window: desktop)
+        try await captureWindowThemes("event-pdf-mini", window: mini)
+        let export = try value(controls.frame("desktop.detail.exportPDF"), "desktop PDF button")
+        let copy = try value(controls.frame("desktop.detail.copy"), "desktop copy button")
+        let trash = try value(controls.frame("desktop.detail.delete"), "desktop trash button")
+        try require(abs(export.width - 28) < 1 && abs(export.height - 28) < 1
+                    && copy.maxX <= export.minX && export.maxX <= trash.minX,
+                    "the PDF button must fit between copy and trash")
+        for event in [favorite, ordinary] {
+            let menu = try value(controls.frame("event-pdf-mini.event.actions.\(event.id)"), "mini event actions")
+            let edit = try value(controls.frame("event-pdf-mini.event.edit.\(event.id)"), "mini edit button")
+            try require(abs(menu.width - 28) < 1 && abs(menu.height - 28) < 1 && edit.maxX <= menu.minX,
+                        "the mini event menu must fit its existing 28-point slot")
+        }
+        let sample = configuration.homeURL.appendingPathComponent("Captures/event-pdf-example.pdf")
+        try await EventPDFFileWriter().write(EventPDF(event: favorite), to: sample)
+        try require(!NSApp.isActive && !desktop.isVisible && !mini.isVisible, "event PDF captures activated the app")
+        passed.append("desktop and mini-panel event PDF controls captured offscreen in both appearances")
     }
 
     private func captureOffscreenAttachmentReader() async throws {
