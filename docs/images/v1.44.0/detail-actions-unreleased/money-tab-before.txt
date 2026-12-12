@@ -1,0 +1,5 @@
+macOS 27.2.1 / arm64
+Previous Xcode preview linked with SDK 27.2 placed keyboard focus on the operation trash button. The public bundle linked with 13.0 passed this same case.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneySearchBackTabSkipsOperationTrash]' started.
+XCUITests/CountdownManagerXCUITests.swift:3274: error: -[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneySearchBackTabSkipsOperationTrash] : XCTAssertTrue failed - Shift-Tab reached ["                    Button, <AX>, {{1350.0, 503.5}, {28.0, 28.0}}, identifier: \'desktop.money.delete.74000000-0000-0000-0000-000000000001\', label: \'Удалить Tab fixture, -125 ₽\', Keyboard Focused"]
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneySearchBackTabSkipsOperationTrash]' failed (9.797 seconds).

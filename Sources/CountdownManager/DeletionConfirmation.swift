@@ -3,7 +3,7 @@ import CountdownCore
 import SwiftUI
 
 enum DeletionConfirmationFocus: Hashable {
-    case trigger, cancel, save
+    case trigger, desktopTrigger, cancel, save
 
     @MainActor static var keyboardEventIsCurrent: Bool { NSApp.currentEvent?.type == .keyDown }
 }
@@ -14,7 +14,7 @@ extension View {
                                    equals target: DeletionConfirmationFocus, showsEffect: Binding<Bool>,
                                    activate: @escaping () -> Void) -> some View {
         if #available(macOS 14.0, *) {
-            focusable(interactions: [.activate, .edit])
+            focusable(interactions: target == .desktopTrigger ? .activate : [.activate, .edit])
                 .focused(focus, equals: target)
                 .focusEffectDisabled(!showsEffect.wrappedValue)
                 .onChange(of: focus.wrappedValue == target) { focused in

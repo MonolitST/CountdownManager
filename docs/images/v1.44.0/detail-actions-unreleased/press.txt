@@ -1,0 +1,18 @@
+Release / macOS 27.2.1 / arm64 / SHA-256 b7aad13ace1962f072a14c904149d8b6feec219ae582e1a7c1edd473120fe6ee
+DesktopSmoke
+✓ desktop.favorite reduced=false scale=0.9600000000000039 pixelChange=0.07754803123409239
+✓ desktop.detail.edit reduced=false scale=0.9600000000000039 pixelChange=0.10754177863235234
+✓ desktop.detail.copy reduced=false scale=0.9600000000000039 pixelChange=0.35525179232315335
+✓ desktop.detail.exportPDF reduced=false scale=0.9600000000000039 pixelChange=0.3955946557886234
+✓ desktop.detail.delete reduced=false scale=0.9600000000000039 pixelChange=0.302448486683601
+✓ desktop.favorite reduced=true scale=1.0 pixelChange=0.23114973595537677
+✓ desktop.detail.edit reduced=true scale=1.0 pixelChange=0.23648132051322368
+✓ desktop.detail.copy reduced=true scale=1.0 pixelChange=0.23504756648918748
+✓ desktop.detail.exportPDF reduced=true scale=1.0 pixelChange=0.23563096673474201
+✓ desktop.detail.delete reduced=true scale=1.0 pixelChange=0.2333074862081514
+✓ desktop.record.detail.edit reduced=false scale=0.9600000000000039 pixelChange=0.10754177863235234
+✓ desktop.record.detail.delete reduced=false scale=0.9600000000000039 pixelChange=0.302448486683601
+✓ desktop.record.detail.edit reduced=true scale=1.0 pixelChange=0.23648132051322368
+✓ desktop.record.detail.delete reduced=true scale=1.0 pixelChange=0.2333074862081514
+✓ verifyDetailPressFeedback: seven header actions, held and cancelled, normal and reduced motion
+PASS: 15/15

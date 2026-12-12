@@ -452,6 +452,15 @@ family on desktop, with the same editor form and single editing reservation from
 
 ### Event PDF export
 
+For press feedback, launch the isolated build with `--ui-smoke-desktop --ui-smoke-detail-press`
+and a fresh marked smoke home. `verifyDetailPressFeedback` posts native mouse-down near the
+inside edge of all five event and both record header actions in the minimum window.
+It measures the transformed label dimensions and compares the glyph pixels separately from
+the fixed hit target and neighboring frames. With Reduce Motion it checks dimming at the original size.
+Dragging off and releasing must restore the glyph, keep editors and confirmations closed and
+preserve both data files. The raster measurement allows for antialiasing and font hinting.
+It checks visible feedback, not frame-by-frame animation timing.
+
 `EventPDFChecks.swift` reads exported files through PDFKit and verifies the event snapshot,
 the localized date, long wrapped Cyrillic text, both checkbox states, displayed checklist order,
 pagination, tab and continuation placement, and a write failure followed by a successful retry.
@@ -460,6 +469,10 @@ either fixture window, checks the neighboring action frames and writes a synthet
 
 The native menu, chooser targeting and cancellation are covered by
 `./run-xcui-tests.sh -only-testing:CountdownManagerXCUITests/CountdownManagerXCUITests/testEventPDFNativeMenuAndSave`.
+Use `testMiniEventActionMenuUsesFullSlot` in the same XCUITest target to check all four corners,
+the center and a point just outside the square menu slot on ordinary and favorite cards.
+The test derives click coordinates from the neighboring pencil, independently of the menu's AX frame,
+and verifies that the pencil still opens the editor. Geometry-only captures cannot verify this hit area.
 For native interaction acceptance, open the desktop export from the selected event and the
 mini-panel export from an ordinary card and from the favorite card. Confirm that each chooser
 belongs to the invoking surface, Cancel returns to the same event without a file, and saving to
@@ -787,6 +800,10 @@ modifiers, input or window lifecycle can affect surrounding controls. Write the 
 state before the first interaction and after the relevant transition in the task notes. Include
 selection, focus, enabled state, layout and hit targets only where the change can affect them.
 For shared behavior, include each affected surface or identify the source that excludes it.
+For a changed hit target, record the intended shape and the size for that kind of control and
+surface. Use real pointer input at the center, at representative edges inside the intended shape,
+and just outside it when that boundary matters. Derive the test points from the intended layout,
+independently of the control's hit region or accessibility frame.
 
 Exercise the relevant entry and transition on the current isolated build. Inspect the full window
 before the first action and after the transition, including the surrounding controls identified
@@ -1539,8 +1556,15 @@ The focused `deletion-capture` route exercises both saved-item details and both 
 with synthetic data. It checks rejection of early pointer input and stale actions, Escape key
 sequences with autorepeat and explicit deletion. AppKit render samples show the local reveal;
 their observation times do not measure compositor animation timing. The focused XCUITest cases
-check native accessibility in the closed and settled open states, plus keyboard activation of
-the cancel action and return to its origin.
+check native accessibility in the closed and settled open states and keyboard cancellation.
+`testDesktopSearchTabSkipsDetailTrash` starts with an isolated event and record and sends
+Tab and Shift-Tab from the search field with all-controls navigation off.
+`testDesktopDeletionConfirmKeyboardFocusAndEscape` checks safe focus, Space and Escape on
+both detail headers. Return to the trash button applies when macOS includes buttons in its
+keyboard loop. Run these cases under the user's current settings.
+`testDesktopRecordEditorTabFromTitleToDescription` checks the native transition between fields.
+`testMoneySearchBackTabSkipsOperationTrash` checks backward navigation from Money search, then
+opens and cancels operation deletion on each surface while preserving the original journal.
 
 Favorite-action palette checks inspect rendered icon regions for selected/unselected events in
 Dark and Light captures. The filled star must contain accent pixels, while the outline star,

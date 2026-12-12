@@ -1,0 +1,4 @@
+macOS 27.2.1 / arm64
+Isolated Xcode fixture, SDK 27.2. Both card styles passed all four corners, center, outside click and pencil. Reused for unchanged mini menu. Separate desktop failures from that suite are tracked independently.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMiniEventActionMenuUsesFullSlot]' started.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMiniEventActionMenuUsesFullSlot]' passed (40.168 seconds).

@@ -963,6 +963,7 @@ struct ManagerView: View {
                 .labelStyle(.iconOnly)
                 .foregroundStyle(palette.secondaryInk(for: colorScheme))
                 .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
         }
         .menuStyle(.button)
         .buttonStyle(.plain)

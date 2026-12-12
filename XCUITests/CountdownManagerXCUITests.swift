@@ -226,11 +226,9 @@ final class CountdownManagerXCUITests: XCTestCase {
         try writeItems(persistedItems(), primaryID: nil)
         let eventBytes = try Data(contentsOf: dataURL)
         let recordBytes = try Data(contentsOf: recordsURL)
+        try configureDesktopPreview()
         app.launch()
 
-        let openDesktop = app.buttons["desktop.open"]
-        XCTAssertTrue(openDesktop.waitForExistence(timeout: 3))
-        openDesktop.click()
         let desktop = app.windows["desktop.window"]
         XCTAssertTrue(desktop.waitForExistence(timeout: 4))
         let recordsTab = desktop.radioButtons["Записи"]
@@ -245,7 +243,8 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(beta.waitForExistence(timeout: 3))
         XCTAssertTrue(alpha.exists)
         XCTAssertTrue(waitForAbsence(event))
-        beta.click()
+        let center = CGVector(dx: 0.5, dy: 0.5)
+        beta.coordinate(withNormalizedOffset: center).click()
         XCTAssertTrue(betaDetail.waitForExistence(timeout: 3))
         replace(search, with: "Beta")
         XCTAssertTrue(waitForAbsence(alpha))
@@ -266,24 +265,24 @@ final class CountdownManagerXCUITests: XCTestCase {
         let reset = desktop.buttons["Показать все записи"]
         XCTAssertTrue(reset.waitForExistence(timeout: 3), "An event title must not match the record search")
         XCTAssertTrue(waitForAbsence(beta))
-        reset.click()
+        reset.coordinate(withNormalizedOffset: center).click()
         XCTAssertTrue(beta.waitForExistence(timeout: 3))
-        beta.click()
+        beta.coordinate(withNormalizedOffset: center).click()
 
         let remove = desktop.buttons["Удалить запись: Beta"]
-        let cancel = desktop.buttons["desktop.record.delete.cancel"]
-        let confirm = desktop.buttons["desktop.record.delete.confirm"]
-        let confirmationTitle = desktop.staticTexts["desktop.record.delete.title"]
+        let cancel = desktop.buttons["Не удалять"]
+        let confirm = desktop.buttons["Удалить запись"]
+        let confirmationTitle = desktop.staticTexts["Удалить запись «Beta»?"]
         XCTAssertTrue(remove.waitForExistence(timeout: 3))
-        remove.click()
+        remove.coordinate(withNormalizedOffset: center).click()
         XCTAssertTrue(confirm.waitForExistence(timeout: 3))
         XCTAssertEqual(confirmationTitle.label, "Удалить запись «Beta»?")
-        cancel.click()
+        cancel.coordinate(withNormalizedOffset: center).click()
         XCTAssertTrue(waitForAbsence(confirm))
         XCTAssertEqual(try Data(contentsOf: recordsURL), recordBytes)
-        remove.click()
+        remove.coordinate(withNormalizedOffset: center).click()
         XCTAssertTrue(confirm.waitForExistence(timeout: 3))
-        confirm.click()
+        confirm.coordinate(withNormalizedOffset: center).click()
         XCTAssertTrue(waitForRecordTitles(["Alpha"]))
         XCTAssertTrue(waitForAbsence(beta))
         XCTAssertTrue(alpha.exists)
@@ -3201,31 +3200,133 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(try persistedItems().isEmpty)
     }
 
-    func testDesktopDeletionConfirmKeyboardFocusAndEscape() throws {
-        let before = try Data(contentsOf: dataURL)
+    private var allControlsNavigation: Bool {
+        UserDefaults.standard.integer(forKey: "AppleKeyboardUIMode") & 2 != 0
+    }
+
+    private var keyboardFocus: [Substring] {
+        app.debugDescription.split(separator: "\n").filter { $0.contains("Keyboard Focused") }
+    }
+
+    private func launchDesktopWithRecord() throws -> XCUIElement {
+        let record: [String: Any] = [
+            "id": "41000000-0000-0000-0000-000000000001", "title": "Tab Record", "note": "Test",
+            "subtasks": [], "attachments": [], "links": []
+        ]
+        try JSONSerialization.data(withJSONObject: [record]).write(to: recordsURL, options: .atomic)
+        try configureDesktopPreview()
         app.launch()
-        let open = app.buttons["desktop.open"]
-        XCTAssertTrue(open.waitForExistence(timeout: 4))
-        open.click()
         let desktop = app.windows["desktop.window"]
-        XCTAssertTrue(desktop.waitForExistence(timeout: 4))
-        let trash = desktop.buttons["Удалить событие: XCUITest Event"]
-        let confirm = desktop.buttons["Удалить событие"]
-        let cancellation = desktop.buttons["Не удалять"]
-        let heading = desktop.staticTexts["Удалить событие «XCUITest Event»?"]
+        XCTAssertTrue(desktop.textFields["desktop.search"].waitForExistence(timeout: 5))
+        return desktop
+    }
+
+    func testDesktopSearchTabSkipsDetailTrash() throws {
+        try XCTSkipIf(allControlsNavigation, "All-controls keyboard navigation includes action buttons")
+        let desktop = try launchDesktopWithRecord()
+        let search = desktop.textFields["desktop.search"]
+        for section in ["События", "Записи"] {
+            if section == "Записи" { desktop.radioButtons[section].click() }
+            let label = section == "События" ? "Удалить событие: XCUITest Event" : "Удалить запись: Tab Record"
+            XCTAssertTrue(desktop.buttons[label].waitForExistence(timeout: 3))
+            XCTAssertFalse(keyboardFocus.contains { $0.contains(label) })
+            search.click()
+            for modifiers: XCUIElement.KeyModifierFlags in [[], [], .shift, .shift] {
+                app.typeKey(.tab, modifierFlags: modifiers)
+                let focused = keyboardFocus
+                XCTAssertFalse(focused.contains { $0.contains(label) }, "Tab reached the trash button in \(section)")
+                XCTAssertTrue(focused.contains { $0.contains("desktop.search") }, "Focus in \(section): \(focused)")
+            }
+        }
+    }
+
+    func testDesktopRecordEditorTabFromTitleToDescription() throws {
+        try XCTSkipIf(allControlsNavigation, "All-controls keyboard navigation includes action buttons")
+        let desktop = try launchDesktopWithRecord()
+        let recordsBefore = try Data(contentsOf: recordsURL)
+        desktop.radioButtons["Записи"].click()
+        let edit = desktop.buttons["Редактировать запись"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 3))
+        edit.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        let title = app.textFields["editor.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 3))
+        title.click()
+        app.typeKey(.tab, modifierFlags: [])
+        XCTAssertTrue(keyboardFocus.contains { $0.contains("editor.note") })
+        app.buttons["editor.cancel"].click()
+        XCTAssertTrue(waitForAbsence(title))
+        XCTAssertEqual(try Data(contentsOf: recordsURL), recordsBefore)
+    }
+
+    func testMoneySearchBackTabSkipsOperationTrash() throws {
+        try XCTSkipIf(allControlsNavigation, "All-controls keyboard navigation includes action buttons")
+        let operationID = "74000000-0000-0000-0000-000000000001"
+        try writeMoneyFixture(id: operationID, note: "Tab fixture", amount: 12500)
+        let moneyBefore = try Data(contentsOf: moneyURL)
+        try configureDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let search = desktop.textFields["desktop.money.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 3))
+        XCTAssertTrue(desktop.buttons["desktop.money.delete.\(operationID)"].waitForExistence(timeout: 3))
+        search.click()
+        app.typeKey(.tab, modifierFlags: .shift)
+        let previous = keyboardFocus
+        XCTAssertTrue(previous.contains { $0.contains("desktop.money.day.picker") }, "Shift-Tab reached \(previous)")
+        for prefix in ["desktop", "panel"] {
+            if prefix == "panel" { desktop.buttons["desktop.panel"].click() }
+            let trash = app.buttons["\(prefix).money.delete.\(operationID)"]
+            XCTAssertTrue(trash.waitForExistence(timeout: 3))
+            trash.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+            let confirm = app.buttons["\(prefix).money.deletion.confirm"]
+            XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+            assertSpaceCancelsDeletion(confirm)
+            XCTAssertFalse(keyboardFocus.contains { $0.contains("\(prefix).money.delete.") })
+        }
+        XCTAssertEqual(try Data(contentsOf: moneyURL), moneyBefore)
+    }
+
+    func testDesktopDeletionConfirmKeyboardFocusAndEscape() throws {
+        let desktop = try launchDesktopWithRecord()
+        let before = try Data(contentsOf: dataURL)
+        let recordsBefore = try Data(contentsOf: recordsURL)
+        checkDesktopDeletionFocus(desktop, name: "XCUITest Event", action: "Удалить событие")
+        desktop.radioButtons["Записи"].click()
+        checkDesktopDeletionFocus(desktop, name: "Tab Record", action: "Удалить запись")
+        XCTAssertEqual(try Data(contentsOf: dataURL), before)
+        XCTAssertEqual(try Data(contentsOf: recordsURL), recordsBefore)
+    }
+
+    private func checkDesktopDeletionFocus(_ desktop: XCUIElement, name: String, action: String) {
+        let label = "\(action): \(name)"
+        let trash = desktop.buttons[label]
+        let confirm = desktop.buttons[action]
+        let heading = desktop.staticTexts["\(action) «\(name)»?"]
+        let search = desktop.textFields["desktop.search"]
+        let center = CGVector(dx: 0.5, dy: 0.5)
         XCTAssertTrue(trash.waitForExistence(timeout: 3))
         XCTAssertFalse(confirm.exists)
         XCTAssertFalse(heading.exists)
-        trash.click()
-        XCTAssertTrue(cancellation.waitForExistence(timeout: 3))
+        trash.coordinate(withNormalizedOffset: center).click()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
         XCTAssertTrue(heading.exists)
+        let focused = keyboardFocus
+        XCTAssertTrue(focused.contains { $0.contains("Не удалять") }, "Expected safe focus, got \(focused)")
         assertSpaceCancelsDeletion(confirm)
-        app.typeKey(.space, modifierFlags: [])
-        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "Cancel should return focus to the desktop trash button")
-        desktop.textFields["desktop.search"].click()
+        if allControlsNavigation {
+            app.typeKey(.space, modifierFlags: [])
+        } else {
+            XCTAssertFalse(keyboardFocus.contains { $0.contains(label) })
+            app.typeKey(.tab, modifierFlags: [])
+            XCTAssertTrue(keyboardFocus.contains { $0.contains("desktop.search") })
+            trash.coordinate(withNormalizedOffset: center).click()
+        }
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        search.click()
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(waitForAbsence(confirm), "Escape should cancel from the focused desktop search field")
-        XCTAssertEqual(try Data(contentsOf: dataURL), before)
+        if !allControlsNavigation {
+            XCTAssertTrue(keyboardFocus.contains { $0.contains("desktop.search") })
+        }
     }
 
     private func assertSpaceCancelsDeletion(_ confirmation: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
@@ -3351,6 +3452,58 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 3))
         XCTAssertTrue(selectedDetail.waitForExistence(timeout: 3), "Cancel must restore the same selected event")
         XCTAssertEqual(try Data(contentsOf: dataURL), originalBytes)
+    }
+
+    func testMiniEventActionMenuUsesFullSlot() throws {
+        let ordinaryID = "44444444-4444-4444-8444-444444444444"
+        var events = try persistedItems()
+        events.append([
+            "id": ordinaryID, "title": "Ordinary event", "date": ["year": 2099, "month": 12, "day": 31],
+            "emoji": "", "subtasks": []
+        ])
+        try writeItems(events, primaryID: eventID)
+        let unchanged = try Data(contentsOf: dataURL)
+        try Data().write(to: testHome.appendingPathComponent(".countdown-visual-preview-environment"))
+        app.launchArguments = ["--visual-preview", "-CountdownLaunchLanguage", "ru", "-AppleLanguages", "(ru)"]
+        app.launch()
+        let panel = app.windows["main.panel"]
+        let export = app.menuItems["Сохранить в PDF…"]
+        let duplicate = app.menuItems["Создать копию…"]
+        if !panel.waitForExistence(timeout: 4) {
+            let status = app.statusItems["Countdown Manager"]
+            XCTAssertTrue(status.isHittable)
+            status.click()
+        }
+        XCTAssertTrue(panel.waitForExistence(timeout: 4))
+
+        for id in [ordinaryID, eventID] {
+            let edit = panel.buttons["event.edit.\(id)"]
+            XCTAssertTrue(edit.waitForExistence(timeout: 4))
+            // The menu's own AX frame can be smaller than the slot offered by the card.
+            let slot = edit.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0))
+            let target = CGRect(origin: .zero, size: edit.frame.size)
+            let corners = target.insetBy(dx: 3, dy: 3)
+            let points = [CGVector(dx: corners.minX, dy: corners.minY), CGVector(dx: corners.maxX, dy: corners.minY),
+                          CGVector(dx: corners.minX, dy: corners.maxY), CGVector(dx: corners.maxX, dy: corners.maxY),
+                          CGVector(dx: target.midX, dy: target.midY)]
+            for offset in points {
+                slot.withOffset(offset).click()
+                XCTAssertTrue(export.waitForExistence(timeout: 2), "Menu did not open at \(offset) for \(id)")
+                XCTAssertTrue(duplicate.exists)
+                app.typeKey(.escape, modifierFlags: [])
+                XCTAssertTrue(waitForAbsence(export))
+            }
+            slot.withOffset(CGVector(dx: target.maxX + 2, dy: target.midY)).click()
+            XCTAssertFalse(export.exists, "Click past the menu slot opened the menu")
+            XCTAssertFalse(panel.textFields["editor.title"].exists)
+        }
+
+        let pencil = panel.buttons["event.edit.\(ordinaryID)"]
+        pencil.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
+        XCTAssertTrue(panel.textFields["editor.title"].waitForExistence(timeout: 3))
+        XCTAssertFalse(export.exists)
+        panel.buttons["editor.cancel"].click()
+        XCTAssertEqual(try Data(contentsOf: dataURL), unchanged)
     }
 
     func testEventPDFNativeMenuAndSave() throws {

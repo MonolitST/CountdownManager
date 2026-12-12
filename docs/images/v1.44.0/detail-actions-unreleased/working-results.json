@@ -1,0 +1,111 @@
+[
+  {
+    "test": "XCUITests/CountdownManagerXCUITests.swift::testMiniEventActionMenuUsesFullSlot",
+    "observed": "Isolated Xcode fixture, SDK 27.2. Both card styles passed all four corners, center, outside click and pencil. Reused for unchanged mini menu. Separate desktop failures from that suite are tracked independently.",
+    "evidence": "menu-hit.txt",
+    "sha256": "e1a4ca9950c872a86ab4f5172085f66d018f6e508f99f784451b65f0bd033b44",
+    "id": "menu-hit",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "reproduction": {
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMiniEventActionMenuUsesFullSlot",
+      "observed": "Before the rectangular hit shape the first inside corner missed on the ordinary card.",
+      "evidence": "menu-hit-before.txt",
+      "sha256": "dd3ef7804baa4bd337438b73c990a1019c077c8956da4f7a75b17cf0e1325fc1",
+      "status": "reproduced"
+    }
+  },
+  {
+    "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopSearchTabSkipsDetailTrash",
+    "observed": "Xcode fixture on the tab-focus branch, SDK 27.2, keyboard navigation off. Search retained keyboard input on both surfaces of the desktop inspector. Header focus policy and accessibility grouping unchanged since this test.",
+    "evidence": "search-tab.txt",
+    "sha256": "0e7d501fec31ec5c26bd77ef8e40d787fdbf56424f92f780f4ae871a3199d4f6",
+    "id": "search-tab",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "reproduction": {
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopSearchTabSkipsDetailTrash",
+      "observed": "First Tab from search focused the event trash button before activation-only focus.",
+      "evidence": "search-tab-before.txt",
+      "sha256": "0959f688cf5c2c51a7ed10d877b74b672b42605d609a2ae20bb503b42c72f352",
+      "status": "reproduced"
+    }
+  },
+  {
+    "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopDeletionConfirmKeyboardFocusAndEscape",
+    "observed": "Isolated tab-focus Xcode fixture, SDK 27.2. Space cancelled on Keep It in both sections. Escape from search preserved its focus. Neither file changed.",
+    "evidence": "safe-cancel.txt",
+    "sha256": "e72c5f6c5dc830de3814fc5a105b92da973c3bb1c11261f620041997cb4a4dec",
+    "id": "safe-cancel",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  {
+    "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneySearchBackTabSkipsOperationTrash",
+    "observed": "Isolated Xcode fixture, SDK 27.2. Back-tab went directly to date. Space cancelled in desktop and mini, journal bytes preserved.",
+    "evidence": "money-tab.txt",
+    "sha256": "9a8263a8de09c85d5242a114a91ddfa0249f3f8e0f38c1bfaa778acf832af8cc",
+    "id": "money-tab",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "reproduction": {
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneySearchBackTabSkipsOperationTrash",
+      "observed": "Previous Xcode preview linked with SDK 27.2 placed keyboard focus on the operation trash button. The public bundle linked with 13.0 passed this same case.",
+      "evidence": "money-tab-before.txt",
+      "sha256": "784f67acb8458386a2eff1828b0cbdb8372edaf2604ac398f3017f9d6abb75e0",
+      "status": "reproduced"
+    }
+  },
+  {
+    "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopRecordEditorTabFromTitleToDescription",
+    "observed": "Record title to description and Cancel retained file bytes. Release input 3d2c53275e1ba38f7aec379dbd6e77edb54a503037b0223e16b2c4b0b532175c. XCUITest copy with isolated bundle ID and ad-hoc signature 7d85f98ba469134116ccd43330767e3f1b5d42583bc7e45254c45b6ed8768c95.",
+    "evidence": "editor-tab.txt",
+    "sha256": "d6e27a7b0835699063707f9e93ab3acf12acbc232c6c20b2dd1f9fa0836733fd",
+    "id": "editor-tab",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  {
+    "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopRecordsSectionQueriesAndDeleteConfirmation",
+    "observed": "Selected Beta by native coordinates, switched searches, cancelled, then confirmed deletion. Only Alpha remained and event bytes matched. Release input 3d2c53275e1ba38f7aec379dbd6e77edb54a503037b0223e16b2c4b0b532175c. XCUITest copy with isolated bundle ID and ad-hoc signature 7d85f98ba469134116ccd43330767e3f1b5d42583bc7e45254c45b6ed8768c95.",
+    "evidence": "records-actions.txt",
+    "sha256": "a5e9dd32c0e38df2630900a96fc2d92f8874ddf8ab3e9e8c6b744b9f341c8ea2",
+    "id": "records-actions",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  {
+    "test": "XCUITests/CountdownManagerXCUITests.swift::testEventPDFNativeMenuAndSave",
+    "observed": "Duplicated the ordinary event, verified both PDF choosers, renamed the mini file, saved the desktop default and checked PDF text and event bytes. Release input 3d2c53275e1ba38f7aec379dbd6e77edb54a503037b0223e16b2c4b0b532175c. XCUITest copy with isolated bundle ID and ad-hoc signature 7d85f98ba469134116ccd43330767e3f1b5d42583bc7e45254c45b6ed8768c95.",
+    "evidence": "event-actions.txt",
+    "sha256": "2bfd659a6620a7c34069db289b18ca24449127d4b5e3d583e74dd7048aa894c2",
+    "id": "event-actions",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0
+  },
+  {
+    "id": "press",
+    "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyDetailPressFeedback",
+    "status": "passed",
+    "executed": 1,
+    "failed": 0,
+    "skipped": 0,
+    "observed": "Seven header actions measured at 0.96 while held, 1.0 with dimming under Reduce Motion. Targets stayed fixed, release outside restored the appearance and preserved both data files.",
+    "evidence": "press.txt",
+    "sha256": "09800fb2c5043446d2d182bc3f22b2bdcf61accd5359475a023ba5cc1f51bbaf"
+  }
+]

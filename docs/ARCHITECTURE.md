@@ -1078,7 +1078,9 @@ matched-geometry motion, keyboard focus and deadline owner are unchanged.
 `DeletionConfirmation` supplies the localized event/record prompt, native actions and shared
 appearance. `DeletionConfirmationDisclosure` derives geometry, hit testing and accessibility
 visibility from one animated fraction. `DesktopSavedDetail` and `EditorView` each own their
-confirmation state and return keyboard focus to the action that opened the card. Each disclosure
+confirmation state. The desktop header uses activation-only focus for its trash buttons on
+macOS 14 and later. Cancellation restores focus to the opener when the system includes buttons
+in keyboard navigation. The editor restores its own initiating control. Each disclosure
 has its own identity. Reveal completion and button actions must match the current identity,
 including after a cancelled disclosure or failed write. The editor filters Escape autorepeat
 before dispatching the cancel action. Persistence remains owned by `Store`, including the desktop

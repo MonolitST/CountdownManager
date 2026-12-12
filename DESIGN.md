@@ -376,14 +376,23 @@ Cards use softly squared corners (8 points), fields use tighter corners (4 point
 
 ### Buttons
 
-Creation is a compact terracotta square (31 × 31 points, 8-point corners); timer start is 32 × 32 with 6-point corners. Both use light content in light appearance and dark content against the lighter dark-mode accent. Favorite, edit and copy actions use SF Symbols within 28-point targets. Save and Cancel keep native bordered-prominent and bordered button styles, large control size, default/cancel shortcuts, and platform focus and disabled states. Plain service actions remain visually quiet. Custom plain buttons do not add an invented universal hover animation; native keyboard focus remains available.
+Choose the size and shape of each hit target using the guidance for its platform, control and
+surface. The complete intended target, including transparent padding within its shape, accepts
+input. Use the existing control family to keep adjacent targets consistent and distinct.
+[Apple accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility#Mobility).
+
+Creation is a compact terracotta square (31 × 31 points, 8-point corners); timer start is 32 × 32 with 6-point corners. Both use light content in light appearance and dark content against the lighter dark-mode accent. Event header actions use SF Symbols within their compact slots. Save and Cancel keep native bordered-prominent and bordered button styles, large control size, default/cancel shortcuts, and platform focus and disabled states. Plain service actions remain visually quiet. Custom plain buttons do not add an invented universal hover animation; native keyboard focus remains available.
 
 Desktop event details order favorite, pencil, copy (`doc.on.doc`), PDF export (`arrow.down.doc`)
 and trash in the existing `AuroraSymbolAction` family. Copy and export use neutral ink, equal
 28-point targets, hover help and accessible names. Featured and ordinary mini-panel cards keep
 three targets in the order favorite, pencil and a neutral ellipsis action menu. The native menu
 offers `Сохранить в PDF…`, followed by `Создать копию…`, with the same symbols as desktop.
+The ellipsis menu accepts clicks throughout the same square target as the neighboring pencil.
 The ordinary mini header keeps its 51-point height and existing title width.
+
+In desktop event and record headers, pressing an enabled action scales its symbol to 0.96
+while keeping the complete hit target. With Reduce Motion, the held symbol dims in place.
 
 The copy opens the existing editor as `Копия события`, with date focus, the same scrolling form
 and fixed Save/Cancel footer. A past source adds a quiet explanatory caption by the date field.
@@ -517,7 +526,9 @@ saved item, followed by secondary-ink text about permanent deletion and original
 neutral Keep It button and the red-accented Delete Event or Delete Record button use distinct
 native button treatments. Increase Contrast strengthens the outline. The card transitions locally
 for 180 ms. Its actions become available at the fully visible endpoint, and focus moves to Keep It.
-Cancel returns focus to the action that opened the confirmation. On macOS 14 and later,
+The event and record detail trash buttons follow the system's keyboard navigation setting.
+Cancel restores the opening action's focus in editors and in desktop details when macOS
+includes buttons in keyboard navigation. On macOS 14 and later,
 pointer-triggered focus moves keep the standard button appearance, and keyboard interaction
 shows the native focus indicator. Reduce Motion makes the transition immediate.
 

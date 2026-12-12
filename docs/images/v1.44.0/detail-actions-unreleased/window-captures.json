@@ -1,0 +1,85 @@
+{
+  "applicationBuild" : "80",
+  "applicationVersion" : "1.44.0",
+  "captures" : [
+    {
+      "appearanceName" : "NSAppearanceNameDarkAqua",
+      "canBecomeKey" : true,
+      "captureMethod" : "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+      "colorSchemeOverride" : "dark",
+      "file" : "event-pdf-desktop-dark.png",
+      "fixture" : {
+        "data" : "synthetic",
+        "interaction" : "layout only; neither fixture was ordered or activated",
+        "scenario" : "event-pdf"
+      },
+      "height" : 1336,
+      "highContrast" : false,
+      "isKeyWindow" : false,
+      "observationUptime" : 60947.720898958338,
+      "reduceMotion" : false,
+      "scale" : 2,
+      "width" : 1920
+    },
+    {
+      "appearanceName" : "NSAppearanceNameAqua",
+      "canBecomeKey" : true,
+      "captureMethod" : "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+      "colorSchemeOverride" : "light",
+      "file" : "event-pdf-desktop-light.png",
+      "fixture" : {
+        "data" : "synthetic",
+        "interaction" : "layout only; neither fixture was ordered or activated",
+        "scenario" : "event-pdf"
+      },
+      "height" : 1336,
+      "highContrast" : false,
+      "isKeyWindow" : false,
+      "observationUptime" : 60947.975561833337,
+      "reduceMotion" : false,
+      "scale" : 2,
+      "width" : 1920
+    },
+    {
+      "appearanceName" : "NSAppearanceNameDarkAqua",
+      "canBecomeKey" : false,
+      "captureMethod" : "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+      "colorSchemeOverride" : "dark",
+      "file" : "event-pdf-mini-dark.png",
+      "fixture" : {
+        "data" : "synthetic",
+        "interaction" : "layout only; neither fixture was ordered or activated",
+        "scenario" : "event-pdf"
+      },
+      "height" : 1200,
+      "highContrast" : false,
+      "isKeyWindow" : false,
+      "observationUptime" : 60948.166531250004,
+      "reduceMotion" : false,
+      "scale" : 2,
+      "width" : 780
+    },
+    {
+      "appearanceName" : "NSAppearanceNameAqua",
+      "canBecomeKey" : false,
+      "captureMethod" : "NSView.cacheDisplay; in-process render, not compositor presentation capture",
+      "colorSchemeOverride" : "light",
+      "file" : "event-pdf-mini-light.png",
+      "fixture" : {
+        "data" : "synthetic",
+        "interaction" : "layout only; neither fixture was ordered or activated",
+        "scenario" : "event-pdf"
+      },
+      "height" : 1200,
+      "highContrast" : false,
+      "isKeyWindow" : false,
+      "observationUptime" : 60948.336567750004,
+      "reduceMotion" : false,
+      "scale" : 2,
+      "width" : 780
+    }
+  ],
+  "executableSHA256" : "b7aad13ace1962f072a14c904149d8b6feec219ae582e1a7c1edd473120fe6ee",
+  "scope" : "Unreleased native desktop implementation; retained AppKit window render, not external desktop capture",
+  "syntheticData" : true
+}

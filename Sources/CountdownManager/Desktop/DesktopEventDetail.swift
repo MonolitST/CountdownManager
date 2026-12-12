@@ -79,7 +79,7 @@ struct DesktopEventDetail: View {
         requestDeletion: @escaping () -> Void
     ) -> some View {
         AuroraSymbolAction(symbolName: presentation.isPrimary ? "star.fill" : "star",
-            surface: .desktop, tone: presentation.isPrimary ? .accent : .ink,
+            surface: .desktopDetail, tone: presentation.isPrimary ? .accent : .ink,
             accessibilityLabel: presentation.isPrimary ? AppText.string("event.unfavorite") : AppText.string("event.favorite"),
             action: toggleFavorite)
         .help(presentation.isPrimary ? AppText.string("event.unfavorite") : AppText.string("event.favorite"))
@@ -91,14 +91,14 @@ struct DesktopEventDetail: View {
                         value: { presentation.isPrimary ? "on" : "off" })
         .fixedSize()
         .disabled(!canMutate)
-        AuroraSymbolAction(symbolName: "pencil", surface: .desktop, tone: .ink,
+        AuroraSymbolAction(symbolName: "pencil", surface: .desktopDetail, tone: .ink,
             accessibilityLabel: AppText.string("event.edit"), action: edit)
             .fixedSize()
             .help(AppText.string("desktop.detail.editHelp"))
             .accessibilityIdentifier("desktop.detail.edit")
             .uiSmokeControl(id: "desktop.detail.edit", action: edit)
             .disabled(!canMutate)
-        AuroraSymbolAction(symbolName: "doc.on.doc", surface: .desktop, tone: .ink,
+        AuroraSymbolAction(symbolName: "doc.on.doc", surface: .desktopDetail, tone: .ink,
             accessibilityLabel: AppText.string("desktop.detail.copy"), action: copy)
             .fixedSize()
             .help(AppText.string("event.copy"))
@@ -106,20 +106,20 @@ struct DesktopEventDetail: View {
             .uiSmokeControl(id: "desktop.detail.copy", action: copy)
             .disabled(!canMutate)
         let export = { store.saveEventPDF(item.id, from: .desktop) }
-        AuroraSymbolAction(symbolName: EventPDF.symbol, surface: .desktop, tone: .ink,
+        AuroraSymbolAction(symbolName: EventPDF.symbol, surface: .desktopDetail, tone: .ink,
             accessibilityLabel: AppText.string("event.pdf.save"), action: export)
             .fixedSize()
             .help(AppText.string("event.pdf.save"))
             .accessibilityIdentifier("desktop.detail.exportPDF")
             .uiSmokeControl(id: "desktop.detail.exportPDF", action: export)
             .disabled(!canMutate || confirmingDeletion || store.hasPendingPersistence || store.isExportingEventPDF)
-        AuroraSymbolAction(symbolName: "trash", surface: .desktop, tone: .ink, role: .destructive,
+        AuroraSymbolAction(symbolName: "trash", surface: .desktopDetail, tone: .ink, role: .destructive,
             accessibilityLabel: AppText.string("desktop.detail.deleteNamed", item.displayTitle), action: requestDeletion)
             .fixedSize()
             .help(AppText.string("event.delete"))
             .accessibilityIdentifier("desktop.detail.delete")
             .uiSmokeControl(id: "desktop.detail.delete", action: requestDeletion)
-            .deletionConfirmationFocus(focus, equals: .trigger, showsEffect: showsFocusEffect, activate: requestDeletion)
+            .deletionConfirmationFocus(focus, equals: .desktopTrigger, showsEffect: showsFocusEffect, activate: requestDeletion)
             .disabled(!canMutate || confirmingDeletion)
     }
 
@@ -227,21 +227,21 @@ struct DesktopRecordDetail: View {
         requestDeletion: @escaping () -> Void
     ) -> some View {
         let editLabel = AppText.string("desktop.record.edit")
-        AuroraSymbolAction(symbolName: "pencil", surface: .desktop, tone: .ink,
+        AuroraSymbolAction(symbolName: "pencil", surface: .desktopDetail, tone: .ink,
                            accessibilityLabel: editLabel, action: edit)
             .fixedSize()
             .help(editLabel)
             .accessibilityIdentifier("desktop.record.detail.edit")
             .uiSmokeControl(id: "desktop.record.detail.edit", action: edit)
             .disabled(!canMutate)
-        AuroraSymbolAction(symbolName: "trash", surface: .desktop, tone: .ink, role: .destructive,
+        AuroraSymbolAction(symbolName: "trash", surface: .desktopDetail, tone: .ink, role: .destructive,
                            accessibilityLabel: AppText.string("desktop.record.deleteNamed", record.title),
                            action: requestDeletion)
             .fixedSize()
             .help(AppText.string("record.delete"))
             .accessibilityIdentifier("desktop.record.detail.delete")
             .uiSmokeControl(id: "desktop.record.detail.delete", action: requestDeletion)
-            .deletionConfirmationFocus(focus, equals: .trigger, showsEffect: showsFocusEffect, activate: requestDeletion)
+            .deletionConfirmationFocus(focus, equals: .desktopTrigger, showsEffect: showsFocusEffect, activate: requestDeletion)
             .disabled(!canMutate || confirmingDeletion)
     }
 
@@ -328,6 +328,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
                     .accessibilityHidden(true)
             }
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(detailID)
         .uiSmokeControl(id: detailID)
         .onDisappear { deletionPhase = .closed }
@@ -404,7 +405,7 @@ private struct DesktopSavedDetail<Actions: View, Identity: View, Checklist: View
         Task { @MainActor in
             await Task.yield()
             guard deletionPhase == .closed, isEnabled, canMutate else { return }
-            deletionFocus = .trigger
+            if NSApp.isFullKeyboardAccessEnabled { deletionFocus = .desktopTrigger }
         }
     }
 

@@ -226,6 +226,7 @@ struct AuroraSymbolAction: View {
     @Environment(\.countdownPalette) private var palette
     enum Surface {
         case desktop
+        case desktopDetail
         case mini
     }
 
@@ -271,6 +272,9 @@ struct AuroraSymbolAction: View {
         switch surface {
         case .desktop:
             button.buttonStyle(.borderless)
+        case .desktopDetail:
+            button.buttonStyle(DesktopDetailSymbolButtonStyle(symbol: symbolName,
+                reduceMotion: accessibilitySettings.prefersReducedMotion))
         case .mini:
             button.buttonStyle(.plain)
         }
@@ -284,6 +288,22 @@ struct AuroraSymbolAction: View {
         }
         .foregroundStyle(foreground)
         .accessibilityLabel(accessibilityLabel)
+    }
+}
+
+private struct DesktopDetailSymbolButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    let symbol: String
+    let reduceMotion: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .uiSmokeControl(id: "desktop.pressedSymbol." + symbol)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .opacity(configuration.isPressed && reduceMotion ? 0.8 : 1)
+            .opacity(isEnabled ? 1 : 0.45)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
+            .contentShape(Rectangle())
     }
 }
 

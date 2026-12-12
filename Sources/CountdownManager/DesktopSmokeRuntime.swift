@@ -212,6 +212,8 @@ final class DesktopSmokeRuntime {
                     try await verifyRecordsMonkey()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-deletion") {
                     try await verifyDeletionConfirmations()
+                } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-detail-press") {
+                    try await verifyDetailPressFeedback()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-event-copy") {
                     try await verifyEventCopy()
                 } else if ProcessInfo.processInfo.arguments.contains("--ui-smoke-event-pdf-capture") {
@@ -5848,6 +5850,116 @@ final class DesktopSmokeRuntime {
         }
         try await verifyAttachmentThumbnails()
         try await verifyQuickPreviewWorkflow()
+    }
+
+    private func verifyDetailPressFeedback() async throws {
+        try await wait("isolated detail store loaded") { !self.store.isLoading && !self.store.isLoadingRecords }
+        try require(store.active.isEmpty && store.records.isEmpty, "detail press requires a fresh isolated profile")
+        let event = Countdown(title: "Выходные за городом", note: "Встреча в субботу в 10:00.",
+                              date: store.today, emoji: "", subtasks: [
+                                try Subtask(text: "Уточнить время отправления"),
+                                try Subtask(text: "Подготовить маршрут", isCompleted: true)
+                              ])
+        let record = UndatedRecord(title: "Список покупок", note: "Зайти в магазин по дороге домой.",
+                                   subtasks: [try Subtask(text: "Батарейки"), try Subtask(text: "Лампочки")])
+        let savedEvent = await store.save(event, primary: true)
+        let savedRecord = await store.saveRecord(record)
+        try require(savedEvent && savedRecord, "cannot seed detail press fixtures")
+        let records = CountdownRepository.recordsFileURL(beside: configuration.dataURL)
+        let originals = try [configuration.dataURL, records].map { try Data(contentsOf: $0) }
+        showDesktop()
+        let window = try value(desktopWindow(), "detail press window")
+        window.setContentSize(DesktopWindowController.minimumContentSize)
+        try await expect("desktop.inspector", event.id.uuidString)
+        let actions = [("desktop.favorite.\(event.id)", "star.fill"), ("desktop.detail.edit", "pencil"),
+                       ("desktop.detail.copy", "doc.on.doc"), ("desktop.detail.exportPDF", EventPDF.symbol),
+                       ("desktop.detail.delete", "trash")]
+        try await checkHeaderPresses(actions, name: "event", window: window)
+        try await press("desktop.section.records")
+        try await expect("desktop.inspector", record.id.uuidString)
+        try await checkHeaderPresses([("desktop.record.detail.edit", "pencil"), ("desktop.record.detail.delete", "trash")],
+                                     name: "record", window: window)
+        let final = try [configuration.dataURL, records].map { try Data(contentsOf: $0) }
+        try require(originals == final, "cancelling a header press changed saved data")
+        passed.append("verifyDetailPressFeedback: seven header actions, held and cancelled, normal and reduced motion")
+    }
+
+    private func checkHeaderPresses(_ actions: [(String, String)], name: String, window: NSWindow) async throws {
+        let ids = actions.map { $0.0 }
+        let content = try value(window.contentView, "detail press content")
+        for reduced in [false, true] {
+            let scheme: ColorScheme = reduced ? .light : .dark
+            accessibilitySettings.setIsolatedCaptureOverrides(highContrast: reduced, reduceMotion: reduced)
+            visualEnvironment.colorSchemeOverride = scheme
+            window.appearance = NSAppearance(named: reduced ? .aqua : .darkAqua)
+            try await wait("visible \(name) header actions") {
+                window.isKeyWindow && ids.allSatisfy { self.controls.inputFrame($0, in: window) != nil }
+            }
+            try await Task.sleep(nanoseconds: 200_000_000)
+            let label = "detail-\(name)-\(reduced ? "reduced" : "normal")"
+            let frames = try ids.map { try value(controls.inputFrame($0, in: window), $0) }
+            try capture(label + "-before", window: window)
+            for (index, id) in ids.enumerated() {
+                let frame = frames[index]
+                let inside = CGPoint(x: frame.minX + 3, y: frame.midY)
+                let outside = CGPoint(x: frame.midX, y: frame.maxY + 36)
+                let symbol = "desktop.pressedSymbol." + actions[index].1
+                let initial = try value(controls.frame(symbol), "initial glyph frame for " + id)
+                let original = try detailSymbolPixels(content, frame: frame, window: window)
+                try postReorderMouse(.leftMouseDown, at: inside, in: window)
+                try await Task.sleep(nanoseconds: 220_000_000)
+                let held = try detailSymbolPixels(content, frame: frame, window: window)
+                let heldGlyph = try value(controls.frame(symbol), "held glyph frame for " + id)
+                let heldFrames = ids.map { controls.inputFrame($0, in: window) }
+                if index == ids.count - 1 { try capture(label + "-held", window: window) }
+                try postReorderMouse(.leftMouseDragged, at: outside, in: window)
+                try postReorderMouse(.leftMouseUp, at: outside, in: window)
+                let scale = heldGlyph.width / initial.width
+                let expected: CGFloat = reduced ? 1 : 0.96
+                let difference = zip(original, held).reduce(0.0) { $0 + abs($1.0 - $1.1) }
+                let originalInk = original.reduce(0, +)
+                let observation = "\(id) reduced=\(reduced) scale=\(scale) pixelChange=\(difference / originalInk)"
+                try require(heldFrames == frames.map(Optional.some), "hit targets moved during press: " + observation)
+                try require(abs(scale - expected) < 0.005 && abs(heldGlyph.height / initial.height - expected) < 0.005,
+                            "unexpected transformed label size: " + observation)
+                try require(difference > originalInk * 0.02, "no visible press: " + observation)
+                if reduced {
+                    try require(held.reduce(0, +) < originalInk * 0.95, "expected a dimmed symbol: " + observation)
+                }
+                try await wait("restore after release: " + observation) {
+                    guard self.controls.frame(symbol) == initial,
+                          let restored = try? self.detailSymbolPixels(content, frame: frame, window: window) else { return false }
+                    return zip(original, restored).reduce(0.0) { $0 + abs($1.0 - $1.1) } < originalInk * 0.02
+                }
+                try require(window.attachedSheet == nil && !editorSession.hasActiveEditor
+                            && controls.entries["desktop.delete.confirm"]?.isEnabled != true
+                            && controls.entries["desktop.record.delete.confirm"]?.isEnabled != true,
+                            "cancelled press triggered an action: " + observation)
+                passed.append(observation)
+            }
+            try capture(label + "-cancelled", window: window)
+        }
+    }
+
+    // Font hinting can change ink coverage independently of the transform. Check visible feedback separately.
+    private func detailSymbolPixels(_ content: NSView, frame: CGRect, window: NSWindow) throws -> [Double] {
+        let windowRect = CGRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
+        let rect = content.convert(windowRect, from: nil)
+        let bitmap = try value(content.bitmapImageRepForCachingDisplay(in: rect), "button bitmap")
+        content.cacheDisplay(in: rect, to: bitmap)
+        let background = try value(bitmap.colorAt(x: 0, y: 0)?.usingColorSpace(.sRGB), "button background")
+        var pixels: [Double] = []
+        for y in 0..<bitmap.pixelsHigh {
+            for x in 0..<bitmap.pixelsWide {
+                guard let pixel = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                let weight = abs(pixel.redComponent - background.redComponent)
+                    + abs(pixel.greenComponent - background.greenComponent)
+                    + abs(pixel.blueComponent - background.blueComponent)
+                pixels.append(weight)
+            }
+        }
+        try require(pixels.reduce(0, +) > 1, "header symbol not visible at \(frame)")
+        return pixels
     }
 
     private func captureOffscreenEventPDF() async throws {

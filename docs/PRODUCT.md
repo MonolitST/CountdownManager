@@ -405,7 +405,8 @@ day inspector on its recorded day. The standard window button opens or brings fo
 The desktop footer returns to the mini-panel.
 The desktop opens new operations on the selected day.
 
-Both lists show a pencil and trash button. Inline confirmation names the saved operation with
+Both lists show a pencil and trash button. Operation trash buttons follow the system keyboard
+navigation setting, just like their neighboring pencils. Inline confirmation names the saved operation with
 its amount and date. Cancel or Escape preserves it. In the editor, canceling confirmation
 preserves the draft. Confirmed deletion removes only the selected operation and recalculates
 the displayed summaries and graph. One shared editor reservation applies across both surfaces.
@@ -1368,8 +1369,12 @@ item and explains that the item, its subtasks and attachment copies are permanen
 Original files are kept. The block appears below the desktop details header or just above the
 shared editor footer. It opens and closes with a short local transition and switches immediately
 with Reduce Motion. Confirmation controls become available after the block is fully visible.
-Keyboard focus moves to Keep It and returns to the opening control on cancellation. In the
-editor, Keep It or Escape dismisses the confirmation and preserves the draft. Holding Escape
+Keyboard focus moves to Keep It. In desktop event and record details, the trash button follows
+the macOS Keyboard Navigation setting like the neighboring header buttons. With keyboard
+navigation enabled, cancellation returns focus to the trash button. With it disabled, Tab and
+Shift-Tab skip the button and cancelling from search leaves focus in search.
+In the editor, Keep It or Escape dismisses the confirmation, restores focus to the opening
+control and preserves the draft. Holding Escape
 dismisses one level. Successful deletion ends editing and returns to the list. A failed deletion
 retains the working context and reports the error.
 

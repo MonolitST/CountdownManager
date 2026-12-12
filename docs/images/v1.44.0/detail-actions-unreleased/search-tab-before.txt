@@ -1,0 +1,5 @@
+macOS 27.2.1 / arm64
+First Tab from search focused the event trash button before activation-only focus.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopSearchTabSkipsDetailTrash]' started.
+XCUITests/CountdownManagerXCUITests.swift:3229: error: -[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopSearchTabSkipsDetailTrash] : XCTAssertFalse failed - Tab reached the trash button in События
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopSearchTabSkipsDetailTrash]' failed (7.175 seconds).

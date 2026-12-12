@@ -264,6 +264,11 @@ private struct UISmokeControlModifier: ViewModifier {
     }
 
     private var measuresWindowInput: Bool {
+        if ["desktop.detail.edit", "desktop.detail.copy", "desktop.detail.exportPDF", "desktop.detail.delete",
+            "desktop.record.detail.edit", "desktop.record.detail.delete"].contains(id) { return true }
+        if id.hasPrefix("desktop.favorite."), UUID(uuidString: String(id.dropFirst("desktop.favorite.".count))) != nil {
+            return true
+        }
         if id == "desktop.record.order-gap" || id == "panel.record.order-gap" { return true }
         if ["desktop.money.overview", "desktop.money.chart.mode", "desktop.money.chart.date-axis"].contains(id)
             || id.hasPrefix("desktop.money.chart.day.")

@@ -1,0 +1,4 @@
+macOS 27.2.1 / arm64
+Duplicated the ordinary event, verified both PDF choosers, renamed the mini file, saved the desktop default and checked PDF text and event bytes. Release input 3d2c53275e1ba38f7aec379dbd6e77edb54a503037b0223e16b2c4b0b532175c. XCUITest copy with isolated bundle ID and ad-hoc signature 7d85f98ba469134116ccd43330767e3f1b5d42583bc7e45254c45b6ed8768c95.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testEventPDFNativeMenuAndSave]' started.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testEventPDFNativeMenuAndSave]' passed (80.033 seconds).

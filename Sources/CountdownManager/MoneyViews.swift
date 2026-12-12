@@ -1545,7 +1545,6 @@ private struct MoneyOperationList: View {
                 AuroraSymbolAction(symbolName: "trash", surface: surface, tone: .secondary,
                                    accessibilityLabel: AppText.string("money.deleteNamed", title, amount), action: deleteAction)
                     .help(AppText.string("money.delete"))
-                    .focusable()
                     .focused($focusedTrigger, equals: operation.id)
                     .accessibilityIdentifier(deleteID)
                     .uiSmokeControl(id: deleteID, action: deleteAction)
