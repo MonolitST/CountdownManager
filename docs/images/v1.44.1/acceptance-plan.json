@@ -1,0 +1,69 @@
+{
+  "previousTag": "v1.44.0",
+  "cases": [
+    {
+      "id": "menu-hit",
+      "kind": "fix",
+      "requirement": "Use the entire menu target on both types of event card.",
+      "action": "Click the center, four corners relative to the pencil and outside in the mini-panel, then edit.",
+      "expected": "Both commands appear inside the target, outside clicks are inert, editing still works and the event bytes match.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMiniEventActionMenuUsesFullSlot"
+    },
+    {
+      "id": "press",
+      "kind": "change",
+      "requirement": "Give all event and record header actions visible press feedback.",
+      "action": "Hold near the inside edge of each of the seven controls in a minimum desktop window, drag away and release. Repeat with Reduce Motion.",
+      "expected": "Each symbol contracts to 0.96 in normal motion and dims in place in reduced motion. Targets stay fixed, symbols recover and cancelled presses have no side effects.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyDetailPressFeedback"
+    },
+    {
+      "id": "search-tab",
+      "kind": "fix",
+      "requirement": "Follow normal macOS button navigation in both saved detail headers.",
+      "action": "With all-controls navigation off, open both sections and send Tab and Shift-Tab from the search field twice each.",
+      "expected": "The trash action does not take focus. The isolated fixture keeps focus in search.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopSearchTabSkipsDetailTrash"
+    },
+    {
+      "id": "safe-cancel",
+      "kind": "regression",
+      "requirement": "Preserve safe confirmation and keyboard cancellation in both headers.",
+      "action": "Click trash on an event and a record, use Space on Keep It, open again and press Escape from search.",
+      "expected": "The safe action gets focus. Both cancellations preserve data and restore the expected keyboard path.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopDeletionConfirmKeyboardFocusAndEscape"
+    },
+    {
+      "id": "editor-tab",
+      "kind": "regression",
+      "requirement": "Preserve keyboard text entry in the shared editor.",
+      "action": "Edit a saved record, Tab from its title to the description, then cancel.",
+      "expected": "The description gains focus and saved bytes match.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopRecordEditorTabFromTitleToDescription"
+    },
+    {
+      "id": "money-tab",
+      "kind": "fix",
+      "requirement": "Skip operation trash in the normal keyboard loop.",
+      "action": "Back-tab from Money search, then open and cancel operation deletion on desktop and mini.",
+      "expected": "The day picker receives focus, Space cancels safely and saved operation bytes match.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneySearchBackTabSkipsOperationTrash"
+    },
+    {
+      "id": "records-actions",
+      "kind": "regression",
+      "requirement": "Keep search, switching sections and record deletion functional.",
+      "action": "Filter two saved records, change sections, cancel deletion, confirm on the selected record.",
+      "expected": "Queries and selection survive. Only the chosen record is removed and event bytes match.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopRecordsSectionQueriesAndDeleteConfirmation"
+    },
+    {
+      "id": "event-actions",
+      "kind": "regression",
+      "requirement": "Preserve both menu commands and PDF export.",
+      "action": "Open from the status item, cancel, duplicate and export to an isolated folder from both surfaces.",
+      "expected": "Correct filenames, PDF text, original event bytes and editor target.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testEventPDFNativeMenuAndSave"
+    }
+  ]
+}

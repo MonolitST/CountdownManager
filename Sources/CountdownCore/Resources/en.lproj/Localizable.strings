@@ -466,10 +466,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.eventPDFHeading" = "Save an event as a PDF";
-"whatsNew.eventPDFText" = "Use the document with a down arrow in event details to choose a file name and folder. The PDF includes the date, note and complete checklist with checkmarks.";
-"whatsNew.eventActionsHeading" = "Event actions in the mini panel";
-"whatsNew.eventActionsText" = "Open the three dots on a card to save that event as a PDF or create a copy.";
+"whatsNew.eventMenuHeading" = "Easier access to event actions";
+"whatsNew.eventMenuText" = "In the mini panel, click anywhere in the three-dot button to save a PDF or duplicate an event.";
+"whatsNew.pressHeading" = "Button feedback";
+"whatsNew.pressText" = "In the main window, event and record action icons shrink slightly when pressed. With Reduce Motion on, they dim in place.";
+"whatsNew.tabHeading" = "Keyboard navigation";
+"whatsNew.tabText" = "When Keyboard Navigation is off in macOS, Tab and Shift-Tab skip the trash buttons in event and record details and in Money lists.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
