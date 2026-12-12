@@ -52,6 +52,11 @@ A newer release branch does not update the README seen on GitHub's default `main
 Resolve the branch relationship under the authorizations in [AGENTS](../AGENTS.md); do not call
 an unmerged branch's documentation the current repository homepage.
 
+Freeze the [required acceptance cases](ACCEPTANCE.md#release-decision) with the source before
+building. Commit the audited package evidence and results on main. Before tagging or uploading,
+require a passing `check_release.py --root . --candidate "$release_work/assets"` decision for
+the actual ZIP and signed feed. Resolve missing evidence and failed verdicts before proceeding.
+
 Read version/build from `Resources/Info.plist`. Update `WhatsNewView.releaseID`, its user-facing
 text, Markdown/HTML notes, README and current PRODUCT/ARCHITECTURE/DESIGN/UPDATES references.
 Current README screenshots must come from the candidate on isolated data, with provenance;

@@ -21,6 +21,10 @@ Before changing code, identify:
 - the smallest implementation boundary that should change;
 - the failure mode that must remain verifiable.
 
+Use the [acceptance plan](../../../docs/ACCEPTANCE.md#before-implementation) to select a
+test for each behaviour and each distinct entry point. Specify which wrong result the
+assertion will reject. Add the test with the implementation and wire it into a runnable target.
+
 Do not redesign adjacent code merely because it can be improved.
 
 Do not invent product semantics to make an implementation convenient.
@@ -309,11 +313,11 @@ Do not expose internals, add production switches, introduce unnecessary protocol
 
 When a bug can be represented reliably below a system-interaction boundary, add or update focused regression coverage at that level.
 
-Regression coverage is the norm:
+Regression coverage is required for product changes:
 
-- a new feature adds or updates an automated test for its important observable behaviour;
-- a bug fix adds a test that reproduces the failure and protects the corrected contract;
-- if the scenario cannot be automated reliably without changing the behaviour under test or introducing a flaky driver, record that reason and define explicit manual acceptance through the product QA workflow.
+- For each new or changed behaviour, add or strengthen a test of its result and a relevant boundary or failure path.
+- For a fix, reproduce the defect and demonstrate the same check passing after repair. If the original environment is unavailable, demonstrate detection of the equivalent fault in isolation.
+- Automate the testable part even when the remaining boundary requires manual input. Record the observed manual result and limitation. Missing coverage blocks the code verdict.
 
 When automation cannot faithfully reproduce the real interaction, follow `docs/VERIFICATION.md` rather than distorting production code for automation.
 

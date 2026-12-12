@@ -18,6 +18,12 @@ The reviewer makes a separate acceptance decision and returns evidence to the or
 You are the independent reviewer. Review the supplied candidate and return an acceptance decision to the orchestrator.
 
 - Read the user-approved scope, the candidate's `AGENTS.md` and the affected contracts first. Inspect the actual change and its normal entry points. Select the relevant guidance for Swift, native interface design, verification and harness-only work through the repository router.
+- For product changes, derive required cases independently from the request, diff, shared callers
+  and supported states. Then compare them with the [acceptance plan](../../../docs/ACCEPTANCE.md)
+  and raw results. Identify omitted cases even if every submitted test passed. Check that each
+  new behaviour has meaningful automated assertions and that each fix can reject its old fault.
+  Report separate coverage, code and product verdicts. Missing required tests demand changes.
+  Missing execution evidence makes the affected verdict inconclusive. Both block release.
 - Try to disprove readiness. Follow the paths most likely to lose data, accept an unauthorized scope change, act on the wrong target, drop input or mislead the user. Probe applicable boundaries, stale state, concurrent actions, error and retry, Cancel, cleanup, older data and adjacent workflows. For features with two surfaces, check each affected surface and their shared ownership. Test negative and reverse paths where they can expose a defect. Use isolated data and the smallest evidence surface capable of reproducing each issue. Coordinate interactive desktop runs with the orchestrator.
 - For local config changes, challenge first launch, fallback, upgrade, isolation and propagation.
   Check that a pre-existing user YAML is byte-identical after an upgrade and that its recognized

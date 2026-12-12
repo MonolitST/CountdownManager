@@ -56,11 +56,16 @@ fast gates still apply; relevance review is not permission to bypass them. Read 
 combining commands: overlapping wrappers are not additional independent coverage. Do not call
 unchanged tests current merely because they passed; report the actual scope inspected.
 
-## Regression coverage is the default
+## Required regression coverage
 
-A new feature should add or update automated coverage for its important observable behaviour. A bug fix should include a regression test that fails for the reported defect and passes with the fix.
+Reconcile the [acceptance plan](../../../docs/ACCEPTANCE.md) against the actual change and all
+callers before issuing a verdict. Every new feature, changed behaviour and fix needs an added or
+strengthened automated test. Verify discovery, execution and the assertion that detects the fault.
+For fixes, compare the failing baseline or equivalent fault with the passing candidate.
 
-The exception is a scenario that cannot be automated reliably without changing the contract under test or introducing a flaky driver. State that limitation explicitly and define a short manual acceptance check tied to the changed behaviour. Do not distort production code to make an unreliable automation path possible.
+For a manual-only boundary, require a reason and a completed observation on the identified
+build in addition to the automated portion. Record each missing, failed, skipped, interrupted,
+flaky or stale result. Any unresolved required case blocks acceptance, even after a green retry.
 
 ## Choose verification depth
 
@@ -131,6 +136,11 @@ executing a raw Cocoa executable is not equivalent evidence for status-item/pane
 
 
 ## Verify pointer hit areas
+
+Derive the intended shape and size from platform guidance, the specific control family and
+its container. Locate the boundary independently of the hit area being tested. Record where
+input landed and which action actually ran. For keyboard changes check forward and backward
+traversal, safe cancellation, and the recipient of the next key under the relevant system mode.
 
 When a changed or reported control presents a single visible action, test its full apparent
 target with real pointer input. Click the icon, text, any gap between them, and representative

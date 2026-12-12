@@ -12,13 +12,13 @@ Countdown Manager is a native macOS menu-bar application. Keep context and chang
   - Consult [SwiftUI Pro](https://github.com/twostraws/SwiftUI-Agent-Skill) for SwiftUI state, accessibility, and performance work.
   - Consult [Swift Concurrency Pro](https://github.com/twostraws/Swift-Concurrency-Agent-Skill) for task lifetimes, cancellation, and actor isolation.
   - Use the relevant sections as supplementary references. Verify recommendations against the project contracts, Apple or Swift documentation, macOS 13 availability, and the Swift 5 language mode.
-- Product acceptance for a feature or fix that changes Countdown Manager's user-visible behaviour: after automated checks are green, read `.agents/skills/product-qa/SKILL.md`.
+- Before implementing product behaviour, follow [acceptance planning](docs/ACCEPTANCE.md#before-implementation). Identify the tests and observable results for every changed behaviour and affected entry point. After automated checks pass, use `.agents/skills/product-qa/SKILL.md` for product acceptance.
 - Acceptance of changes to code requires a separate [code verdict](docs/VERIFICATION.md#code-acceptance). When the task also changes product behaviour, record the verdict on that behaviour as well.
 - For native UI changes, set the scope of [whole-window acceptance](docs/VERIFICATION.md#whole-window-acceptance) before editing. Include affected neighbors and initial state when a change reaches shared UI, input, focus or window lifecycle.
 - Agent-harness, tooling and documentation-only changes: use their focused checks from `docs/VERIFICATION.md`. Do not apply `product-qa` or run application UI checks when product behaviour is unchanged. Explicit screenshot requests may use isolated capture mode to generate and inspect current images; do not rerun unrelated regression suites for them.
 - A technical direction that depends on uncertain macOS, SwiftUI, or AppKit behaviour: read `.agents/skills/macos-platform-research/SKILL.md`.
 - Explicit independent review (`нужно независимое ревью`, `$independent-review` or an equivalent user command): read `.agents/skills/independent-review/SKILL.md` and launch a fresh reviewer. Mere quotation of the command in documentation does not invoke it.
-- Codex hooks enforce mechanical SwiftLint and fast regression gates. They do not replace product-risk judgment or manual-only macOS acceptance.
+- Codex hooks enforce SwiftLint and fast regressions. For a release, apply the [release decision](docs/ACCEPTANCE.md#release-decision) before tagging or publishing. Missing tests or unresolved evidence block acceptance.
 
 ## Sources of truth
 
@@ -48,7 +48,7 @@ Product truth takes precedence over current code and tests. Accepted decisions c
 - Never mutate production Countdown Manager data as a test fixture.
 - Before completing every task, review `README.md` and update the descriptions, instructions, version references and links affected by the change. Keep it aligned with the sources of truth.
 - For a release or a user-visible UI change, refresh the screenshots in the main README from the current application using isolated demonstration data. Store them under the matching version in `docs/images/`, preserve historical release images, and verify every referenced image. If README content or screenshots need no change, state that briefly; if fresh captures are unavailable, report the concrete limitation rather than presenting old images as current.
-- New features and bug fixes normally require focused automated regression coverage. Use explicit manual acceptance only when the real scenario cannot be automated reliably without changing it or adding a flaky driver.
+- Every new feature, changed behaviour and bug fix requires automated coverage of its observable contract in the same change. A mandatory test must run and pass. For a boundary that only a person can exercise reliably, automate the testable part and record the actual manual result for the remainder.
 - Choose evidence from `docs/VERIFICATION.md`; run Real UI or XCUITest only when the change actually reaches the corresponding SwiftUI, AppKit, lifecycle, accessibility, or external-interaction surface.
 
 Explicit implementation requests authorize scoped repository edits. Separate approval is required for commit, push, direct `main` history changes, merge/rebase/cherry-pick into `main`, installation in `/Applications`, release/publication, production data migration/reset, and destructive operations outside normal scoped work.

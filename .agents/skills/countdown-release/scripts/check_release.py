@@ -10,6 +10,8 @@ import subprocess
 from urllib.parse import unquote
 from urllib.request import Request, urlopen
 
+import acceptance
+
 REPOSITORY = 'MonolitST/CountdownManager'
 
 
@@ -98,10 +100,18 @@ def public_check(root, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[4])
-    parser.add_argument('--public', action='store_true', help='Check anonymous public assets and default README')
+    phase = parser.add_mutually_exclusive_group()
+    phase.add_argument('--public', action='store_true', help='Check anonymous public assets and default README')
+    phase.add_argument('--candidate', type=Path, metavar='ASSETS', help='Check the release plan, evidence and final assets before publication')
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     report = local_check(args.root.resolve())
+    if args.candidate:
+        try:
+            acceptance.check_candidate(args.root.resolve(), report, args.candidate)
+        except (ValueError, OSError, subprocess.CalledProcessError) as error:
+            report['errors'].append(str(error))
+        report['decision'] = 'blocked' if report['errors'] else 'passed'
     if args.public:
         public_check(args.root.resolve(), report)
     output = json.dumps(report, ensure_ascii=False, indent=2) + '\n'

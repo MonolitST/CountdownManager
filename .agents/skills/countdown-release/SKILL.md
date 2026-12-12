@@ -55,6 +55,13 @@ version, homepage-image and local-reference checks. This does not establish visu
 
 ## Verify and freeze one package
 
+Follow [release acceptance](../../../docs/ACCEPTANCE.md). Reconcile the complete change since
+the previous public tag and commit the required case list with the build source. Collect results
+against that list. Check the final assets and evidence with
+`python3 -B .agents/skills/countdown-release/scripts/check_release.py --root . --candidate "$release_work/assets"`.
+Require a successful candidate decision before creating the release tag or starting publication.
+Report passed/required and all blockers. A consistency check alone cannot authorize release.
+
 Select checks for the actual change from VERIFICATION and apply the test-relevance guidance in
 `.agents/skills/product-qa/SKILL.md`: inspect affected assertions/fixtures against the current
 contract and identify the defect they would catch. Do not rerun unrelated or overlapping suites

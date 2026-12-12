@@ -3,10 +3,12 @@ import json
 from pathlib import Path
 import plistlib
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
+import acceptance
 import check_release
 
 
@@ -80,6 +82,212 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(self.run_public_check(downloads)['errors'], [
             'GitHub default-branch README differs from local current README',
         ])
+
+
+class CandidateAcceptance(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(prefix="countdown-acceptance-")
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name) / "repo"
+        self.root.mkdir()
+        self.git("init", "-q", "-b", "main")
+        self.git("commit", "--allow-empty", "-qm", "Previous")
+        self.assets = self.root.parent / "assets"
+        self.assets.mkdir()
+        self.directory = self.root / "docs/images/v9.2.1"
+        self.directory.mkdir(parents=True)
+        self.test = "Tests/Checks.swift::testSave"
+        self.case = {"id": "save", "kind": "feature", "test": self.test,
+                     "requirement": "Save", "action": "Save and reopen", "expected": "Value restored"}
+        self.plan = {"previousTag": "v9.2.0", "cases": [self.case]}
+        self.report = {"version": "9.2.1", "build": "42", "errors": []}
+        self.receipt = {
+            "results": [dict(self.proof("run.txt", "testSave passed"), id="save", test=self.test,
+                             executed=1, failed=0, skipped=0)],
+            "checks": {name: self.proof(name + ".txt", name + " accepted") for name in acceptance.CHECKS},
+        }
+        self.source = self.root / "Tests/Checks.swift"
+        self.source.parent.mkdir()
+        self.source.write_text("func testSave() throws { precondition(reopen() == saved) }")
+        self.audit = {"status": "passed", "version": "9.2.1", "build": "42"}
+        for field in ("archiveSignatureVerified", "feedSignatureVerified", "exactFeedBoundaryVerified",
+                      "modifiedPayloadsRejected", "extractedBytesModesAndSymlinksMatch", "deepStrictCodesignPassed"):
+            self.audit[field] = True
+        for name, field in (("CountdownManager-9.2.1-42.zip", "archiveSHA256"), ("appcast.xml", "feedSHA256")):
+            (self.assets / name).write_text(name)
+            self.audit[field] = acceptance.digest(self.assets / name)
+
+    def git(self, *args):
+        return subprocess.check_output(["git", "-C", self.root, "-c", "user.name=Test",
+                                        "-c", "user.email=test@example.invalid", "-c", "commit.gpgsign=false",
+                                        "-c", "tag.gpgsign=false", "-c", "core.hooksPath=/dev/null", *args],
+                                       text=True).strip()
+
+    def proof(self, name, text):
+        path = self.directory / name
+        path.write_text(text)
+        return {"observed": text, "status": "passed", "evidence": name, "sha256": acceptance.digest(path)}
+
+    def commit(self):
+        self.git("add", ".")
+        self.git("commit", "-qm", "Fixture")
+
+    def freeze(self):
+        self.git("tag", "v9.2.0")
+        plan = self.directory / "acceptance-plan.json"
+        plan.write_text(json.dumps(self.plan))
+        self.commit()
+        self.audit["buildSourceCommit"] = self.git("rev-parse", "HEAD")
+        audit = self.directory / "artifact-audit.json"
+        audit.write_text(json.dumps(self.audit))
+        self.receipt.update(buildSourceCommit=self.audit["buildSourceCommit"],
+                            planSHA256=acceptance.digest(plan), auditSHA256=acceptance.digest(audit))
+        self.save_receipt()
+
+    def save_receipt(self):
+        (self.directory / "acceptance.json").write_text(json.dumps(self.receipt))
+        self.commit()
+
+    def check(self):
+        self.report["errors"] = []
+        acceptance.check_candidate(self.root, self.report, self.assets)
+
+    def test_complete_feature_and_manual_boundary(self):
+        self.plan["cases"].append(dict(self.case, id="real", kind="manual", automatedCase="save",
+                                       limitation="External device"))
+        self.receipt["results"].append(dict(self.proof("device.txt", "Opened on device"),
+                                            id="real", observer="Owner"))
+        self.freeze()
+        self.check()
+        self.assertEqual(self.report["errors"], [])
+        self.assertEqual(self.report["acceptance"]["passed"], 2)
+
+    def test_candidate_command_requires_a_plan_and_actual_results(self):
+        info = self.root / "Resources/Info.plist"
+        info.parent.mkdir()
+        info.write_bytes(plistlib.dumps({"CFBundleShortVersionString": "9.2.1", "CFBundleVersion": "42"}))
+        help_source = self.root / "Sources/CountdownManager/WhatsNew.swift"
+        help_source.parent.mkdir(parents=True)
+        help_source.write_text('static let releaseID = "9.2.1"')
+        (self.directory / "current.png").write_bytes(b"fixture")
+        (self.root / "README.md").write_text('9.2.1\n<img src="docs/images/v9.2.1/current.png">')
+        self.freeze()
+        args = [sys.executable, "-B", check_release.__file__, "--root", self.root, "--candidate", self.assets]
+        success = subprocess.run(args, text=True, capture_output=True, check=True)
+        self.assertEqual(json.loads(success.stdout)["decision"], "passed")
+        self.receipt["results"] = []
+        self.save_receipt()
+        blocked = subprocess.run(args, text=True, capture_output=True)
+        self.assertEqual(blocked.returncode, 1)
+        self.assertEqual(json.loads(blocked.stdout)["decision"], "blocked")
+
+    def test_manual_observation_cannot_replace_the_automated_case(self):
+        self.case.update(kind="manual", automatedCase="missing", limitation="Native input")
+        self.receipt["results"][0]["observer"] = "Owner"
+        self.plan["noBehaviourChangeReason"] = "Existing behaviour"
+        self.freeze()
+        self.check()
+        self.assertIn("automated product case", self.report["errors"][0])
+
+    def test_rewriting_the_frozen_plan_is_rejected(self):
+        self.freeze()
+        path = self.directory / "acceptance-plan.json"
+        self.case["expected"] = "Changed after the run"
+        path.write_text(json.dumps(self.plan))
+        self.receipt["planSHA256"] = acceptance.digest(path)
+        self.save_receipt()
+        with self.assertRaisesRegex(ValueError, "frozen"):
+            self.check()
+
+    def test_no_automated_test_for_feature(self):
+        self.case.pop("test")
+        self.freeze()
+        self.check()
+        self.assertIn("Missing test", self.report["errors"][0])
+
+    def test_unchanged_test_file_for_new_behaviour(self):
+        self.commit()
+        self.freeze()
+        self.check()
+        self.assertIn("not added or strengthened", self.report["errors"][0])
+
+    def test_missing_test_function(self):
+        self.source.write_text("// func testSave()\nfunc other() {}")
+        self.freeze()
+        self.check()
+        self.assertIn("absent", self.report["errors"][0])
+
+    def test_result_must_match_the_plan_exactly(self):
+        self.freeze()
+        case = self.receipt["results"][0]
+        for results in ([], [case, case], [dict(case, id="different")]):
+            self.receipt["results"] = results
+            self.save_receipt()
+            with self.assertRaises(ValueError):
+                self.check()
+
+    def test_empty_failed_skipped_or_unrelated_execution(self):
+        self.freeze()
+        result = self.receipt["results"][0]
+        for change in ({"executed": 0}, {"failed": 1}, {"skipped": 1}, {"test": "other"},
+                       {"status": "inconclusive"}, {"status": "flaky"}, {"executed": True},
+                       self.proof("wrong.txt", "another test passed")):
+            with self.subTest(change=change):
+                self.receipt["results"] = [dict(result, **change)]
+                self.save_receipt()
+                self.check()
+                self.assertTrue(self.report["errors"])
+
+    def test_fix_needs_a_reproduction_of_the_same_fault(self):
+        self.case["kind"] = "fix"
+        self.freeze()
+        self.check()
+        self.assertIn("reproduction", self.report["errors"][0])
+        self.receipt["results"][0]["reproduction"] = dict(
+            self.proof("before.txt", "testSave rejected the old value"), status="reproduced", test=self.test)
+        self.save_receipt()
+        self.check()
+        self.assertEqual(self.report["errors"], [])
+
+    def test_missing_or_negative_verdict(self):
+        self.freeze()
+        review = self.receipt["checks"].pop("coverage")
+        self.save_receipt()
+        with self.assertRaisesRegex(ValueError, "verdicts"):
+            self.check()
+        self.receipt["checks"]["coverage"] = dict(review, status="changes required")
+        self.save_receipt()
+        self.check()
+        self.assertIn("coverage", self.report["errors"][0])
+
+    def test_missing_and_modified_evidence(self):
+        self.freeze()
+        log = self.directory / "run.txt"
+        log.unlink()
+        self.commit()
+        self.check()
+        self.assertIn("Missing", self.report["errors"][0])
+        log.write_text("altered")
+        self.commit()
+        self.check()
+        self.assertIn("digest mismatch", self.report["errors"][0])
+
+    def test_stale_receipt_or_different_asset(self):
+        self.freeze()
+        self.receipt["planSHA256"] = "stale"
+        self.save_receipt()
+        with self.assertRaisesRegex(ValueError, "Stale"):
+            self.check()
+        (self.assets / "appcast.xml").write_bytes(b"modified")
+        with self.assertRaisesRegex(ValueError, "asset"):
+            self.check()
+
+    def test_stale_source(self):
+        self.freeze()
+        self.source.write_text("func testSave() {}")
+        self.commit()
+        with self.assertRaisesRegex(ValueError, "inputs changed"):
+            self.check()
 
 
 if __name__ == '__main__':
