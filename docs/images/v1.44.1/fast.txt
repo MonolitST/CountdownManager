@@ -1,0 +1,78 @@
+Verification: native design source and build contract
+Ran 8 tests in 37.431s
+OK
+Ran 20 tests in 0.112s
+OK
+Verification: localization resources
+Ran 2 tests in 0.076s
+OK
+Verification: CoreChecks
+PASS links: URL schemes/Unicode/whitespace, normalization, empty/full/overflow, identities, legacy and malformed JSON
+PASS links repository: restart, rejected raw save and stale revision preserve durable data
+PASS record repository: own snapshot and attachment root, unaffected event writer, corrupt-data protection and owned cleanup
+PASS money amounts and periods: exact cents, numeric input, calendar boundaries and no future buckets
+PASS monthly money history: actual monthly totals, year crossing, zero months, current partial month and bounded ranges
+PASS money persistence: independent snapshots, retry, stale/concurrent writers and corrupt-value protection
+PASS money balance persistence: legacy array compatibility, single-file commits, stale writers and corrupt checkpoint
+PASS core regression: rejected edits, stale subtask actions and full-checklist replacement
+PASS core regression: fresh-repository lifecycle, rejected revisions, filesystem retry and corrupt JSON preservation
+PASS automatic titles: legacy compatibility, strict metadata, canonical date boundaries, validation guards, expiry without rollover, revision snapshots and restart
+PASS week date deduplication: existing ordinary and automatic events, three preserved tasks, four missing dates and zero-change repeat
+PASS week core: explicit day identity/legacy metadata, seven weekday ranges, Sunday next week, locale/time-zone/DST/year boundaries, defaults, same-date ordinary events, stable renamed days and repository restart
+PASS retained core lifecycle: ordinary expiry, primary preservation, post-date edits/tasks, four civil boundaries, rejected backdating and stale drafts
+PASS retained attachments: restart and midnight keep identity/bytes; ordinary expiry cleanup; failed delete retains copy; successful delete cleans only owned copy
+PASS subtask transfer core: exact task identity/text/completion, neighboring order, source/target metadata, favorite and JSON
+PASS subtask transfer guards: completed/missing/foreign tasks, source expiry, occupied/date-changed destinations, same event, final-slot capacity and retry
+PASS core event copy: fresh identities, inherited note/file allowances, source/date guards and independent Save-attempt files
+PASS core attachments: metadata compatibility, copy/restart, Save/Cancel/failure, revisions, expiry, safe cleanup and original preservation
+PASS unit: event validation, subtask count and text limits, trim, completion order, Today creation/editing, midnight rejection and expiry, stable event order, legacy/new JSON, repository revisions, calendar and emoji
+Verification: UIChecks
+PASS localized storage failures: localized messages, failed read and write, no system error copy in banners
+PASS panel presentation: pending show, native visibility, rapid toggles and deactivation before status action
+PASS WhatsNewHistory: unseen reads/unpresented owner, explicit/idempotent mark, reopened owner, new release and isolated defaults; UI admission is separate evidence
+PASS Onboarding profiles: fresh, pre-existing stores and preferences, shared skip with recreation, manual replay and future release
+PASS Onboarding actions: real completion boundaries, task relevance, surface and identity checks, learned and dismissed state
+PASS Help padding probe: full row accepted; text-only and shortened hit targets rejected
+PASS materials delayed providers: all loads start together, drop order, reservation handoff and cancellation
+PASS image materials: data/file bytes, source names and aliases, lossless/file URL priority, staging cleanup, unsupported formats, durable copy, draft Cancel, late success/error cancellation and capacity cleanup
+PASS materials: Finder references, provider priority, exact target, local copies, durable additions, Unicode text, Cancel, limits and recovery
+PASS links opening: removed values and civil-day expiry reject stale clicks before rendering refresh
+PASS links workflows: draft/Cancel/Save/restart, invalid drafts, stale identity, browser rejection, failed write retains disk and draft
+PASS record workflows: separate lifetime, stable order, checklist, links, persistence failure/retry, reload and delete
+PASS record monkey storage: 103 checked actions across 3 seeds × 48 draws
+PASS configured quotas: independent stores reopen after lowering/reset, preserve payload and files, reject growth, and keep copy and transfer usable
+PASS money charts: distinct whole-kopeck ticks, proportional marks and shared monthly history scale
+PASS Money Today: exact signed totals, shared scale, small markers and a bounded itemized view
+PASS Money spending map: proportional, deterministic geometry, nearby tones and exact small-item identities
+PASS Money mosaic: chronological contiguous periods, independent areas and dense mixed operations
+PASS dense Money mosaic: compact ordered columns keep chronology, scale and coverage at two canvas widths
+PASS Money search: archived and unlabelled rows, exact cents, localized input, type scope and journal order
+PASS money reports: calendar boundaries, exact amounts, Cyrillic, row wrapping and repeated page headings
+PASS event PDF: snapshot, complete wrapped checklist in display order, pagination, localization, write failure and retry
+PASS money store: committed state, exact identities, future-date guard, read safety and write retry
+PASS money balance: unset and zero, day boundaries, reconciled IDs, corrections, deletion and restart
+PASS money balance failure and compatibility: failed commit retry, valid legacy writes and wide exact totals
+PASS subtask reorder: failed write restores original order, retry persists exactly once, stale move rejected
+PASS historical attachment limit: existing over-limit copies survive load, unrelated Save and repository reload
+PASS attachment Store workflows: copy/Save/reload/removal, Cancel and active pins, failed Save retry, durable expiry cleanup, override refusal and attachment batch limit
+PASS attachment thumbnails: real PNG/MP4, PDF page zero, bounded raster, corrupt/missing/type fallback, pre-cancellation and unchanged file bytes
+PASS attachment preview: late/cancelled/same-ID resolution, missing copy, independent surfaces, owner/current-file removal and four seeded 180-command identity sequences
+PASS Mars opening turn: finite slow full circle, fixed center, linear phases and no repetition
+PASS Mars opening lifecycle: real layer start/restart/stop, other animation preservation and reduced motion
+PASS regression workflows: edited event reload/identity, rejected and failed edit retry, durable checklist preference cleanup, failed midnight normalization retry
+PASS editor draft regression: repeated remove/add and neighbor edits, empty-row Save validation, discard/reopen and durable Save; Thursday/Friday boundary titles and manual override
+PASS automatic titles: draft entry routes, identical/Unicode/manual/reset edits, two-way failed Save retry, Cancel and durable reload, expired/missing identity rejection; 8 overlapping-write outcomes; 4 reproducible seeds × 192 actions
+PASS week workflows: stable day origin through draft edits, preview without writes, failed batch rollback/retry, single complete snapshot, durable restart/idempotence and stale-midnight re-review
+PASS retained materials: saved links open after midnight; copied files, web links and exact text append durably; editor/reload retain all fields; invalid and expired targets preserve bytes
+PASS retained UI state: desktop/month/past grouping and mini order; primary/no duplicates/search; Russian labels; draft Save/Cancel; midnight failure/retry, post-date edits, attachment access and failed-edit rollback/retry
+PASS event copy workflows: independent identities/files, source preservation, draft cancellation, atomic file/write failures and retry, duplicate admission, source/date revalidation and inherited legacy content
+PASS subtask transfer cancellation: canceled task performs no writes; canceled drafts reject delayed save on both surfaces
+PASS subtask transfer stale selection: recipient date/capacity/legacy identity changes reject before transfer writes
+PASS subtask transfer failed midnight: rollback followed by ordinary expiry creates no ghost receiver
+PASS subtask transfer queued event saves: stale source/target edits rejected, unrelated edits and unchanged failed-transfer source allowed, moved UUID exactly once
+PASS subtask transfer workflows: atomic failure/retry, durable restart, one in-flight snapshot, midnight revalidation and owned-file preservation
+Async workflow regression checks passed (3 workflows)
+PASS UI state: Event terminology, human date/countdown, empty state, no 0/0, disclosure 2/5, grouping and completed state, editor focus/active-subtask/emoji isolation, quick CRUD/toggle/configured limit, collapse persistence, Today editor/save and midnight rejection, stable event order, menu-bar presentation and overlapping persistence outcomes; missing-event edit cannot recreate data; isolated mode cannot manage login items; today/tomorrow day defaults, seven Russian weekdays, civil-date boundaries and title override
+Verification: English localization
+PASS localized storage failures: localized messages, failed read and write, no system error copy in banners
+PASS English localization: dates, counts, sizes, automatic titles after Save/transfer/week, editor and search

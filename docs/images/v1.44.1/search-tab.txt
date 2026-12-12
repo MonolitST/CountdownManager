@@ -1,0 +1,4 @@
+macOS 27.2.1 / arm64
+Xcode fixture on the tab-focus branch, SDK 27.2, keyboard navigation off. Search retained keyboard input on both surfaces of the desktop inspector. Header focus policy and accessibility grouping unchanged since this test.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopSearchTabSkipsDetailTrash]' started.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopSearchTabSkipsDetailTrash]' passed (11.206 seconds).

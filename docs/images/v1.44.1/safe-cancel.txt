@@ -1,0 +1,4 @@
+macOS 27.2.1 / arm64
+Isolated tab-focus Xcode fixture, SDK 27.2. Space cancelled on Keep It in both sections. Escape from search preserved its focus. Neither file changed.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopDeletionConfirmKeyboardFocusAndEscape]' started.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopDeletionConfirmKeyboardFocusAndEscape]' passed (24.087 seconds).

@@ -1,0 +1,4 @@
+macOS 27.2.1 / arm64
+Isolated Xcode fixture, SDK 27.2. Back-tab went directly to date. Space cancelled in desktop and mini, journal bytes preserved.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneySearchBackTabSkipsOperationTrash]' started.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneySearchBackTabSkipsOperationTrash]' passed (19.084 seconds).

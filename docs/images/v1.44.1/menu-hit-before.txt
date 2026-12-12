@@ -1,0 +1,5 @@
+macOS 27.2.1 / arm64
+Before the rectangular hit shape the first inside corner missed on the ordinary card.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMiniEventActionMenuUsesFullSlot]' started.
+XCUITests/CountdownManagerXCUITests.swift:3380: error: -[CountdownManagerXCUITests.CountdownManagerXCUITests testMiniEventActionMenuUsesFullSlot] : XCTAssertTrue failed - Menu did not open at (3.0, 3.0) for 44444444-4444-4444-8444-444444444444
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMiniEventActionMenuUsesFullSlot]' failed (8.276 seconds).

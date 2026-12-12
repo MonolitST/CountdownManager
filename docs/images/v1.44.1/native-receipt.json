@@ -1,0 +1,45 @@
+{
+  "windows": {
+    "applicationBuild": "81",
+    "applicationVersion": "1.44.1",
+    "executableSHA256": "825c4ff866bf3425857c6fd2b56e755f4734a7d365a6227d191cbcf28b5476af",
+    "syntheticData": true,
+    "result": "PASS: 1/1",
+    "captures": 4,
+    "retained": {
+      "event-pdf-desktop-light.png": "8f1a796104d17018794909d419ebe6f12ba7bc6e82c0c76034c599741a482ccf",
+      "event-pdf-mini-dark.png": "70c5153806265a6c76dbae389a2d44fd22ee6e264f0e2ec07bf2e0a5c90bce1d"
+    }
+  },
+  "press": {
+    "applicationBuild": "81",
+    "applicationVersion": "1.44.1",
+    "executableSHA256": "825c4ff866bf3425857c6fd2b56e755f4734a7d365a6227d191cbcf28b5476af",
+    "syntheticData": true,
+    "result": "PASS: 15/15",
+    "captures": 12,
+    "retained": {}
+  },
+  "whatsNewRU": {
+    "applicationBuild": "81",
+    "applicationVersion": "1.44.1",
+    "executableSHA256": "825c4ff866bf3425857c6fd2b56e755f4734a7d365a6227d191cbcf28b5476af",
+    "syntheticData": true,
+    "result": "PASS: 1/1",
+    "captures": 4,
+    "retained": {
+      "whats-new-ru.png": "75ee58159cd57153b65035efbf7518ddcd8fc09c7c6a98a1454aaeb3c05a8708"
+    }
+  },
+  "whatsNewEN": {
+    "applicationBuild": "81",
+    "applicationVersion": "1.44.1",
+    "executableSHA256": "825c4ff866bf3425857c6fd2b56e755f4734a7d365a6227d191cbcf28b5476af",
+    "syntheticData": true,
+    "result": "PASS: 1/1",
+    "captures": 4,
+    "retained": {
+      "whats-new-en.png": "5093a703b1059dff161b08b6b6918686987458052bbd33e5b67b1353576287bb"
+    }
+  }
+}
