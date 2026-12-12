@@ -2,19 +2,18 @@
 
 ## Current published release
 
-[Countdown Manager 1.44.0 / build 80](https://github.com/MonolitST/CountdownManager/releases/tag/v1.44.0)
+[Countdown Manager 1.44.1 / build 81](https://github.com/MonolitST/CountdownManager/releases/tag/v1.44.1)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-12 Moscow time. Saved events can be exported as PDFs from the desktop details
-and the mini-panel card menu. The system dialog lets the user choose a name and location.
-The PDF contains the title, full date, note and checklist with completion marks.
-Updates preserve an existing local configuration.
-[Release status](releases/v1.44.0.md) and [release notes](releases/v1.44.0-notes.md).
+2026-12-12 Moscow time. This release fixes the mini-panel event menu hit area,
+adds press feedback in event and record details, and respects macOS keyboard navigation
+for trash buttons in desktop details and Money lists.
+[Release status](releases/v1.44.1.md) and [release notes](releases/v1.44.1-notes.md).
 
-The annotated tag targets reviewed main commit `9b2280330066e88917ed7b32cf535aa452ab4cc3`.
-[Public verification](images/v1.44.0/publication.json) and
-[package evidence](images/v1.44.0/PROVENANCE.md) record the signed assets and README.
-The handoff left verified 1.43.0 / build 79 running for the owner's manual update.
-[Handoff record](images/v1.44.0/handoff.json).
+The annotated tag targets reviewed main commit `ee38d3f00f87cb26515ef1f4fc529111a365bb58`.
+[Public verification](images/v1.44.1/publication.json) and
+[package evidence](images/v1.44.1/PROVENANCE.md) record the signed assets and README.
+The handoff left verified 1.44.0 / build 80 running for the owner's manual update.
+[Handoff record](images/v1.44.1/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.

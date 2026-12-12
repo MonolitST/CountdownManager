@@ -1,0 +1,49 @@
+{
+  "status": "verified",
+  "version": "1.44.1",
+  "build": "81",
+  "publishedAtMoscow": "2026-12-12T04:34:45+03:00",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.44.1",
+  "releaseId": 479060179,
+  "publishedAsLatest": true,
+  "tagCommit": "ee38d3f00f87cb26515ef1f4fc529111a365bb58",
+  "defaultBranch": "main",
+  "defaultBranchCommitAtVerification": "ee38d3f00f87cb26515ef1f4fc529111a365bb58",
+  "readmeSHA256": "f032db32199d0887c935e05377ee92933b2797a1d4612675720c731a56d5d232",
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "05de1dd79a30d2bbd6e52468beec51e677d4ecef33c0c7a931513334bbca84d5",
+      "bytes": 147195
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "32b149e5ec5f749c6fff64f80989d5fd9280bba389f2266a6dc3e56e69963f5d",
+      "bytes": 10817964
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "8b48963d53a932e2a75766b406851e39e609ad9dbf8d04fa66dfa977b1f73670",
+      "bytes": 3146
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "8b48963d53a932e2a75766b406851e39e609ad9dbf8d04fa66dfa977b1f73670",
+      "bytes": 3146
+    }
+  },
+  "homepageImages": {
+    "docs/images/v1.44.1/event-pdf-desktop-light.png": {
+      "status": 200,
+      "sha256": "8f1a796104d17018794909d419ebe6f12ba7bc6e82c0c76034c599741a482ccf"
+    },
+    "docs/images/v1.44.1/event-pdf-mini-dark.png": {
+      "status": 200,
+      "sha256": "70c5153806265a6c76dbae389a2d44fd22ee6e264f0e2ec07bf2e0a5c90bce1d"
+    }
+  },
+  "releaseBodyMatchesReviewedNotes": true,
+  "renderedHomepageContainsBothImages": true,
+  "publicationWorkflow": "GitHub release form in the Codex in-app browser",
+  "candidateDecision": "passed"
+}
