@@ -466,12 +466,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.eventMenuHeading" = "Easier access to event actions";
-"whatsNew.eventMenuText" = "In the mini panel, click anywhere in the three-dot button to save a PDF or duplicate an event.";
-"whatsNew.pressHeading" = "Button feedback";
-"whatsNew.pressText" = "In the main window, event and record action icons shrink slightly when pressed. With Reduce Motion on, they dim in place.";
-"whatsNew.tabHeading" = "Keyboard navigation";
-"whatsNew.tabText" = "When Keyboard Navigation is off in macOS, Tab and Shift-Tab skip the trash buttons in event and record details and in Money lists.";
+"whatsNew.moneyNamesHeading" = "Group transactions by name";
+"whatsNew.moneyNamesText" = "In Money, the day map groups matching names. “Coffee” and “coffee” share a tile with their total and transaction count.";
+"whatsNew.moneyShareHeading" = "Compare shares over time";
+"whatsNew.moneyShareText" = "Choose By name above the map to compare groups over 7 or 30 days, several months or all time. Expenses and income have separate percentages.";
+"whatsNew.moneyDetailsHeading" = "Inspect a group";
+"whatsNew.moneyDetailsText" = "Select a period tile or a row in Smaller amounts to see the original transactions and dates. You can edit or delete each one individually.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";

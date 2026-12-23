@@ -1,0 +1,134 @@
+{
+  "previousTag": "v1.44.1",
+  "cases": [
+    {
+      "id": "names",
+      "kind": "feature",
+      "requirement": "Group full labels ignoring case and extra whitespace per kind",
+      "action": "Combine variant spellings, literal and blank names, diacritics and both transaction types",
+      "expected": "Original rows preserved, 187.98 plus 139.99 equals 327.97, labels stay distinct where required.",
+      "test": "Tests/CountdownManagerUITests/MoneyChartChecks.swift::testMoneyNameGroups"
+    },
+    {
+      "id": "regroup",
+      "kind": "feature",
+      "requirement": "Recalculate groups",
+      "action": "Move, correct, rename and delete a member",
+      "expected": "Membership, sums and share reflect only current records and dates.",
+      "test": "Tests/CountdownManagerUITests/MoneyChartChecks.swift::testMoneyNameGroupChanges"
+    },
+    {
+      "id": "dense",
+      "kind": "feature",
+      "requirement": "Handle dense groups and small shares",
+      "action": "Project 360 high-value records plus one kopeck",
+      "expected": "Wide exact totals, no false zero or 100 percent.",
+      "test": "Tests/CountdownManagerUITests/MoneyChartChecks.swift::testDenseMoneyNameGroups"
+    },
+    {
+      "id": "selected-day",
+      "kind": "change",
+      "requirement": "Combine names on a drilled day",
+      "action": "Open a day with two matching expenses and income, click a tile at minimum size",
+      "expected": "Read-only groups show exact signed totals, inspector retains all three operations.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifySpendingOperationTiles"
+    },
+    {
+      "id": "periods",
+      "kind": "feature",
+      "requirement": "Provide period and Today maps",
+      "action": "Open Today, 7/30 days, 3/6/12 months and All, select groups and return via chart and search",
+      "expected": "Exact scope, count and share by kind, dated rows, no journal or balance rewrite.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyMoneyNameGroups"
+    },
+    {
+      "id": "inspector",
+      "kind": "feature",
+      "requirement": "Retain independent inspectors",
+      "action": "Attempt group activation during Help, close Help, switch to History and back",
+      "expected": "Restore day actions without stale group selection.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyNameGroupInspectorReturns"
+    },
+    {
+      "id": "small",
+      "kind": "feature",
+      "requirement": "Open small unnamed groups",
+      "action": "Open the tiny group via disclosure, reassign a member, cancel and then confirm last deletion",
+      "expected": "Only correct group members shown, inspector returns to day.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifySmallNameGroup"
+    },
+    {
+      "id": "long-hover",
+      "kind": "change",
+      "requirement": "Connect truncated names with full rows",
+      "action": "Hover tile and row center and edge, leave and return",
+      "expected": "Link clears without moving viewport, selection or row frames.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyLongNameHover"
+    },
+    {
+      "id": "selection",
+      "kind": "feature",
+      "requirement": "Inspect and edit matching group members",
+      "action": "Click both edges, switch kind and mode, edit older member and use mini handoff",
+      "expected": "Dated member order, exact persisted edit, unaffected rows intact and intended day restored.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameMapSelectsOnlyMatchingRows"
+    },
+    {
+      "id": "hover-escape",
+      "kind": "fix",
+      "requirement": "Keep visible linked hover after editor dismissal",
+      "action": "Open long label disclosure, hover both ways, edit, Escape, Back, repeat and use keyboard",
+      "expected": "Tint and outline appear and clear, frames and journal stay stable, Space selects the right members.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameMapFullTitleAndKeyboardSelection"
+    },
+    {
+      "id": "retry",
+      "kind": "fix",
+      "requirement": "Drop stale selection after conflicting journal write",
+      "action": "Replace isolated journal during confirmation, retry, add a matching name",
+      "expected": "Preserve replacement and display both rows in day inspector.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameSelectionDoesNotReturnAfterJournalConflict"
+    },
+    {
+      "id": "date-navigation",
+      "kind": "regression",
+      "requirement": "Retain date map and keyboard semantics",
+      "action": "Scroll and drill down to month and day while editing date and using search",
+      "expected": "Exact amounts, no search takeover, tiny date opens correctly, bytes preserved.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneySpendingTilesScrollDrillDownAndKeepSearch"
+    },
+    {
+      "id": "today",
+      "kind": "change",
+      "requirement": "Retain individual chart amounts and current group control",
+      "action": "Prepend a blank expense to the same daily group",
+      "expected": "Original chart segments remain, one total replaces obsolete map control.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyMoneyTodayChart"
+    },
+    {
+      "id": "money",
+      "kind": "regression",
+      "requirement": "Preserve shared journal and neighbors",
+      "action": "Exercise mini, desktop, editor recovery, history, report sheet and balance",
+      "expected": "All native Money checks pass with isolated fixtures.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyMoney"
+    },
+    {
+      "id": "release-help",
+      "kind": "regression",
+      "requirement": "Show current release highlights at a safe opening",
+      "action": "Use isolated first opening and both Settings entries in Russian and English",
+      "expected": "Correct release ID, 430 by 560 window, retained timer and editor data, dismiss and reopen.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyWhatsNew"
+    },
+    {
+      "id": "manual-map",
+      "kind": "manual",
+      "requirement": "Verify visual and input continuity on the actual window",
+      "action": "Open a group, cancel an edit, return, hover both ways and use pointer edges and keyboard",
+      "expected": "Visible highlights recover, active targets remain independent, browsing preserves the journal.",
+      "limitation": "Whole-window appearance, scroll stability and interaction quality require direct observation alongside automated assertions.",
+      "automatedCase": "hover-escape"
+    }
+  ]
+}
