@@ -1,0 +1,30 @@
+git diff --check v1.44.1 4887362650c33c0064ed545cad1c8ea3f8188a7c
+Exit 0. Changes since previous tag:
+M	CountdownManager.xcodeproj/project.pbxproj
+M	DESIGN.md
+M	README.md
+M	Resources/Info.plist
+M	Sources/CountdownCore/Resources/en.lproj/Localizable.strings
+M	Sources/CountdownCore/Resources/ru.lproj/Localizable.strings
+M	Sources/CountdownManager/DesktopSmokeRuntime.swift
+A	Sources/CountdownManager/MoneyNameGroup.swift
+M	Sources/CountdownManager/MoneySpendingTiles.swift
+M	Sources/CountdownManager/MoneyViews.swift
+M	Sources/CountdownManager/WhatsNew.swift
+M	Tests/CountdownManagerUITests/MoneyChartChecks.swift
+M	XCUITests/CountdownManagerXCUITests.swift
+M	docs/ARCHITECTURE.md
+M	docs/PRODUCT.md
+M	docs/UPDATES.md
+M	docs/VERIFICATION.md
+A	docs/images/v1.44.1/handoff.json
+A	docs/images/v1.44.1/money-groups-unreleased/PROVENANCE.md
+A	docs/images/v1.44.1/money-groups-unreleased/desktop-money-name-groups-dark.png
+A	docs/images/v1.44.1/money-groups-unreleased/desktop-money-name-groups-today-light.png
+A	docs/images/v1.44.1/money-groups-unreleased/mini-money-light.png
+A	docs/images/v1.44.1/publication.json
+A	docs/images/v1.45.0/acceptance-plan.json
+M	docs/releases/v1.44.1.md
+A	docs/releases/v1.45.0-notes.html
+A	docs/releases/v1.45.0-notes.md
+A	docs/releases/v1.45.0.md

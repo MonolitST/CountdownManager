@@ -1,0 +1,112 @@
+{
+  "buildSourceCommit": "4887362650c33c0064ed545cad1c8ea3f8188a7c",
+  "version": "1.45.0",
+  "build": 82,
+  "route": "LaunchServices, separate marked homes, extracted signed ZIP",
+  "testedFunctions": [
+    "verifySpendingOperationTiles",
+    "verifyMoneyNameGroups",
+    "verifyNameGroupInspectorReturns",
+    "verifySmallNameGroup",
+    "verifyLongNameHover",
+    "verifyMoneyTodayChart",
+    "verifyMoney",
+    "verifyWhatsNew"
+  ],
+  "runs": [
+    {
+      "run": "money-ru3",
+      "executableSHA256": "c8da0d85395e12ca49eeaaefc93a41af3412411c52b24e80021cc7ae8eaf754e",
+      "observations": [
+        "DesktopSmoke",
+        "✓ Unreadable-journal retry preserves the native draft",
+        "✓ Mini balance has a real edge target, native field focus, validated input, Cancel and exact first save",
+        "✓ Native mini-panel focus, numeric editing and precise save",
+        "✓ Money results with the maximum signed amounts and long Russian notes fit the native 280-point pane",
+        "✓ Saving a nonmatching operation through Money Help clears search and reveals its exact editable day from History",
+        "✓ Money search browses all saved operations, restores chart context and fits both window sizes",
+        "✓ Chart ends native date editing and the date field accepts keyboard input again",
+        "✓ Native handoff, annual drill-down and report sheet",
+        "✓ Visible mini trash, cancel, shared delete and neighboring sections",
+        "✓ Today links pointer and keyboard selection, reflows at minimum width and leaves journal bytes unchanged",
+        "✓ Today shows exact signed operations in empty, expense-only, income-only and mixed cases; small markers remain selectable",
+        "✓ Today switches at 13 operations and keeps a 100-operation chart compact with exact totals and the editable day list",
+        "✓ Independent spending and income scales retain both amounts across daily and annual navigation",
+        "✓ Alternating populated and empty dates from the visible scrolled chart preserves its viewport",
+        "✓ Six calendar months include the current month and return to the same range after drill-down",
+        "✓ Releasing a date outside cancels navigation; the day combines two identical expenses and retains all editable rows",
+        "✓ Smaller amounts responds to native clicks on its title, arrow, gap and trailing edge",
+        "✓ Alternating populated and empty dates from the visible scrolled chart preserves its viewport",
+        "✓ Date selection preserves scroll position with the smaller amounts disclosure open",
+        "✓ At the end of a long disclosure, an empty day stays readable and offers an explicit collapse",
+        "✓ A clickable narrow tile also shows its exact amount in the smaller-amounts disclosure",
+        "✓ Keyboard focus links a tile and its disclosed amount without moving the map, row or selected date",
+        "✓ Thirty native date groups fill chronological columns; both colors, including a tiny piece, open the same date",
+        "✓ Native mouse movement links both colors to their disclosed amounts and clears on exit without moving the map",
+        "✓ One native smaller-amounts row opens a passive mixed date and exposes both signed values",
+        "✓ A passive expense-only date has one fallback action with the signed expense and exact zero income",
+        "✓ Help and History clear a selected name and restore day actions beside the period name map",
+        "✓ Today keeps each chart segment while the name map combines repeated expenses to the cent",
+        "✓ Name maps use every period boundary and separate shares per type; clicks reveal only matching dated rows",
+        "✓ A long name alone exposes its full row and keeps bidirectional hover without changing the day",
+        "✓ A narrow unnamed group opens from Smaller amounts and reflects a rename and deletion without stale rows",
+        "✓ Chart and tile selection show the same day, including income-only and empty dates, without changing journal bytes",
+        "✓ The map shows both directions together, preserving chronological groups and each direction's area proportions",
+        "✓ Monthly history reads exact totals, handles empty months and independent series, follows native pointers and arrows, and reflows at minimum desktop size",
+        "✓ Deleting the last operation in cash flow removes its History row, updates totals and preserves neighboring operations",
+        "✓ Cancel restores balance action focus; native Space reopens its sheet",
+        "✓ Cancel restores focus to the balance action in the mini-panel before and after setup",
+        "✓ Balance conflict and Retry preserve the draft and return to the keyboard-operable pencil on both surfaces",
+        "✓ Native desktop adjustment keeps History selection, supports Cancel and zero, and updates the mini without rewriting operations",
+        "✓ The extreme balance fits one line below its independently clickable adjustment action",
+        "PASS: 40/40"
+      ]
+    },
+    {
+      "run": "map-en",
+      "executableSHA256": "c8da0d85395e12ca49eeaaefc93a41af3412411c52b24e80021cc7ae8eaf754e",
+      "observations": [
+        "DesktopSmoke",
+        "✓ Alternating populated and empty dates from the visible scrolled chart preserves its viewport",
+        "✓ Six calendar months include the current month and return to the same range after drill-down",
+        "✓ Releasing a date outside cancels navigation; the day combines two identical expenses and retains all editable rows",
+        "✓ Smaller amounts responds to native clicks on its title, arrow, gap and trailing edge",
+        "✓ Alternating populated and empty dates from the visible scrolled chart preserves its viewport",
+        "✓ Date selection preserves scroll position with the smaller amounts disclosure open",
+        "✓ At the end of a long disclosure, an empty day stays readable and offers an explicit collapse",
+        "✓ A clickable narrow tile also shows its exact amount in the smaller-amounts disclosure",
+        "✓ Keyboard focus links a tile and its disclosed amount without moving the map, row or selected date",
+        "✓ Thirty native date groups fill chronological columns; both colors, including a tiny piece, open the same date",
+        "✓ Native mouse movement links both colors to their disclosed amounts and clears on exit without moving the map",
+        "✓ One native smaller-amounts row opens a passive mixed date and exposes both signed values",
+        "✓ A passive expense-only date has one fallback action with the signed expense and exact zero income",
+        "✓ Help and History clear a selected name and restore day actions beside the period name map",
+        "✓ Today keeps each chart segment while the name map combines repeated expenses to the cent",
+        "✓ Name maps use every period boundary and separate shares per type; clicks reveal only matching dated rows",
+        "✓ A long name alone exposes its full row and keeps bidirectional hover without changing the day",
+        "✓ A narrow unnamed group opens from Smaller amounts and reflects a rename and deletion without stale rows",
+        "✓ Chart and tile selection show the same day, including income-only and empty dates, without changing journal bytes",
+        "✓ The map shows both directions together, preserving chronological groups and each direction's area proportions",
+        "PASS: 20/20"
+      ]
+    },
+    {
+      "run": "new-ru",
+      "executableSHA256": "c8da0d85395e12ca49eeaaefc93a41af3412411c52b24e80021cc7ae8eaf754e",
+      "observations": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ]
+    },
+    {
+      "run": "new-en",
+      "executableSHA256": "c8da0d85395e12ca49eeaaefc93a41af3412411c52b24e80021cc7ae8eaf754e",
+      "observations": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ]
+    }
+  ]
+}

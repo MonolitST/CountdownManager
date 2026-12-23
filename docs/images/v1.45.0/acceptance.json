@@ -1,0 +1,238 @@
+{
+  "buildSourceCommit": "4887362650c33c0064ed545cad1c8ea3f8188a7c",
+  "planSHA256": "55e4fa3330a645d3ae5c9cecc69f847c9a631c734a62b639dfced8f30f39076f",
+  "auditSHA256": "3e08a6619ba229e3d3c1118812b11e6d9287db93066c01dc129b34e150c2e8d7",
+  "results": [
+    {
+      "id": "names",
+      "status": "passed",
+      "observed": "Combined 187.98 and 139.99 to 327.97 while separating income, look-alikes, literal and missing labels.",
+      "evidence": "fast.txt",
+      "sha256": "6c365956427a59c6c26b5ff84679196db6ee4679c399cc6330622a34169e53db",
+      "test": "Tests/CountdownManagerUITests/MoneyChartChecks.swift::testMoneyNameGroups",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "regroup",
+      "status": "passed",
+      "observed": "Changed dates, labels and amounts regrouped exactly. Removing the earlier member left a single group with full share.",
+      "evidence": "fast.txt",
+      "sha256": "6c365956427a59c6c26b5ff84679196db6ee4679c399cc6330622a34169e53db",
+      "test": "Tests/CountdownManagerUITests/MoneyChartChecks.swift::testMoneyNameGroupChanges",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "dense",
+      "status": "passed",
+      "observed": "360 maximum-amount rows and a one-kopeck group retained totals and nonzero shares.",
+      "evidence": "fast.txt",
+      "sha256": "6c365956427a59c6c26b5ff84679196db6ee4679c399cc6330622a34169e53db",
+      "test": "Tests/CountdownManagerUITests/MoneyChartChecks.swift::testDenseMoneyNameGroups",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "selected-day",
+      "status": "passed",
+      "observed": "The two 850.50 expenses produced one 1701.00 group and the inspector retained both expenses plus the income.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifySpendingOperationTiles",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "periods",
+      "status": "passed",
+      "observed": "Verified Today and all six multi-day ranges, first and excluded days, separate shares, canceled press, group members, period changes and unchanged file bytes.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyMoneyNameGroups",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "inspector",
+      "status": "passed",
+      "observed": "Group clicks during Help or Search did not replace their inspector. Help, History and search dismissal restored day actions.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyNameGroupInspectorReturns",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "small",
+      "status": "passed",
+      "observed": "Two unnamed amounts grouped, renaming transferred the member, cancel preserved the remaining item and confirm removed only it.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifySmallNameGroup",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "long-hover",
+      "status": "passed",
+      "observed": "The long-title row and tile highlighted together on both pointer paths and cleared without geometry drift.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyLongNameHover",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "selection",
+      "status": "passed",
+      "observed": "Both tile edges opened correctly sorted dated expenses. A single member was renamed, neighbors and income retained and the mini handoff opened the correct day.",
+      "evidence": "xcui.txt",
+      "sha256": "295d41a64226a65c9a64bd3a85cc8b6a617e1f456227e002e0d4f0480680a40e",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameMapSelectsOnlyMatchingRows",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "hover-escape",
+      "status": "passed",
+      "observed": "Row tint and tile stroke appeared and cleared in both directions before and after Escape and Back. Geometry and stored bytes remained stable.",
+      "evidence": "xcui.txt",
+      "sha256": "295d41a64226a65c9a64bd3a85cc8b6a617e1f456227e002e0d4f0480680a40e",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameMapFullTitleAndKeyboardSelection",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "reproduction": {
+        "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameMapFullTitleAndKeyboardSelection",
+        "status": "reproduced",
+        "observed": "After Escape and Back the hover tint delta was zero, below the required 0.025.",
+        "evidence": "hover-escape-before.txt",
+        "sha256": "404a9b9b95f36bbcb676cf57d85c295abb2d81432d3451988dfbc9ea942dbb18"
+      }
+    },
+    {
+      "id": "retry",
+      "status": "passed",
+      "observed": "Conflict preserved the new journal. Retry followed by a same-name addition retained both day rows.",
+      "evidence": "xcui.txt",
+      "sha256": "295d41a64226a65c9a64bd3a85cc8b6a617e1f456227e002e0d4f0480680a40e",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameSelectionDoesNotReturnAfterJournalConflict",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "reproduction": {
+        "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneyNameSelectionDoesNotReturnAfterJournalConflict",
+        "status": "reproduced",
+        "observed": "The grouped selection reappeared after reloading and inserting the old name.",
+        "evidence": "retry-before.txt",
+        "sha256": "15c4adf8f5e3f74716fd952ce46a976c70a9ac07e37aaeb358833be1298893fc"
+      }
+    },
+    {
+      "id": "date-navigation",
+      "status": "passed",
+      "observed": "Native chart, date field, search and small date targets navigated the correct dates. Journal unchanged.",
+      "evidence": "xcui.txt",
+      "sha256": "295d41a64226a65c9a64bd3a85cc8b6a617e1f456227e002e0d4f0480680a40e",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testMoneySpendingTilesScrollDrillDownAndKeepSearch",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "today",
+      "status": "passed",
+      "observed": "Separate Today chart controls remained and the combined map control followed the new first member.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyMoneyTodayChart",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "money",
+      "status": "passed",
+      "observed": "Both surfaces passed the full Money run, including editing, balance recovery, History and the report sheet.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyMoney",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "release-help",
+      "status": "passed",
+      "observed": "The new ID and localized content opened in a 430 by 560 window after deferral. Dismissal and both settings routes preserved data.",
+      "evidence": "native.json",
+      "sha256": "3973737924d074645219065dcb273cc1d226c91e1a70e23e6917b2e31cbf0ce9",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyWhatsNew",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "manual-map",
+      "status": "passed",
+      "observed": "The QA agent observed focus, edge clicks, reversible hover after Escape, grouping and unchanged journal bytes on the reviewed feature binary.",
+      "evidence": "manual.md",
+      "sha256": "45d7beec7126487a2514d83853fe9157064d5fef96343852fe5e3c53e2c1a012",
+      "observer": "Dedicated manual QA agent via external pointer and keyboard"
+    }
+  ],
+  "checks": {
+    "swiftlint": {
+      "status": "passed",
+      "observed": "Strict lint completed without violations.",
+      "evidence": "fast.txt",
+      "sha256": "6c365956427a59c6c26b5ff84679196db6ee4679c399cc6330622a34169e53db"
+    },
+    "fast": {
+      "status": "passed",
+      "observed": "CoreChecks, UIChecks, native design gates and localization passed.",
+      "evidence": "fast.txt",
+      "sha256": "6c365956427a59c6c26b5ff84679196db6ee4679c399cc6330622a34169e53db"
+    },
+    "diff": {
+      "status": "passed",
+      "observed": "Whitespace checks passed for changes from v1.44.1.",
+      "evidence": "diff.txt",
+      "sha256": "d41b01725c1dc35b41002c4856efc7780cea8f8e26215260661a1bfc5e74298a"
+    },
+    "code": {
+      "status": "passed",
+      "observed": "Implementation, data ownership, event routing and release-only changes accepted.",
+      "evidence": "PROVENANCE.md",
+      "sha256": "c1e75ddc530a555d1b8f2ad0ec460c3c117c6a618c4a4c269e3c57465a6acf60"
+    },
+    "product": {
+      "status": "passed",
+      "observed": "Desktop groups, individual actions, shared and neighboring behavior and release UI accepted.",
+      "evidence": "PROVENANCE.md",
+      "sha256": "c1e75ddc530a555d1b8f2ad0ec460c3c117c6a618c4a4c269e3c57465a6acf60"
+    },
+    "coverage": {
+      "status": "passed",
+      "observed": "Plan compared with the complete diff and actual assertions. All required results accounted for.",
+      "evidence": "PROVENANCE.md",
+      "sha256": "c1e75ddc530a555d1b8f2ad0ec460c3c117c6a618c4a4c269e3c57465a6acf60"
+    },
+    "package": {
+      "status": "passed",
+      "observed": "ZIP, signed feed, rejected mutations, bundle contents, architecture, configuration and signing verified.",
+      "evidence": "artifact-audit.json",
+      "sha256": "3e08a6619ba229e3d3c1118812b11e6d9287db93066c01dc129b34e150c2e8d7"
+    }
+  }
+}

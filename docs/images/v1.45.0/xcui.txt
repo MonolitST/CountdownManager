@@ -1,0 +1,8 @@
+Xcode UI test bundle, macOS 27.2.1, SDK 27.3. Runs xc-final and xc-hover-both, 24 December 2026.
+Validated against feature commit f2a24a3dc2f807c400ef97879d781bf6678d73fb.
+Money implementation and XCUITest source unchanged for 4887362650c33c0064ed545cad1c8ea3f8188a7c.
+Release-only changes to the version and localized highlights do not enter these scenarios.
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyNameMapSelectsOnlyMatchingRows]' passed (58.330 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyNameSelectionDoesNotReturnAfterJournalConflict]' passed (23.004 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneySpendingTilesScrollDrillDownAndKeepSearch]' passed (55.497 seconds).
+Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyNameMapFullTitleAndKeyboardSelection]' passed (38.243 seconds).

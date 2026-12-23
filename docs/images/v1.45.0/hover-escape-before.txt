@@ -1,0 +1,2 @@
+Isolated Xcode UI test, before correction, xc-hover-before.log
+CountdownManagerXCUITests.swift:824: error: -[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyNameMapFullTitleAndKeyboardSelection] : XCTAssertGreaterThan failed: ("0.0") is not greater than ("0.025") - Hover must tint the linked row

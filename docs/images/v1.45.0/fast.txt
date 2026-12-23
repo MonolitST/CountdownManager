@@ -1,0 +1,28 @@
+Release source 4887362650c33c0064ed545cad1c8ea3f8188a7c
+Done linting! Found 0 violations, 0 serious in 142 files.
+./verify.sh fast
+testMoneyNameGroups, testMoneyNameGroupChanges, testDenseMoneyNameGroups
+Verification: native design source and build contract
+Ran 8 tests in 36.445s
+OK
+Ran 20 tests in 0.102s
+OK
+Verification: localization resources
+Ran 2 tests in 0.073s
+OK
+Verification: CoreChecks
+Verification: UIChecks
+PASS localized storage failures: localized messages, failed read and write, no system error copy in banners
+PASS WhatsNewHistory: unseen reads/unpresented owner, explicit/idempotent mark, reopened owner, new release and isolated defaults; UI admission is separate evidence
+PASS Money Today: exact signed totals, shared scale, small markers and a bounded itemized view
+PASS Money name groups: mixed case, whitespace, exact signed shares, original labels and distinct blank names
+PASS Money group membership: period, day move, amount correction, rename and deletion
+PASS dense Money name groups: exact wide totals, long titles and nonzero tiny shares
+PASS Money spending map: proportional, deterministic geometry, nearby tones and exact small-item identities
+PASS Money mosaic: chronological contiguous periods, independent areas and dense mixed operations
+PASS dense Money mosaic: compact ordered columns keep chronology, scale and coverage at two canvas widths
+PASS Money search: archived and unlabelled rows, exact cents, localized input, type scope and journal order
+Async workflow regression checks passed (3 workflows)
+Verification: English localization
+PASS localized storage failures: localized messages, failed read and write, no system error copy in banners
+PASS English localization: dates, counts, sizes, automatic titles after Save/transfer/week, editor and search

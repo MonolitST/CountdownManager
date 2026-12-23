@@ -1,0 +1,2 @@
+Isolated Xcode UI test, before correction, xc-conflict-before.log
+CountdownManagerXCUITests.swift:869: error: -[CountdownManagerXCUITests.CountdownManagerXCUITests testMoneyNameSelectionDoesNotReturnAfterJournalConflict] : XCTAssertTrue failed - A new transaction with the former name must not revive a stale selection
