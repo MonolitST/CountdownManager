@@ -1,0 +1,59 @@
+{
+  "status": "verified",
+  "version": "1.45.0",
+  "build": "82",
+  "publishedAtMoscow": "2026-12-24T01:33:49+03:00",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.45.0",
+  "publishedAsLatest": true,
+  "tagCommit": "84ea8fa1b95ecd83953f0c4633772d7476b26adb",
+  "tagObject": "5f56c168ee5a29895b217e533268c5ab5dda5854",
+  "defaultBranch": "main",
+  "defaultBranchCommitAtVerification": "84ea8fa1b95ecd83953f0c4633772d7476b26adb",
+  "readmeSHA256": "8046841b3e75d41faa4d7a8d49fb97de0b8005b5ccf7de8851139d01ce7701b0",
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "a7b357dc6316c0f350c0b6b10e95d0a5ff2a2770c509d248a22c5f27946fd4a0",
+      "bytes": 147441
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "c235c857cce13e005423b563344b06e355d19c1a72aaf475722ac5543198bb7b",
+      "bytes": 10954072
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "939e9aebb77febc3987e45bcbacbe417d29fb0be2d426715de10dcc7ee4a07ff",
+      "bytes": 3326
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "939e9aebb77febc3987e45bcbacbe417d29fb0be2d426715de10dcc7ee4a07ff",
+      "bytes": 3326
+    }
+  },
+  "defaultBranchReadmeBytesMatched": true,
+  "browserChecks": {
+    "existingTag": true,
+    "latest": true,
+    "assetDigestsMatched": true,
+    "homepageBuild": "82",
+    "downloadLink": "/releases/latest",
+    "loadedImageSizes": [
+      [
+        2240,
+        1496
+      ],
+      [
+        780,
+        1200
+      ]
+    ]
+  },
+  "candidate": {
+    "source": "4887362650c33c0064ed545cad1c8ea3f8188a7c",
+    "previousTag": "v1.44.1",
+    "passed": 16,
+    "required": 16
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "status": "verified",
+  "installedVersion": "1.44.1",
+  "installedBuild": "81",
+  "installedExecutableSHA256": "825c4ff866bf3425857c6fd2b56e755f4734a7d365a6227d191cbcf28b5476af",
+  "publishedVersion": "1.45.0",
+  "publishedBuild": "82",
+  "previousBundleEntriesCompared": 175,
+  "installedBundleMatchedPreviousPublicZIP": true,
+  "previousVersionRunning": true,
+  "manualUpdateLeftToOwner": true,
+  "temporaryTreesRemoved": 2,
+  "buildCacheCleared": true,
+  "emptyIsolatedPreferenceFilesRemoved": 11,
+  "temporaryLocksRemoved": 36,
+  "taskScratchPathsRetained": 0
+}

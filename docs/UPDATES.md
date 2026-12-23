@@ -2,18 +2,17 @@
 
 ## Current published release
 
-[Countdown Manager 1.44.1 / build 81](https://github.com/MonolitST/CountdownManager/releases/tag/v1.44.1)
+[Countdown Manager 1.45.0 / build 82](https://github.com/MonolitST/CountdownManager/releases/tag/v1.45.0)
 was published as [Latest](https://github.com/MonolitST/CountdownManager/releases/latest) on
-2026-12-12 Moscow time. This release fixes the mini-panel event menu hit area,
-adds press feedback in event and record details, and respects macOS keyboard navigation
-for trash buttons in desktop details and Money lists.
-[Release status](releases/v1.44.1.md) and [release notes](releases/v1.44.1-notes.md).
+2026-12-24 Moscow time. The Money map groups transactions by name for a day or period.
+Selecting a period group opens its dated transactions. Income and expense shares are separate.
+[Release status](releases/v1.45.0.md) and [release notes](releases/v1.45.0-notes.md).
 
-The annotated tag targets reviewed main commit `ee38d3f00f87cb26515ef1f4fc529111a365bb58`.
-[Public verification](images/v1.44.1/publication.json) and
-[package evidence](images/v1.44.1/PROVENANCE.md) record the signed assets and README.
-The handoff left verified 1.44.0 / build 80 running for the owner's manual update.
-[Handoff record](images/v1.44.1/handoff.json).
+The annotated tag targets reviewed main commit `84ea8fa1b95ecd83953f0c4633772d7476b26adb`.
+[Public verification](images/v1.45.0/publication.json) and
+[package evidence](images/v1.45.0/PROVENANCE.md) record the signed assets and README.
+The handoff left verified 1.44.1 / build 81 running for the owner's manual update.
+[Handoff record](images/v1.45.0/handoff.json).
 
 This document describes the current release procedure. Per-version reports under `releases/`
 and evidence linked by them are records of those runs, not alternate current instructions.
