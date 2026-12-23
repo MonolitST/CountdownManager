@@ -326,7 +326,12 @@ are comparable within each color. Hover and accessibility expose the full date a
 amounts. Operations use the existing configured tones and expose the description and signed amount.
 Date buttons animate to 99% while pressed and ease back on release. With Reduce Motion they
 dim briefly. Releasing outside the original hit area cancels activation. Each date region
-uses one focus indicator and one hit target across both colors. Operation tiles are read-only.
+uses one focus indicator and one hit target across both colors. A native segmented control
+above multi-day maps switches between dates and names. Day tiles group matching labels and
+are read-only. Period name tiles add the share within their color and open a dated list
+in the inspector. A stroke marks the selected group. Use the date button press treatment
+for group buttons. Show repeated counts with the amount and offer full labels and details
+in Smaller amounts when space runs out. Group rows in that list also open the inspector.
 The full smaller amounts row is a click target,
 including its chevron, title, and padding. The disclosure shows every value that does not fit on
 its tile. Hover over either member of a visible pair to outline its tile and tint its row.

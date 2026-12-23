@@ -1747,6 +1747,7 @@ final class DesktopSmokeRuntime {
         try await expectSpendingTile(dayID + ".income", income: dayIncome.amount)
         try await cancelSpendingTilePress(dayID, in: window)
         try await expectMoneyPickerDay(laterDay, in: window, after: "spending tile opens month")
+        try require(controls.entries[prefix + ".names"] == nil, "the full-period picker displaced the month return control")
         let root = try value(window.contentView, "Money content before spending day click")
         let picker = try value(copyDatePicker(in: root), "Money date field before spending day click")
         try require(window.makeFirstResponder(picker), "the Money date field did not accept focus")
@@ -1761,11 +1762,14 @@ final class DesktopSmokeRuntime {
             return !self.moneyDateFieldHasFocus(activePicker, in: window)
         }
         try await revealMoneySpendingTiles(scroll, in: window)
-        try await verifySpendingOperationTiles([first, twin, dayIncome], scroll: scroll, in: window)
+        try await verifySpendingOperationTiles(first: first, twin: twin, income: dayIncome, scroll: scroll, in: window)
         try await revealMoneySpendingTiles(scroll, in: window)
+        let dayBack = try value(controls.inputFrame(prefix + ".back", in: window), "day return action")
         try await clickMoneyControl("\(prefix).back", in: window)
         try await revealMoneySpendingTiles(scroll, in: window)
         try await expectSpendingTile(dayID, expenses: 170_100)
+        let monthBack = try value(controls.inputFrame(prefix + ".back", in: window), "month return action")
+        try require(abs(dayBack.midY - monthBack.midY) < 2, "return shifted vertically from \(dayBack) to \(monthBack)")
         try await clickMoneyControl("\(prefix).back", in: window)
         try await revealMoneySpendingTiles(scroll, in: window)
         try await expectSpendingTile(monthID, expenses: 590_100)
@@ -1799,11 +1803,251 @@ final class DesktopSmokeRuntime {
         try await verifyDenseMoneyMosaic(in: window, today: today, journal: journal)
         try await verifySmallMixedMosaicFallback(in: window, today: today, journal: journal)
         try await verifySingleKindMosaicFallback(in: window, today: today)
+        try await verifyMoneyNameGroups(in: window, today: today, journal: journal)
         try await replaceMoneyFixture(with: original)
         try await press("desktop.money.period.sevenDays")
         try await scrollBrowser(moneySpendingScroll(in: window), toEnd: false)
         passed.append("Chart and tile selection show the same day, including income-only and empty dates, without changing journal bytes")
         passed.append("The map shows both directions together, preserving chronological groups and each direction's area proportions")
+    }
+
+    private func verifyMoneyNameGroups(in window: NSWindow, today: Day, journal: URL) async throws {
+        let previousFixture = captureFixture
+        captureFixture = ["scenario": "money-name-groups", "data": "Synthetic expenses and income in isolated Application Support"]
+        defer { captureFixture = previousFixture }
+        let prefix = "desktop.money.spending"
+        let inspector = "desktop.money.group"
+        let locale = AppText.language.locale
+        let firstDay = try value(MoneyLedger.adjacentDay(today, by: -6), "first day of this seven-day range")
+        let excluded = try value(MoneyLedger.adjacentDay(today, by: -7), "first excluded date")
+        let meal = try MoneyOperation(kind: .expense, day: today, amount: 18_798, note: "Еда")
+        let snack = try MoneyOperation(kind: .expense, day: today, amount: 13_999, note: "еда")
+        let earlier = try MoneyOperation(kind: .expense, day: firstDay, amount: 17_203, note: "Еда")
+        let groceries = try MoneyOperation(kind: .expense, day: today, amount: 50_000, note: "Продукты")
+        let receipt = try MoneyOperation(kind: .income, day: today, amount: 77_700, note: "Еда")
+        let older = try MoneyOperation(kind: .expense, day: excluded, amount: 20_000, note: "еДА")
+        let history = try [2, 5, 11, 12].map { offset in
+            let month = try value(MoneyMonth(today).adding(-offset), "month in name-group history")
+            return try MoneyOperation(kind: .expense, day: month.firstDay, amount: 10_000, note: "Еда")
+        }
+        let daily = [meal, snack, groceries, receipt]
+        try await replaceMoneyFixture(with: daily + [earlier, older] + history)
+        let bytes = try Data(contentsOf: journal)
+        let balance = journal.deletingLastPathComponent().appendingPathComponent("money-balance.json")
+        let balanceBytes = try? Data(contentsOf: balance)
+        let mealID = "\(prefix).operation.\(meal.id.uuidString)"
+        let receiptID = "\(prefix).operation.\(receipt.id.uuidString)"
+        let mealMeta = "\(prefix).meta.\(meal.id.uuidString)"
+        try await press("desktop.money.period.today")
+        try await expectTodayChartOperations(daily)
+        try await expectSpendingTile(mealID, expenses: 32_797)
+        try await expectSpendingTile(receiptID, income: 77_700)
+        try await expect(mealMeta + ".title", "Еда")
+        try await expect(mealMeta + ".detail", MoneyOperationPresentation.countLabel(2, locale: locale))
+        try await wait("Today's name map retains separate grocery and income groups, with no period picker") {
+            self.controls.ids(withPrefix: "\(prefix).operation.") ==
+                [mealID, receiptID, "\(prefix).operation.\(groceries.id.uuidString)"].sorted()
+                && self.controls.entries[prefix + ".names"] == nil
+        }
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await captureWindowThemes("desktop-money-name-groups-today", window: window)
+
+        try await press("desktop.money.period.sevenDays")
+        try await expect(prefix + ".names", "dates")
+        let todayID = "\(prefix).day.\(spendingDayKey(today))"
+        try await expectSpendingTile(todayID, expenses: 82_797)
+        try await press(prefix + ".names")
+        try await expect(prefix + ".names", "names")
+        try await expectSpendingTile(mealID, expenses: 50_000)
+        try await expectSpendingTile(receiptID, income: 77_700)
+        let count = MoneyOperationPresentation.countLabel(3, locale: locale)
+        try await expect(mealMeta + ".detail", "\(count) · \(0.5.formatted(.percent.locale(locale)))")
+        try await expect("\(prefix).meta.\(receipt.id.uuidString).detail", 1.0.formatted(.percent.locale(locale)))
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await cancelSpendingTilePress(mealID, in: window)
+        try require(controls.entries[inspector + ".title"] == nil, "releasing outside opened the name inspector")
+        try await clickMoneyControl(mealID, in: window)
+        try await expectMoneyGroupRows("Еда", members: [meal, snack, earlier])
+        try await expect(inspector + ".spent", MoneyAmount.format(50_000, locale: locale))
+        try await captureMoneyAppearance("desktop-money-name-groups", window: window)
+        try await verifyNameGroupInspectorReturns(in: window, today: today, scroll: scroll, tile: mealID, other: receiptID)
+        try await press(inspector + ".back")
+        try await expectMoneyPickerDay(today, in: window, after: "returning from the expense group")
+        try await clickMoneyControl(receiptID, in: window)
+        try await expectMoneyGroupRows("Еда", members: [receipt])
+        try await expect(inspector + ".received", MoneyAmount.format(77_700, locale: locale))
+        let search = "desktop.money.search"
+        try await replaceFocusedText(control: search, text: "Продукты", inputWindow: window)
+        try await wait("search replaces the group inspector") {
+            self.controls.frame("\(search).edit.\(groceries.id.uuidString)") != nil && self.controls.entries[inspector + ".title"] == nil
+        }
+        try await clickGroupBesideInspector(mealID, retaining: "\(search).edit.\(groceries.id.uuidString)", in: window)
+        try await press(search + ".clear")
+        try await expectMoneyPickerDay(today, in: window, after: "clearing search while grouped")
+        try await expect(prefix + ".names", "names")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl(mealID, in: window)
+        try await expectMoneyGroupRows("Еда", members: [meal, snack, earlier])
+        try scrollBrowser(scroll, toEnd: false)
+        try await clickMoneyControl("desktop.money.chart.day.\(MoneyChartPoint.key(firstDay))", in: window)
+        try await expectMoneyPickerDay(firstDay, in: window, after: "opening a chart day from the grouped period")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await expectSpendingTile("\(prefix).operation.\(earlier.id.uuidString)", expenses: 17_203)
+        try require(controls.entries[mealID] == nil, "a period group remained behind the selected day's group")
+        try await press(prefix + ".back")
+        try await expect(prefix + ".names", "dates")
+        try await expectSpendingTile(todayID, expenses: 82_797)
+        try await press(prefix + ".names")
+        try await expect(prefix + ".names", "names")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl(receiptID, in: window)
+        try await expectMoneyGroupRows("Еда", members: [receipt])
+
+        let ranges: [(MoneyPeriod, Int64)] = [
+            (.thirtyDays, 70_000), (.threeMonths, 80_000), (.sixMonths, 90_000), (.twelveMonths, 100_000), (.all, 110_000)
+        ]
+        for (range, cents) in ranges {
+            try await press("desktop.money.period." + range.rawValue)
+            try await expect("desktop.money.period.today", range.rawValue)
+            try await expectSpendingTile(mealID, expenses: cents)
+            try await expectMoneyPickerDay(firstDay, in: window, after: "changing period to \(range)")
+        }
+        try await press(prefix + ".dates")
+        try await expect(prefix + ".names", "dates")
+        try await wait("return to dates restores month targets and removes the name tiles") {
+            self.controls.entries[mealID] == nil && !self.controls.ids(withPrefix: "\(prefix).month.").isEmpty
+        }
+        let after = try Data(contentsOf: journal)
+        try require(after == bytes && balanceBytes == (try? Data(contentsOf: balance)), "name grouping changed saved Money data")
+        passed.append("Today keeps each chart segment while the name map combines repeated expenses to the cent")
+        passed.append("Name maps use every period boundary and separate shares per type; clicks reveal only matching dated rows")
+        try await verifyLongNameHover(in: window, today: today)
+        try await verifySmallNameGroup(in: window, today: today)
+    }
+
+    private func verifyLongNameHover(in window: NSWindow, today: Day) async throws {
+        let title = String(repeating: "Широкая ", count: 9) + "подпись"
+        let wide = try MoneyOperation(kind: .expense, day: today, amount: 10_000, note: title)
+        let other = try MoneyOperation(kind: .expense, day: today, amount: 10_000, note: "Такси")
+        try await replaceMoneyFixture(with: [wide, other])
+        let prefix = "desktop.money.spending"
+        let tile = "\(prefix).operation.\(wide.id.uuidString)"
+        try await press("desktop.money.period.sevenDays")
+        try await press(prefix + ".names")
+        try await expectSpendingTile(tile, expenses: wide.amount)
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try clickSpendingDisclosure(.title, row: collapsedSpendingDisclosureRow(in: window), scroll: scroll, in: window)
+        try await expectSpendingTile(tile + ".amounts", expenses: wide.amount)
+        try scrollBrowser(scroll, toEnd: true)
+        try await verifyMosaicPointerLink(parts: [tile], row: tile + ".amounts", linked: [tile], scroll: scroll, in: window)
+        try await press(prefix + ".dates")
+        try await expect(prefix + ".names", "dates")
+        passed.append("A long name alone exposes its full row and keeps bidirectional hover without changing the day")
+    }
+
+    private func clickGroupBesideInspector(_ id: String, retaining inspector: String, in window: NSWindow) async throws {
+        let frame = try value(controls.inputFrame(id, in: window), "group beside Search or Help")
+        let point = CGPoint(x: frame.midX, y: frame.midY)
+        let scroll = try await moneySpendingScroll(in: window)
+        try require(moneyViewport(scroll.contentView, in: window).contains(point), "expected a visible group")
+        var delivered = false
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+            if event.windowNumber == window.windowNumber { delivered = true }
+            return event
+        }
+        defer { if let monitor { NSEvent.removeMonitor(monitor) } }
+        try postReorderMouse(.leftMouseDown, at: point, in: window)
+        try postReorderMouse(.leftMouseUp, at: point, in: window)
+        try await wait("AppKit delivers the group click while the inspector is occupied") { delivered }
+        try require(controls.frame(inspector) != nil, "a group replaced the active Search or Help inspector")
+    }
+
+    private func verifyNameGroupInspectorReturns(
+        in window: NSWindow, today: Day, scroll: NSScrollView, tile: String, other: String
+    ) async throws {
+        let group = "desktop.money.group.title"
+        try await press("desktop.onboarding.help")
+        try await wait("Help takes over the selected name inspector") {
+            self.controls.frame("desktop.onboarding.help.search") != nil
+        }
+        try await clickGroupBesideInspector(other, retaining: "desktop.onboarding.help.search", in: window)
+        try await press("desktop.onboarding.help.dismiss")
+        try await expectMoneyPickerDay(today, in: window, after: "dismissing Help over a name group")
+        try require(controls.entries[group] == nil, "Help left a stale group selection")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl(tile, in: window)
+        try await expect(group, "Еда")
+        try await press("desktop.money.chart.history")
+        try await expectHistoryInspector(MoneyMonth(today))
+        try await press("desktop.money.chart.expenses")
+        try await expectMoneyPickerDay(today, in: window, after: "returning from History to a name map")
+        try require(controls.entries[group] == nil, "History left a stale group selection")
+        try await expect("desktop.money.spending.names", "names")
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try await clickMoneyControl(tile, in: window)
+        try await expect(group, "Еда")
+        passed.append("Help and History clear a selected name and restore day actions beside the period name map")
+    }
+
+    private func expectMoneyGroupRows(_ title: String, members: [MoneyOperation]) async throws {
+        let prefix = "desktop.money.group"
+        try await expect(prefix + ".title", title)
+        try await expect(prefix + ".count", String(members.count))
+        let editIDs = members.map { "\(prefix).edit.\($0.id.uuidString)" }.sorted()
+        try await wait("the group inspector shows only the expected editable members") {
+            self.controls.ids(withPrefix: prefix + ".edit.") == editIDs
+        }
+        for operation in members {
+            let date = MoneyOperationPresentation.date(operation.day, locale: AppText.language.locale)
+            try await expect("\(prefix).date.\(operation.id.uuidString)", date)
+        }
+    }
+
+    private func verifySmallNameGroup(in window: NSWindow, today: Day) async throws {
+        let large = try MoneyOperation(kind: .expense, day: today, amount: 900_000, note: "Мастерская")
+        let first = try MoneyOperation(kind: .expense, day: today, amount: 100)
+        let second = try MoneyOperation(kind: .expense, day: today, amount: 200)
+        try await replaceMoneyFixture(with: [large, first, second])
+        let prefix = "desktop.money.spending"
+        let row = "\(prefix).operation.\(first.id.uuidString)"
+        try await press("desktop.money.period.sevenDays")
+        try await press(prefix + ".names")
+        try await expect(prefix + ".names", "names")
+        try await expect(prefix + ".small", "collapsed")
+        let scroll = try await moneySpendingScroll(in: window)
+        try await revealMoneySpendingTiles(scroll, in: window)
+        try clickSpendingDisclosure(.title, row: collapsedSpendingDisclosureRow(in: window), scroll: scroll, in: window)
+        try await expect(prefix + ".small", "expanded")
+        try await expectSpendingTile(row, expenses: 300)
+        try scrollBrowser(scroll, toEnd: true)
+        try await clickMoneyControl(row, in: window)
+        let unnamed = AppText.string("money.spending.unnamed")
+        try await expectMoneyGroupRows(unnamed, members: [first, second])
+        let renamed = try MoneyOperation(id: second.id, kind: .expense, day: today, amount: 800, note: large.note)
+        let updated = await store.money.update(renamed, replacing: second)?.value
+        try require(updated == true, "cannot rename one group member")
+        try await expectSpendingTile(row, expenses: 100)
+        try await expectSpendingTile("\(prefix).operation.\(large.id.uuidString)", expenses: 900_800)
+        try await expectMoneyGroupRows(unnamed, members: [first])
+        let delete = "desktop.money.group.delete.\(first.id.uuidString)"
+        try await press(delete)
+        try await press("desktop.money.group.deletion.cancel")
+        try await wait("cancel retains the last unnamed operation") {
+            self.controls.entries["desktop.money.group.deletion.cancel"] == nil && self.store.money.operations.contains(first)
+        }
+        try await expectMoneyGroupRows(unnamed, members: [first])
+        try await press(delete)
+        try await press("desktop.money.group.deletion.confirm")
+        try await wait("removing the last member drops the disclosure and closes the group inspector") {
+            self.controls.entries[row] == nil && self.controls.entries["desktop.money.group.title"] == nil
+                && self.controls.entries["desktop.money.day.date"] != nil
+                && self.store.money.operations == [large, renamed]
+        }
+        try await press(prefix + ".dates")
+        try await expect(prefix + ".names", "dates")
+        passed.append("A narrow unnamed group opens from Smaller amounts and reflects a rename and deletion without stale rows")
     }
 
     private func verifyWeeklyMosaicGeometry(today: String, recent: String, income: String, recentIncome: String, in window: NSWindow) throws {
@@ -2123,7 +2367,7 @@ final class DesktopSmokeRuntime {
         try await expectMoneyPickerDay(expense.day, in: window, after: "six-month day tile opens operations")
         try await expectMoneyChartAmounts(expenses: 170_100, income: income.amount)
         let operationID = "desktop.money.spending.operation.\(expense.id.uuidString)"
-        try await expectSpendingTile(operationID, expenses: expense.amount)
+        try await expectSpendingTile(operationID, expenses: 170_100)
         try await expectSpendingTile("desktop.money.spending.operation.\(income.id.uuidString)", income: income.amount)
         try await clickMoneyControl("desktop.money.spending.back", in: window)
         try await expectSpendingTile(dayID, expenses: 170_100)
@@ -2165,7 +2409,7 @@ final class DesktopSmokeRuntime {
 
     private func verifyExpandedSpendingScroll(in window: NSWindow, expense: MoneyOperation, empty: Day) async throws {
         let pennies = try (1...80).map {
-            try MoneyOperation(kind: .expense, day: expense.day, amount: Int64($0), note: "Мелкий расход")
+            try MoneyOperation(kind: .expense, day: expense.day, amount: Int64($0), note: "Мелкий расход \($0)")
         }
         let scroll = try await openSpendingDisclosureFixture(in: window, expense: expense, pennies: pennies)
         let row = try collapsedSpendingDisclosureRow(in: window)
@@ -2351,12 +2595,17 @@ final class DesktopSmokeRuntime {
     }
 
     private func verifySpendingOperationTiles(
-        _ operations: [MoneyOperation], scroll: NSScrollView, in window: NSWindow
+        first: MoneyOperation, twin: MoneyOperation, income: MoneyOperation, scroll: NSScrollView, in window: NSWindow
     ) async throws {
         let prefix = "desktop.money.spending"
         let locale = AppText.language.locale
-        for operation in operations {
-            try await expect("\(prefix).operation.\(operation.id.uuidString)", MoneyOperationPresentation.signedAmount(operation, locale: locale))
+        let expenseID = "\(prefix).operation.\(first.id.uuidString)"
+        let incomeID = "\(prefix).operation.\(income.id.uuidString)"
+        try await expectSpendingTile(expenseID, expenses: first.amount + twin.amount)
+        try await expectSpendingTile(incomeID, income: income.amount)
+        try await expect("\(prefix).meta.\(first.id.uuidString).detail", MoneyOperationPresentation.countLabel(2, locale: locale))
+        try await wait("only the two name groups appear in the selected day") {
+            self.controls.ids(withPrefix: "\(prefix).operation.") == [expenseID, incomeID].sorted()
         }
         let root = try value(window.contentView, "desktop content at the operation level")
         let size = root.bounds.size
@@ -2365,23 +2614,22 @@ final class DesktopSmokeRuntime {
         window.setContentSize(minimum)
         try await wait("spending tiles reach the desktop minimum size") { root.bounds.size == minimum }
         try await revealMoneySpendingTiles(scroll, in: window)
-        let operation = try value(operations.first, "operation in the day map")
-        try await clickMoneyControl("\(prefix).operation.\(operation.id.uuidString)", in: window)
-        try await expectMoneyPickerDay(operation.day, in: window, after: "clicking a read-only operation tile")
-        let incoming = try value(operations.first { $0.kind == .income }, "income on the selected day")
-        try await expect("\(prefix).operation.\(incoming.id.uuidString)", MoneyOperationPresentation.signedAmount(incoming, locale: locale))
+        try await clickMoneyControl(expenseID, in: window)
+        try await expectMoneyPickerDay(first.day, in: window, after: "clicking a read-only name group")
+        try await expectSpendingTile(incomeID, income: income.amount)
         try await wait("both directions retain their editable operations in the inspector") {
-            [operation, incoming].allSatisfy {
+            [first, twin, income].allSatisfy {
                 self.controls.frame("desktop.money.edit.\($0.id.uuidString)") != nil
             }
         }
         try await captureMoneyAppearance("desktop-money-spending-operation-minimum", window: window)
-        passed.append("Releasing a month or day tile outside cancels navigation; operation tiles show signed amounts without selecting a row")
+        passed.append("Releasing a date outside cancels navigation; the day combines two identical expenses and retains all editable rows")
     }
 
     private func cancelSpendingTilePress(_ id: String, in window: NSWindow, capturePress: Bool = false) async throws {
         let frame = try value(controls.inputFrame(id, in: window), "spending tile before pressing")
-        let sharedTarget = try value(controls.inputFrame(id + ".group", in: window), "shared date target before pressing")
+        let sharedTarget = id.hasPrefix("desktop.money.spending.operation.") ? frame
+            : try value(controls.inputFrame(id + ".group", in: window), "shared date target before pressing")
         let inside = CGPoint(x: frame.midX, y: frame.midY)
         let outside = CGPoint(x: sharedTarget.minX - 11, y: frame.midY)
         if capturePress {
@@ -2878,8 +3126,14 @@ final class DesktopSmokeRuntime {
         try await expectTodayChartOperations([income])
         try capture("desktop-money-today-income-only", window: window)
         try await changeMoneyFixture(store.money.insert(expense))
+        let mapPrefix = "desktop.money.spending.operation."
+        try await expectSpendingTile(mapPrefix + expense.id.uuidString, expenses: expense.amount)
         try await changeMoneyFixture(store.money.insert(small))
         try await expectTodayChartOperations([expense, income, small], markerOnly: small.id)
+        try await expectSpendingTile(mapPrefix + small.id.uuidString, expenses: expense.amount + small.amount)
+        try await wait("prepending a blank expense replaces its group's previous accessible control") {
+            self.controls.entries[mapPrefix + expense.id.uuidString] == nil
+        }
         try await wait("extreme scale retains a selectable small-amount marker") {
             self.controls.frame("\(chart).small-markers") != nil
         }

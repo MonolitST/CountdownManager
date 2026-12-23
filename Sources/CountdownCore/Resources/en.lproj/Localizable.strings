@@ -544,7 +544,7 @@
 "onboarding.help.money.message" = "Open Money and click + in the mini panel or Add Transaction in the main window. Choose Expense or Income, enter the amount and date, and save. To make a change, click the pencil next to the transaction. To delete it, click the trash icon and confirm.";
 "onboarding.help.money.title" = "Add or Correct a Transaction";
 "onboarding.help.moneyChart.keywords" = "money spending spent chart graph week month year history";
-"onboarding.help.moneyChart.message" = "In Money, History shows daily totals for the selected month. To view or edit a transaction, switch to Income and expenses and choose its date. Today shows individual amounts for up to 12 transactions. With 13 or more, it shows totals and counts. The full list stays in the day pane. For charts covering 6 or 12 months, select a month first.";
+"onboarding.help.moneyChart.message" = "In Money, History shows daily totals for the selected month. To view or edit a transaction, switch to Income and expenses and choose its date. Today shows individual amounts for up to 12 transactions. With 13 or more, it shows totals and counts. The full list stays in the day pane. For charts covering 6 or 12 months, select a month first. The day map groups matching names. For the whole period, choose By name and select a group to see its transactions.";
 "onboarding.help.moneyChart.title" = "See Spending for a Day";
 "onboarding.help.moneyReport.keywords" = "money spending statement export totals file PDF";
 "onboarding.help.moneyReport.message" = "Open Money in the main window, click PDF Report, and select a month. Click Save PDF… and choose where to save the file with that month’s totals and transactions.";
@@ -654,7 +654,12 @@
 "money.backToMonths" = "Back to months";
 "money.spending.byMonth" = "Transactions by month";
 "money.spending.byDay" = "Transactions by day";
-"money.spending.byOperation" = "Individual transactions";
+"money.spending.byOperation" = "By name";
+"money.spending.byDate" = "By date";
+"money.spending.mode" = "Group transactions";
+"money.spending.unnamed" = "Unnamed";
+"money.spending.backToDay" = "Back to day";
+"money.spending.deleteNamed" = "Delete %1$@, %2$@, %3$@";
 "money.spending.backToDays" = "Back to days";
 "money.spending.relativeArea" = "Compare areas within each color.";
 "money.spending.smallTiles" = "Smaller amounts";

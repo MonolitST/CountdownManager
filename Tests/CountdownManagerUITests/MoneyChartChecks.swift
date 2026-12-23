@@ -18,12 +18,99 @@ func testMoneyChartScale() {
     print("PASS money charts: distinct whole-kopeck ticks, proportional marks and shared monthly history scale")
     do {
         try testMoneyTodayBreakdown()
+        try testMoneyNameGroups()
+        try testMoneyNameGroupChanges()
+        try testDenseMoneyNameGroups()
     } catch {
-        preconditionFailure("Could not create Today chart fixtures: \(error)")
+        preconditionFailure("Could not create Money chart fixtures: \(error)")
     }
     testMoneySpendingTreemap()
     testMoneySpendingMosaic()
     testDenseMoneyMosaic()
+}
+
+private func testMoneyNameGroups() throws {
+    let day = Day(Date(timeIntervalSince1970: 0), calendar: MoneyLedger.civilCalendar)
+    let first = try MoneyOperation(kind: .expense, day: day, amount: 18_798, note: "еда")
+    let second = try MoneyOperation(kind: .expense, day: day, amount: 13_999, note: "ЕдА")
+    let other = try MoneyOperation(kind: .expense, day: day, amount: 88_000, note: "Снюс")
+    let groceries = try MoneyOperation(kind: .expense, day: day, amount: 127_889, note: "Продукты")
+    let income = try MoneyOperation(kind: .income, day: day, amount: 1, note: "ЕДА")
+    let rows = [first, other, groceries, second, income]
+    let groups = MoneyNameGroup.groups(rows)
+    precondition(groups.count == 4 && groups.map(\.amount) == [32_797, 88_000, 127_889, 1])
+    precondition(groups[0].operations == [first, second] && groups[0].title == "Еда")
+    precondition(groups[0].kind == .expense && groups[0].share == 32_797.0 / 248_686.0)
+    precondition(groups[0].percentage(locale: AppLanguage.english.locale) == "13.2%")
+    precondition(groups[0].percentage(locale: AppLanguage.russian.locale).filter { !$0.isWhitespace } == "13,2%")
+    precondition(groups[3].kind == .income && groups[3].share == 1 && groups[3].id != groups[0].id)
+    precondition(groups[3].percentage(locale: AppLanguage.english.locale) == "100%")
+    precondition(MoneyTotals(groups.flatMap(\.operations)) == MoneyTotals(rows))
+
+    let unnamed = AppText.string("money.spending.unnamed")
+    let labels = [
+        "Продукты", "продукты", "прОдукты", "продуктЫ", "  ПРОДУКТЫ ",
+        "продукты\u{a0}\u{202f}домой", "Продукты\t  домой", "Продукты-домой",
+        "Продукты на дачу", "кофе", "кофё", "café", "CAFE", "", "  ", unnamed, "iPhone", "iPhone"
+    ]
+    let variants = try labels.map { try MoneyOperation(kind: .expense, day: day, amount: 1, note: $0) }
+    let grouped = MoneyNameGroup.groups(variants)
+    precondition(grouped.map(\.amount) == [5, 2, 1, 1, 1, 1, 1, 1, 2, 1, 2])
+    precondition(grouped[0].title == "Продукты" && grouped[1].title == "Продукты домой")
+    precondition(grouped[1].operations.map(\.note) == [labels[5], labels[6]], "Internal spacing in the journal must survive")
+    precondition(grouped[8].title == unnamed && grouped[8].id != grouped[9].id, "An explicit label is not a blank note")
+    let quoted = AppText.language == .russian ? "«\(unnamed)»" : "“\(unnamed)”"
+    precondition(grouped[9].title == quoted)
+    let alreadyQuoted = try MoneyOperation(kind: .expense, day: day, amount: 1, note: quoted)
+    let collisions = MoneyNameGroup.groups([variants[15], alreadyQuoted, variants[13]])
+    precondition(Set(collisions.map(\.title)).count == 3, "Preserve a literal quoted label alongside blank and literal")
+    let otherKind = try MoneyOperation(kind: .income, day: day, amount: 1)
+    precondition(MoneyNameGroup.groups([variants[15], otherKind]).first?.title == unnamed)
+    precondition(grouped.last?.title == "iPhone")
+    let distinct = try ["ıŞık", "ışık", "Işık", "iŞık"].map {
+        try MoneyOperation(kind: .expense, day: day, amount: 100, note: $0)
+    }
+    let titles = MoneyNameGroup.groups(distinct)
+    precondition(titles.count == 2 && titles[0].title != titles[1].title)
+    precondition(titles.allSatisfy { $0.title.folding(options: .caseInsensitive, locale: nil) == $0.id.normalizedName })
+    precondition(Set(grouped.map(\.id)).count == grouped.count)
+    precondition(MoneyNameGroup.groups([]).isEmpty)
+    print("PASS Money name groups: mixed case, whitespace, exact signed shares, original labels and distinct blank names")
+}
+
+private func testMoneyNameGroupChanges() throws {
+    let today = Day(Date(timeIntervalSince1970: 86_400), calendar: MoneyLedger.civilCalendar)
+    let yesterday = Day(Date(timeIntervalSince1970: 0), calendar: MoneyLedger.civilCalendar)
+    let old = try MoneyOperation(kind: .expense, day: yesterday, amount: 150, note: "Еда")
+    let new = try MoneyOperation(kind: .expense, day: today, amount: 250, note: "ЕДА")
+    let period = MoneyNameGroup.groups([new, old])
+    precondition(period.count == 1 && period[0].operations == [new, old] && period[0].amount == 400)
+    let moved = try MoneyOperation(id: new.id, kind: .expense, day: yesterday, amount: 251, note: "еда")
+    let journal = [moved, old]
+    precondition(MoneyNameGroup.groups(journal.filter { $0.day == today }).isEmpty)
+    let previous = MoneyNameGroup.groups(journal.filter { $0.day == yesterday })
+    precondition(previous.count == 1 && previous[0].amount == 401 && previous[0].id == period[0].id)
+    let renamed = try MoneyOperation(id: moved.id, kind: .expense, day: yesterday, amount: 251, note: "Еда домой")
+    let split = MoneyNameGroup.groups([renamed, old])
+    precondition(split.map(\.amount) == [251, 150] && split[1].id == period[0].id && split[1].operations == [old])
+    let remaining = MoneyNameGroup.groups([old])
+    precondition(remaining.count == 1 && remaining[0].share == 1 && remaining[0].id == period[0].id)
+    print("PASS Money group membership: period, day move, amount correction, rename and deletion")
+}
+
+private func testDenseMoneyNameGroups() throws {
+    let day = Day(Date(timeIntervalSince1970: 0), calendar: MoneyLedger.civilCalendar)
+    let prefix = String(repeating: "a", count: MoneyOperation.maximumNoteLength - 3)
+    let dense = try (0..<360).map {
+        try MoneyOperation(kind: .income, day: day, amount: MoneyAmount.maximum, note: prefix + String($0 % 120))
+    }
+    let tiny = try MoneyOperation(kind: .income, day: day, amount: 1)
+    let groups = MoneyNameGroup.groups(dense + [tiny])
+    precondition(groups.count == 121 && groups.dropLast().allSatisfy { $0.amount == 3 * MoneyAmount.maximum })
+    precondition(groups.reduce(Int64.zero) { $0 + $1.amount } == 360 * MoneyAmount.maximum + 1)
+    let uneven = MoneyNameGroup.groups([dense[0], tiny])
+    precondition(uneven.map { $0.percentage(locale: AppLanguage.english.locale) } == [">99.9%", "<0.1%"])
+    print("PASS dense Money name groups: exact wide totals, long titles and nonzero tiny shares")
 }
 
 private typealias MosaicEntry = (amount: Int64, kind: MoneyOperation.Kind, bucket: Int)

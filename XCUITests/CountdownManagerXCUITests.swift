@@ -691,6 +691,223 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: moneyURL), original)
     }
 
+    func testMoneyNameMapSelectsOnlyMatchingRows() throws {
+        let now = Date()
+        let today = moneyDayFields(for: now)
+        let yesterday = try XCTUnwrap(Calendar(identifier: .gregorian).date(byAdding: .day, value: -1, to: now))
+        let first = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(231), kind: "expense", day: moneyDayFields(for: yesterday),
+                                         amount: 18_798, note: "Еда")
+        let second = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(232), kind: "expense", day: today,
+                                          amount: 13_999, note: "еДА")
+        let income = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(233), kind: "income", day: today,
+                                          amount: 32_797, note: "Еда")
+        let bytes = try JSONEncoder().encode([first, second, income])
+        try bytes.write(to: moneyURL, options: .atomic)
+        try configureDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let names = desktop.radioButtons["По названиям"]
+        XCTAssertTrue(names.waitForExistence(timeout: 4))
+        let overview = desktop.scrollViews.containing(.radioButton, identifier: "По названиям").firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 3))
+        overview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -700)
+        XCTAssertTrue(names.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        names.click()
+        let prefix = "desktop.money.spending.operation."
+        let expense = desktop.buttons[prefix + first.id.uuidString]
+        XCTAssertTrue(expense.waitForExistence(timeout: 3))
+        XCTAssertFalse(desktop.buttons[prefix + second.id.uuidString].exists)
+        let value = try XCTUnwrap(expense.value as? String)
+        XCTAssertTrue(value.contains("327,97") && value.contains("2 операции") && value.contains("100"))
+        let back = desktop.buttons["desktop.money.group.back"]
+        let edit = "desktop.money.group.edit."
+        for inset in [CGFloat(3), expense.frame.width - 3] {
+            let frame = expense.frame
+            let viewport = overview.frame.intersection(desktop.frame)
+            let visible = frame.intersection(viewport)
+            XCTAssertGreaterThan(visible.height, 20)
+            let point = CGVector(dx: frame.minX + inset - overview.frame.minX, dy: visible.midY - overview.frame.minY)
+            overview.coordinate(withNormalizedOffset: .zero).withOffset(point).click()
+            XCTAssertTrue(back.waitForExistence(timeout: 3))
+            XCTAssertTrue(desktop.buttons[edit + first.id.uuidString].exists)
+            XCTAssertTrue(desktop.buttons[edit + second.id.uuidString].exists)
+            XCTAssertLessThan(desktop.buttons[edit + second.id.uuidString].frame.midY,
+                              desktop.buttons[edit + first.id.uuidString].frame.midY,
+                              "The newer member must appear first even when saved second")
+            XCTAssertFalse(desktop.buttons[edit + income.id.uuidString].exists)
+            back.click()
+            XCTAssertTrue(waitForAbsence(back))
+        }
+        clickSpendingTile(desktop.buttons[prefix + income.id.uuidString], in: desktop)
+        XCTAssertTrue(desktop.buttons[edit + income.id.uuidString].waitForExistence(timeout: 3))
+        XCTAssertFalse(desktop.buttons[edit + first.id.uuidString].exists)
+        desktop.radioButtons["По датам"].click()
+        XCTAssertTrue(waitForAbsence(back))
+        XCTAssertTrue(desktop.datePickers["desktop.money.day.picker"].exists)
+        XCTAssertEqual(try Data(contentsOf: moneyURL), bytes)
+
+        names.click()
+        clickSpendingTile(expense, in: desktop)
+        let member = desktop.buttons[edit + first.id.uuidString]
+        XCTAssertTrue(member.waitForExistence(timeout: 3))
+        member.click()
+        let amount = app.textFields["money.editor.amount"]
+        let note = app.textFields["money.editor.note"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        XCTAssertEqual(amount.value as? String, "187,98")
+        XCTAssertEqual(note.value as? String, first.note)
+        replace(note, with: "901")
+        app.buttons["money.editor.save"].click()
+        XCTAssertTrue(waitForAbsence(amount))
+        XCTAssertTrue(waitForAbsence(member))
+        XCTAssertTrue(desktop.buttons[edit + second.id.uuidString].exists)
+        XCTAssertTrue(waitForLabel(expense, containing: "901"))
+        let remaining = desktop.buttons[prefix + second.id.uuidString]
+        XCTAssertTrue(remaining.waitForExistence(timeout: 3))
+        XCTAssertTrue(try XCTUnwrap(remaining.value as? String).contains("139,99"))
+        let renamed = MoneyMonkeyOperation(id: first.id, kind: first.kind, day: first.day, amount: first.amount, note: "901")
+        let saved = try JSONDecoder().decode([MoneyMonkeyOperation].self, from: Data(contentsOf: moneyURL))
+        XCTAssertEqual(saved, [renamed, second, income])
+
+        let panel = app.windows["main.panel"]
+        moneyMonkeyReturnToPanel(desktop: desktop, panel: panel)
+        let calendar = Calendar(identifier: .gregorian)
+        let month = try XCTUnwrap(calendar.dateInterval(of: .month, for: now)?.start)
+        let previous = try XCTUnwrap(calendar.date(byAdding: .month, value: -1, to: month))
+        let id = try saveHistoricalMoneyFromMini(panel, day: moneyDayFields(for: previous),
+                                               daysBackBeforeMonth: calendar.component(.day, from: now) - 1, note: "902")
+        XCTAssertTrue(desktop.buttons["desktop.money.edit." + id].waitForExistence(timeout: 4))
+        XCTAssertFalse(back.exists, "A dated handoff must leave the selected period group")
+    }
+
+    func testMoneyNameMapFullTitleAndKeyboardSelection() throws {
+        let title = String(repeating: "Широкая ", count: 9) + "подпись"
+        let first = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(234), kind: "expense", day: moneyDayFields(),
+                                         amount: 5_000, note: title)
+        let second = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(235), kind: "expense", day: first.day,
+                                          amount: 5_000, note: title.lowercased())
+        let other = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(236), kind: "expense", day: first.day,
+                                         amount: 10_000, note: "Такси")
+        let bytes = try JSONEncoder().encode([first, second, other])
+        try bytes.write(to: moneyURL, options: .atomic)
+        try configureDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let overview = desktop.scrollViews.containing(.radioButton, identifier: "По названиям").firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 3))
+        overview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -700)
+        desktop.radioButtons["По названиям"].click()
+        let key = "desktop.money.spending.operation." + first.id.uuidString
+        let tile = desktop.buttons[key]
+        let row = desktop.buttons[key + ".amounts"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 3))
+        XCTAssertGreaterThan(tile.frame.width, 170, "The short amount and count must fit on the main tile")
+        XCTAssertFalse(row.exists)
+        clickSpendingTile(desktop.buttons["desktop.money.spending.small"], in: desktop)
+        XCTAssertTrue(row.waitForExistence(timeout: 3))
+        XCTAssertTrue(row.label.contains("подпись"))
+        XCTAssertEqual(row.value as? String, tile.value as? String)
+        overview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -700)
+        let neighbor = desktop.buttons["desktop.money.spending.operation." + other.id.uuidString]
+        try assertNameHover(tile: tile, row: row, neighbor: neighbor)
+        clickSpendingTile(row, in: desktop)
+        let edit = "desktop.money.group.edit."
+        XCTAssertTrue(desktop.buttons[edit + first.id.uuidString].waitForExistence(timeout: 3))
+        XCTAssertTrue(desktop.buttons[edit + second.id.uuidString].exists)
+        XCTAssertFalse(desktop.buttons[edit + other.id.uuidString].exists)
+        desktop.buttons[edit + first.id.uuidString].click()
+        let amount = app.textFields["money.editor.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(amount))
+        let back = desktop.buttons["desktop.money.group.back"]
+        back.click()
+        XCTAssertTrue(waitForAbsence(back))
+        try assertNameHover(tile: tile, row: row, neighbor: neighbor)
+        for _ in 0..<32 {
+            app.typeKey(.tab, modifierFlags: [])
+            if keyboardFocus.contains(where: { $0.contains(key) && !$0.contains(".amounts") }) { break }
+        }
+        XCTAssertTrue(keyboardFocus.contains { $0.contains(key) && !$0.contains(".amounts") },
+                      "The period tile must accept keyboard focus")
+        app.typeKey(.space, modifierFlags: [])
+        XCTAssertTrue(desktop.buttons[edit + first.id.uuidString].waitForExistence(timeout: 3))
+        XCTAssertTrue(desktop.buttons[edit + second.id.uuidString].exists)
+        XCTAssertFalse(desktop.buttons[edit + other.id.uuidString].exists)
+        XCTAssertEqual(try Data(contentsOf: moneyURL), bytes)
+    }
+
+    private func assertNameHover(tile: XCUIElement, row: XCUIElement, neighbor: XCUIElement,
+                                 file: StaticString = #filePath, line: UInt = #line) throws {
+        // Sample the row padding and tile stroke away from the text and pointer.
+        func red(_ element: XCUIElement, inset: CGFloat) throws -> CGFloat {
+            let image = try XCTUnwrap(NSBitmapImageRep(data: element.screenshot().pngRepresentation))
+            let x = Int(inset * CGFloat(image.pixelsWide) / element.frame.width)
+            let color = try XCTUnwrap(image.colorAt(x: x, y: image.pixelsHigh / 2)?.usingColorSpace(.sRGB))
+            return color.redComponent
+        }
+        neighbor.hover()
+        let frames = [tile.frame, row.frame]
+        let baseline = try red(row, inset: 3)
+        let border = try red(tile, inset: 1.5)
+        tile.hover()
+        let active = try red(row, inset: 3)
+        neighbor.hover()
+        let resting = try red(row, inset: 3)
+        XCTAssertGreaterThan(abs(active - baseline), 0.025, "Hover must tint the linked row", file: file, line: line)
+        XCTAssertEqual(resting, baseline, accuracy: 0.01, "Leaving must clear the tint", file: file, line: line)
+        row.hover()
+        let outlined = try red(tile, inset: 1.5)
+        XCTAssertGreaterThan(abs(outlined - border), 0.1, "Hover must outline the linked tile", file: file, line: line)
+        XCTAssertEqual([tile.frame, row.frame], frames, file: file, line: line)
+        neighbor.hover()
+        XCTAssertEqual(try red(tile, inset: 1.5), border, accuracy: 0.01, "Leaving must clear the outline", file: file, line: line)
+    }
+
+    func testMoneyNameSelectionDoesNotReturnAfterJournalConflict() throws {
+        let existing = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(237), kind: "expense", day: moneyDayFields(),
+                                            amount: 5_000, note: "907")
+        try JSONEncoder().encode([existing]).write(to: moneyURL, options: .atomic)
+        try configureDesktopPreview()
+        let desktop = launchDesktopMoney()
+        let overview = desktop.scrollViews.containing(.radioButton, identifier: "По названиям").firstMatch
+        XCTAssertTrue(overview.waitForExistence(timeout: 3))
+        overview.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -700)
+        desktop.radioButtons["По названиям"].click()
+        clickSpendingTile(desktop.buttons["desktop.money.spending.operation." + existing.id.uuidString], in: desktop)
+        let delete = desktop.buttons["desktop.money.group.delete." + existing.id.uuidString]
+        XCTAssertTrue(delete.waitForExistence(timeout: 3))
+        delete.click()
+        let confirm = desktop.buttons["desktop.money.group.deletion.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3))
+        let replacement = MoneyMonkeyOperation(id: moneyMonkeyFixtureID(238), kind: "expense", day: existing.day,
+                                               amount: 2_500, note: "908")
+        let bytes = try JSONEncoder().encode([replacement])
+        try bytes.write(to: moneyURL, options: .atomic)
+        confirm.click()
+        let retry = desktop.buttons["Повторить"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 4))
+        XCTAssertEqual(try Data(contentsOf: moneyURL), bytes)
+        retry.click()
+        let survivingRow = desktop.buttons["desktop.money.edit." + replacement.id.uuidString]
+        XCTAssertTrue(survivingRow.waitForExistence(timeout: 4))
+        desktop.buttons["desktop.money.add"].click()
+        let amount = app.textFields["money.editor.amount"]
+        XCTAssertTrue(amount.waitForExistence(timeout: 3))
+        app.typeText("51")
+        replace(app.textFields["money.editor.note"], with: existing.note)
+        app.buttons["money.editor.save"].click()
+        XCTAssertTrue(waitForAbsence(amount))
+        let saved = try JSONDecoder().decode([MoneyMonkeyOperation].self, from: Data(contentsOf: moneyURL))
+        XCTAssertEqual(saved.count, 2)
+        XCTAssertEqual(saved.last, replacement)
+        let added = try XCTUnwrap(saved.first)
+        XCTAssertEqual(added.note, existing.note)
+        XCTAssertNotEqual(added.id, existing.id)
+        XCTAssertTrue(desktop.buttons["desktop.money.edit." + added.id.uuidString].waitForExistence(timeout: 3),
+                      "A new transaction with the former name must not revive a stale selection")
+        XCTAssertTrue(survivingRow.exists)
+        XCTAssertFalse(desktop.buttons["desktop.money.group.back"].exists)
+    }
+
     func testMoneySpendingTilesScrollDrillDownAndKeepSearch() throws {
         let calendar = Calendar(identifier: .gregorian)
         let today = calendar.startOfDay(for: .now)

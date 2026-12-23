@@ -278,6 +278,10 @@ struct MoneyDesktopView: View {
     let canResize: Bool
     let guidance: () -> AnyView
 
+    private enum MapMode: String { case dates, names }
+
+    @State private var mapMode = MapMode.dates
+    @State private var selectedGroup: MoneyNameGroup.ID?
     @State private var period = MoneyPeriod.sevenDays
     @State private var chartMonth: MoneyMonth?
     @State private var showsDailySpending = false
@@ -325,18 +329,29 @@ struct MoneyDesktopView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("desktop.money")
         .uiSmokeControl(id: "desktop.money")
+        // The split view and its selection observer disappear during conflict recovery.
+        .onChange(of: journalNeedsAttention) { unavailable in
+            if unavailable { selectedGroup = nil }
+        }
         .onChange(of: editingBalance) { balanceFocusPending = !$0 }
         .onChange(of: showsGuidance) { showing in
-            if showing { endDateEditing() }
+            if showing {
+                selectedGroup = nil
+                endDateEditing()
+            }
         }
         .onChange(of: search.isActive) { active in
-            if active { endDateEditing() }
+            if active {
+                selectedGroup = nil
+                endDateEditing()
+            }
         }
         .onChange(of: selectedDay) { change in
             if let change { synchronizeChartMonth(with: change) }
         }
         .onChange(of: dayRevealID) { _ in
             changeChartMode(.expenses)
+            selectedGroup = nil
             showsDailySpending = false
             selectDay(currentDay)
         }
@@ -367,11 +382,17 @@ struct MoneyDesktopView: View {
         }
     }
 
+    private var showsPeriodGroups: Bool { period != .today && mapMode == .names }
+
     private var splitContent: some View {
-        HSplitView {
+        let first = start
+        let operations = store.operations.filter { first <= $0.day && $0.day <= today }
+        let groups = showsPeriodGroups ? MoneyNameGroup.groups(operations) : []
+        let selection = selectedGroup.flatMap { id in groups.first { $0.id == id } }
+        return HSplitView {
             Group {
                 if journalNeedsAttention { MoneyJournalStatus(store: store) }
-                else { overview }
+                else { overview(first: first, operations: operations, groups: groups) }
             }
             .frame(minWidth: 440, maxWidth: .infinity, maxHeight: .infinity)
             .layoutPriority(1)
@@ -385,6 +406,8 @@ struct MoneyDesktopView: View {
                         } else if chartMode == .history {
                             historyInspector(for: MoneyMonth(currentDay))
                                 .id(MoneyMonth(currentDay))
+                        } else if let selection {
+                            groupInspector(selection, from: first)
                         } else {
                             inspector
                         }
@@ -399,9 +422,12 @@ struct MoneyDesktopView: View {
             .frame(minWidth: 280, idealWidth: 340, maxWidth: 440, maxHeight: .infinity)
         }
         .overlay { DesktopDividerGrip(target: .money, isEnabled: canResize) }
+        .onChange(of: selection?.id) { id in
+            if id == nil { selectedGroup = nil }
+        }
     }
 
-    private var overview: some View {
+    private func overview(first: Day, operations: [MoneyOperation], groups: [MoneyNameGroup]) -> some View {
         GeometryReader { geometry in
             let compact = geometry.size.height < 515
             VStack(alignment: .leading, spacing: 0) {
@@ -412,7 +438,7 @@ struct MoneyDesktopView: View {
                 ZStack {
                     MoneyChartViewport(store: store, compact: compact, isActive: chartMode == .expenses,
                                        scope: ChartMode.expenses.rawValue) {
-                        expenseOverview(compact: compact)
+                        expenseOverview(compact: compact, first: first, operations: operations, groups: groups)
                     }
                     if hasOpenedHistory {
                         MoneyChartViewport(store: store, compact: compact, isActive: chartMode == .history,
@@ -446,9 +472,7 @@ struct MoneyDesktopView: View {
         .uiSmokeControl(id: "desktop.money.chart.history", action: { changeChartMode(.history) }, value: { chartMode.rawValue })
     }
 
-    @ViewBuilder private func expenseOverview(compact: Bool) -> some View {
-        let first = start
-        let operations = store.operations.filter { first <= $0.day && $0.day <= today }
+    @ViewBuilder private func expenseOverview(compact: Bool, first: Day, operations: [MoneyOperation], groups: [MoneyNameGroup]) -> some View {
         let points = period == .today ? [] : chartPoints(from: first, operations: operations)
         VStack(alignment: .leading, spacing: 5) {
             ViewThatFits(in: .horizontal) {
@@ -488,7 +512,10 @@ struct MoneyDesktopView: View {
                               expandedMonth: chartMonth, allowsHorizontalMonthScrolling: period == .all && chartIsMonthly,
                               compact: compact, select: selectPoint, back: returnToMonths)
         }
-        spendingTiles(points: points, operations: operations, day: spendingDay(from: first))
+        let day = spendingDay(from: first)
+        // A drilled month and its days share one Back position. The picker applies to the whole period.
+        if day == nil && chartMonth == nil { mapModePicker }
+        spendingTiles(points: points, operations: operations, day: day, groups: groups, first: first)
     }
 
     private func spendingDay(from first: Day) -> Day? {
@@ -496,22 +523,57 @@ struct MoneyDesktopView: View {
         return showsDailySpending && !chartIsMonthly && currentDay >= first ? currentDay : nil
     }
 
-    private func spendingTiles(points: [MoneyChartPoint], operations: [MoneyOperation], day: Day?) -> some View {
+    private var mapModePicker: some View {
+        Picker(AppText.string("money.spending.mode"), selection: Binding(get: { mapMode }, set: changeMapMode)) {
+            Text(AppText.string("money.spending.byDate")).tag(MapMode.dates)
+            Text(AppText.string("money.spending.byOperation")).tag(MapMode.names)
+        }
+        .labelsHidden()
+        .pickerStyle(.segmented)
+        .tint(segmentedPickerTint)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityIdentifier("desktop.money.spending.mode")
+        .uiSmokeControl(id: "desktop.money.spending.dates", action: { changeMapMode(.dates) }, value: { mapMode.rawValue })
+        .uiSmokeControl(id: "desktop.money.spending.names", action: { changeMapMode(.names) }, value: { mapMode.rawValue })
+    }
+
+    private func changeMapMode(_ mode: MapMode) {
+        endDateEditing()
+        selectedGroup = nil
+        mapMode = mode
+        chartMonth = nil
+        showsDailySpending = false
+    }
+
+    private func spendingTiles(points: [MoneyChartPoint], operations: [MoneyOperation], day: Day?,
+                               groups: [MoneyNameGroup], first: Day) -> some View {
         let scope: MoneySpendingTiles.Scope
         let entries: [MoneySpendingTiles.Entry]
         if let day {
             scope = .operations(day)
-            entries = operations.filter { $0.day == day }.map {
-                let title = MoneyOperationPresentation.title($0)
-                return .init(subject: .operation($0.id), kind: $0.kind, title: title, shortTitle: title, amount: $0.amount)
-            }
+            entries = MoneyNameGroup.groups(operations.filter { $0.day == day }).map(groupEntry)
+        } else if showsPeriodGroups {
+            scope = .names(periodRange(from: first))
+            entries = groups.map(groupEntry)
         } else {
             scope = chartIsMonthly ? .months : .days(chartMonth)
             entries = points.flatMap(spendingEntries)
         }
         return MoneySpendingTiles(scope: scope, entries: entries, currentDay: currentDay, select: selectSpendingBucket,
                                   back: returnFromSpendingDetail,
-                                  canGoBack: chartMonth != nil || (showsDailySpending && day != nil))
+                                  canGoBack: chartMonth != nil || (showsDailySpending && day != nil),
+                                  allowsGroupSelection: !search.isActive && !showsGuidance,
+                                  selectedGroup: selectedGroup, selectGroup: selectGroup)
+    }
+
+    private func groupEntry(_ group: MoneyNameGroup) -> MoneySpendingTiles.Entry {
+        .init(subject: .group(group), kind: group.kind, title: group.title, shortTitle: group.title, amount: group.amount)
+    }
+
+    private func selectGroup(_ id: MoneyNameGroup.ID) {
+        guard showsPeriodGroups, !search.isActive, !showsGuidance else { return }
+        endDateEditing()
+        selectedGroup = id
     }
 
     private func spendingEntries(_ point: MoneyChartPoint) -> [MoneySpendingTiles.Entry] {
@@ -534,6 +596,8 @@ struct MoneyDesktopView: View {
     }
 
     private func selectSpendingBucket(_ bucket: MoneyChartPoint.Bucket) {
+        mapMode = .dates
+        selectedGroup = nil
         switch bucket {
         case let .month(month):
             selectSpendingMonth(month)
@@ -704,6 +768,50 @@ struct MoneyDesktopView: View {
         .background(palette.surface(for: colorScheme, elevated: false, highContrast: highContrast))
     }
 
+    private func groupInspector(_ group: MoneyNameGroup, from first: Day) -> some View {
+        let rows = group.operations.sorted { $0.day > $1.day }
+        let secondary = palette.secondaryInk(for: colorScheme)
+        let count = MoneyOperationPresentation.countLabel(rows.count, locale: locale)
+        return VStack(alignment: .leading, spacing: 12) {
+            Button(action: { selectedGroup = nil }) {
+                Label(AppText.string("money.spending.backToDay"), systemImage: "chevron.left")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("desktop.money.group.back")
+            .uiSmokeControl(id: "desktop.money.group.back", action: { selectedGroup = nil })
+            VStack(alignment: .leading, spacing: 4) {
+                Text(group.title)
+                    .font(.custom("Georgia", size: 24))
+                    .lineLimit(2)
+                    .help(group.title)
+                    .accessibilityAddTraits(.isHeader)
+                    .uiSmokeControl(id: "desktop.money.group.title", value: { group.title })
+                Text(periodRange(from: first))
+                    .font(.caption)
+                    .foregroundStyle(secondary)
+            }
+            if group.kind == .income {
+                receivedMetric(group.amount, identifier: "desktop.money.group.received")
+            } else {
+                MoneyMetric(label: AppText.string("money.spent"), amount: group.amount,
+                            color: palette.accentInk(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast),
+                            identifier: "desktop.money.group.spent")
+            }
+            Text(count + " · " + group.percentage(locale: locale))
+                .foregroundStyle(secondary)
+                .uiSmokeControl(id: "desktop.money.group.count", value: { String(rows.count) })
+            Divider()
+            MoneyOperationList(store: store, operations: rows, surface: .desktop,
+                               canMutate: canMutate, edit: edit, dismissals: dismissals, context: .group)
+                .id(group.id)
+        }
+        .padding(17)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(palette.surface(for: colorScheme, elevated: false, highContrast: accessibilitySettings.prefersHighContrast))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("desktop.money.group")
+    }
+
     private var searchInspector: some View {
         let rows = search.matches(in: store.operations, kind: searchScope.kind).sorted { $0.day > $1.day }
         return VStack(alignment: .leading, spacing: 12) {
@@ -719,7 +827,7 @@ struct MoneyDesktopView: View {
             searchScopePicker
             Divider()
             MoneyOperationList(store: store, operations: rows, surface: .desktop,
-                               canMutate: canMutate, edit: edit, isSearchResultList: true)
+                               canMutate: canMutate, edit: edit, context: .search)
         }
         .padding(17)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -833,6 +941,7 @@ struct MoneyDesktopView: View {
 
     private func changePeriod(_ next: MoneyPeriod) {
         endDateEditing()
+        selectedGroup = nil
         period = next
         chartMonth = nil
         showsDailySpending = false
@@ -843,6 +952,7 @@ struct MoneyDesktopView: View {
         guard chartMode != mode else { return }
         endDateEditing()
         if mode == .history { hasOpenedHistory = true }
+        selectedGroup = nil
         chartMode = mode
         revealSelectedHistoryMonth(currentDay)
         synchronizeChartMonth(with: currentDay)
@@ -1360,7 +1470,8 @@ private struct MoneyOperationList: View {
     let edit: (MoneyOperation) -> Void
     var focusAfterLastDelete: (() -> Void)?
     var dismissals: AnyPublisher<Void, Never>?
-    var isSearchResultList = false
+    enum Context { case day, search, group }
+    var context = Context.day
 
     private struct PendingDeletion {
         let operation: MoneyOperation
@@ -1382,7 +1493,8 @@ private struct MoneyOperationList: View {
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
 
     private var controlPrefix: String {
-        if isSearchResultList { return "desktop.money.search" }
+        if context == .search { return "desktop.money.search" }
+        if context == .group { return "desktop.money.group" }
         return surface == .mini ? "panel.money" : "desktop.money"
     }
 
@@ -1412,7 +1524,7 @@ private struct MoneyOperationList: View {
 
     private var emptyState: some View {
         let message: String
-        if isSearchResultList {
+        if context == .search {
             message = AppText.string("money.search.empty")
         } else {
             message = surface == .mini ? AppText.string("money.emptyToday") : AppText.string("money.emptyDay")
@@ -1434,13 +1546,13 @@ private struct MoneyOperationList: View {
         let amount = MoneyOperationPresentation.signedAmount(operation, locale: locale)
         let editID = "\(controlPrefix).edit.\(operation.id.uuidString)"
         let deleteID = "\(controlPrefix).delete.\(operation.id.uuidString)"
-        let date = isSearchResultList ? MoneyOperationPresentation.date(operation.day, locale: locale) : nil
+        let date = context != .day ? MoneyOperationPresentation.date(operation.day, locale: locale) : nil
         let description = rowDescription(operation, title: title, date: date)
         let amountLabel = rowAmount(amount, kind: operation.kind)
         let actions = rowActions(operation, title: title, amount: amount, date: date, editID: editID, deleteID: deleteID)
         return VStack(spacing: 0) {
             Group {
-                if isSearchResultList {
+                if context != .day {
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: 5) {
                             description.frame(minWidth: 138, idealWidth: 138, maxWidth: .infinity, alignment: .leading)
@@ -1536,14 +1648,16 @@ private struct MoneyOperationList: View {
                 .help(AppText.string("money.edit"))
                 .accessibilityIdentifier(editID)
                 .uiSmokeControl(id: editID, action: editAction)
-            if !isSearchResultList {
+            if context != .search {
+                let deleteLabel = date.map { AppText.string("money.spending.deleteNamed", title, amount, $0) }
+                    ?? AppText.string("money.deleteNamed", title, amount)
                 let deleteAction: () -> Void = {
                     guard canMutate, store.canMutate else { return }
                     showsFocusEffect = DeletionConfirmationFocus.keyboardEventIsCurrent
                     pendingDeletion = PendingDeletion(operation: operation)
                 }
                 AuroraSymbolAction(symbolName: "trash", surface: surface, tone: .secondary,
-                                   accessibilityLabel: AppText.string("money.deleteNamed", title, amount), action: deleteAction)
+                                   accessibilityLabel: deleteLabel, action: deleteAction)
                     .help(AppText.string("money.delete"))
                     .focused($focusedTrigger, equals: operation.id)
                     .accessibilityIdentifier(deleteID)

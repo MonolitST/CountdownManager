@@ -446,22 +446,41 @@ from top to bottom. Adjacent dates can share a column, in chronological order. E
 month occupies one contiguous region with one title and both signed amounts where they fit.
 The two types each receive half the layout area when both are present. When only one type
 is present, it fills the map. Each colored area is proportional to its amount within its
-own type. A zero total has no colored area. The same period selector gives months for 3,
-6 or 12 months and All, days for 7 or 30 days, and individual transactions for Today.
+own type. A zero total has no colored area. The default **By date** map shows months for 3,
+6 or 12 months and All, and days for 7 or 30 days. Today and a selected day show totals
+by name. The chart above the map still shows its original dates or individual Today amounts.
+
+Within a day or period, group expenses and income separately by the full transaction label.
+Ignore case and surrounding whitespace and compare runs of whitespace as one space. Preserve
+accents, punctuation and different words. The map uses the original spelling when consistent
+and sentence case for mixed spellings. Blank labels form the **Unnamed** group. A literal label
+matching that placeholder stays separate and is quoted when both occur within a type.
+Show the signed total and the count for a repeated label. The day map is read-only and its
+inspector keeps the full list of individual transactions.
+
+For a multi-day overview the map selector also offers **By name**. It covers the full selected
+period, including after leaving a month detail, and shows each group's percentage of expenses
+or income separately. Opening a group from the map or Smaller amounts shows only its members
+in the inspector, newest dates first, with their original labels, dates and individual edit and
+delete actions. Back restores the day inspector. A change of period clears the group selection
+and retains the map preference. Choosing a date on the chart returns to date navigation.
+Changing charts, opening Search or Help, and a day handoff clear the group selection. Search
+and Help keep their inspector while active. Group selection is unavailable behind them.
+A saved change recalculates membership and totals, and an empty selection returns to the day.
+Browsing never rewrites original transactions or changes the balance or reports.
 
 Each date region has one focus target and one action across its colored areas. Its accessibility
 description gives the date and the signed amounts. Choosing a month opens its daily chart
 and map. Choosing a day on the chart or map shows its transactions in the map and opens the
 same day in the inspector. An empty day shows its date and an empty map in the same canvas area,
-keeping the chart in place when switching between days. Individual tiles display
-descriptions and signed amounts for both types. They are read-only, with operation actions
-in the day inspector. Using a date tile ends any active editing of the day field.
+keeping the chart in place when switching between days. Smaller amounts includes the full
+group details if the title, total, count or share does not fit on the map. Using a date tile ends any active editing of the day field.
 Releasing a pressed date tile outside its hit area preserves the current
 level and day. The overview scroll includes the map and its return actions. Click anywhere on the
 smaller amounts row to open or close the list. It shows exact amounts per type when they do not
 fit on the map, and offers one date action for a narrow region. With the list open, hovering a
 row or its region highlights that pair until the pointer leaves it. This works on month, day and
-operation maps for both expenses and income. Keyboard
+name maps for both expenses and income. Keyboard
 focus on an existing date target also highlights its pair. The highlight preserves layout,
 scroll position, and the current selection. In day details, an open
 smaller-amounts list keeps its space while switching days. When a new day's list ends above

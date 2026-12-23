@@ -777,13 +777,16 @@ date buckets into chronological columns. Each date region contains the colored p
 for its two types. `MoneySpendingTiles` renders the date as one control and passes its
 period to the existing desktop selection. The date region and its disclosure row share a
 bucket identity. A date row provides both totals, including zero, while a supplemental
-amount row provides the value that does not fit on the map. The saved operation ID identifies
-each read-only operation tile. The transient highlight pairs a region or tile with its
-disclosure row by that identity. The map reuses placement and formatted amounts until their
-inputs change. Pointer tracking compares the pointer and the painted regions in the same
-window coordinate space
-when the map moves or resizes. Individual operations are read-only tiles built from the same
-saved journal.
+amount row provides the value that does not fit on the map. `MoneyDesktopView` owns the map mode and optional selected
+group ID. `MoneyNameGroup` projects the filtered operations into groups keyed by type and
+case-folded, whitespace-normalized label. Day maps use the selected day's rows. Period maps
+and their inspector share a projection over the selected range. The original members feed
+the dated `MoneyOperationList` and existing editor and deletion flows. Transient highlights
+pair regions and tiles with disclosure rows by bucket or group identity. The map reuses
+placement and formatted amounts until their inputs change. `MoneyHoverArea` tracks the
+visible canvas and disclosure rows in AppKit, including after a native editor sheet closes.
+It leaves click handling to SwiftUI. The canvas keeps a window-relative pointer position
+to recompute the hovered tile when scrolling or resizing.
 A mini-panel handoff with a saved date opens the Income and expenses inspector on that day.
 Help and First Steps cover the inspector inside its existing split. The chart stays mounted and
 interactive, and the window retains the period and selection.

@@ -861,8 +861,22 @@ amounts across daily and monthly views. The six-month map scenario checks the ca
 boundaries, a month-to-operation drill-down, and return to the selected period.
 The desktop transaction map in the Money smoke exercises simultaneous expenses and income,
 exact signed amounts, first-click handoff from the date field, month and day drill-down,
-read-only operation tiles, return navigation, the minimum window, an empty scope and untouched
-journal bytes. Check the full window before scrolling and after opening a day. The deterministic
+read-only daily name groups, return navigation, the minimum window, an empty scope and untouched
+journal bytes. UIChecks covers normalization, group identities, exact sums and shares, and
+regrouping after changes. The native name-map fixture checks each period, opposite types,
+Today chart amounts, group rows and dates, press cancellation, search and return navigation,
+a narrow unnamed group, a rename and cancellation and confirmation of the last deletion.
+The full Money route also checks that prepending to a group replaces its former control ID.
+The focused XCUITests `testMoneyNameMapSelectsOnlyMatchingRows`,
+`testMoneyNameMapFullTitleAndKeyboardSelection` and
+`testMoneyNameSelectionDoesNotReturnAfterJournalConflict` exercise pointer edges, order by
+date, real editing, a mini-panel handoff, a long label with an actionable disclosure row,
+keyboard selection and a conflicting journal followed by Retry and a same-name insertion.
+The long-title test samples the row tint and tile outline on entry and exit and checks stable
+frames before and after opening the group editor, pressing Escape and returning to the day list. Check both directions of
+the row and tile highlight on the packaged preview after closing the sheet.
+In the isolated preview check the segmented control, tile and disclosure row hit areas,
+keyboard selection, and return to the day list on the full window. Check the full window before scrolling and after opening a day. The deterministic
 geometry checks cover complete rectangular coverage, chronological columns and within-column
 order, independent area proportions, heavily skewed and dense amounts.
 Run only these scenarios on an existing native package through LaunchServices with
