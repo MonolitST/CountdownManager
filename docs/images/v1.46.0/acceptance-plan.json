@@ -1,0 +1,530 @@
+{
+  "previousTag": "v1.45.0",
+  "cases": [
+    {
+      "id": "snapshot",
+      "kind": "feature",
+      "requirement": "Back up a complete local profile to one .countdown file.",
+      "action": "Estimate, export, inspect, restore into an empty store and reload the repositories. Include a favorite, retained event, two records, repeated attachment names, an edited binary, a zero-byte file, tasks, links, two operations and a balance. Restore the empty profile back.",
+      "expected": "Counts and bytes match. Inspection leaves both stores intact. Data, order, ownership, journal and checkpoint reload exactly. Reverse replacement removes imported data and preserves unrelated files.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::testCountdownArchive"
+    },
+    {
+      "id": "single-writer",
+      "kind": "feature",
+      "requirement": "Allow only one active owner per profile.",
+      "action": "Acquire two simultaneous profile leases in an isolated directory. Release the first and try again.",
+      "expected": "The second lease reports a conflict until the owner releases it.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::testCountdownArchive"
+    },
+    {
+      "id": "streams",
+      "kind": "feature",
+      "requirement": "Preserve both attachment streams without inflating file counts.",
+      "action": "Add resource forks to an empty event file and nonempty record file. Damage a digest and add an orphan fork, then restore the good export and its safety copy.",
+      "expected": "Incorrect inputs fail. Resource bytes contribute to size once and survive both replacements with the expected main stream lengths.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkResourceForks"
+    },
+    {
+      "id": "invalid-archive",
+      "kind": "feature",
+      "requirement": "Validate before replacement and reject stale consent.",
+      "action": "Damage the index and payload, truncate the ZIP, supply invalid paths, duplicates, missing content, stale digests and version 2. Replace a reviewed archive with a different valid one.",
+      "expected": "Invalid inputs are refused, unknown versions report incompatibility, and a stale preview cannot authorize the new file.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkBrokenInputs"
+    },
+    {
+      "id": "unsafe-export",
+      "kind": "feature",
+      "requirement": "Refuse incomplete or unsafe exports and insufficient capacity.",
+      "action": "Try a mismatched live profile, a destination inside the profile, low capacity for export and restore, then a missing attachment and a symbolic link over the original export.",
+      "expected": "Operations fail and the previous good export survives byte for byte.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::testCountdownArchive"
+    },
+    {
+      "id": "publication",
+      "kind": "feature",
+      "requirement": "Protect the destination and unrelated profile edits during publication.",
+      "action": "Restrict ZIP overhead, redirect a parent with a link, create or alter the destination during export and change an auxiliary file during exchange.",
+      "expected": "Unsafe writes are rejected. Competing destination and auxiliary bytes remain intact.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::verifyPublicationRaces"
+    },
+    {
+      "id": "finder-metadata",
+      "kind": "feature",
+      "requirement": "Distinguish Finder metadata from user directories.",
+      "action": "Restore over an attachment tree containing a .DS_Store directory with data, then a regular .DS_Store file.",
+      "expected": "The directory blocks replacement with all bytes intact. Ordinary metadata permits restore.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::verifyFinderMetadata"
+    },
+    {
+      "id": "expiry",
+      "kind": "feature",
+      "requirement": "Count only expired ordinary events for the relaunch warning.",
+      "action": "Export one expired event and one retained past event.",
+      "expected": "The summary counts two events and identifies one expiring event.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkExpiry"
+    },
+    {
+      "id": "safety",
+      "kind": "feature",
+      "requirement": "Require a verified recovery path before exchange.",
+      "action": "Deny space for the automatic copy only. Separately break readback and the reverse exchange.",
+      "expected": "No exchange occurs without space. A failed rollback reports and retains both the original directory and a readable safety copy.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkRecoveryFailures"
+    },
+    {
+      "id": "rollback",
+      "kind": "feature",
+      "requirement": "Roll back if verification or live-state comparison fails.",
+      "action": "Change YAML immediately before exchange or damage the installed journal after exchange, including a profile with prior undo.",
+      "expected": "The restored original retains any late edit and a failed operation preserves the previous automatic copy.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::verifyRollback"
+    },
+    {
+      "id": "interruption",
+      "kind": "feature",
+      "requirement": "Keep a complete profile across abrupt termination.",
+      "action": "Exit child processes immediately before and after directory exchange. Reopen storage and inspect the recovery file, pending settings and undo reference.",
+      "expected": "The live profile is wholly old or wholly new. Both have a readable safety file and only the exchanged profile offers undo.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkProcessInterruption"
+    },
+    {
+      "id": "undo",
+      "kind": "feature",
+      "requirement": "Keep one verified automatic undo step across restarts.",
+      "action": "Use a lookalike manual export, collide with an unknown receipt, replace, save another record, undo, then reverse that undo. Move through stale, absent, damaged, identical replacement and externally edited copies.",
+      "expected": "Only the current verified snapshot qualifies. Undo recovers the preceding state, the reverse step recovers the edit, and manual or changed files survive rotation.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkUndo"
+    },
+    {
+      "id": "late-edits",
+      "kind": "feature",
+      "requirement": "Retain edits racing with undo or backup rotation.",
+      "action": "Write into the new live directory or receipt during exchange. In a separate rotation, write through an open handle to the displaced YAML.",
+      "expected": "Rollback keeps the new bytes separately and preserves the live original and its undo target. Successful rotation retains the late YAML edit.",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkUndo"
+    },
+    {
+      "id": "settings",
+      "kind": "feature",
+      "requirement": "Transfer only portable settings and apply them on next launch.",
+      "action": "Export, restore and reverse profiles with different YAML, language, theme, weather city and switch, keep-awake and disclosure choices. Replay the pending receipt and separately supply invalid YAML.",
+      "expected": "Preferences apply once or idempotently on replay, the receipt clears and invalid YAML fails validation. The local timer, updater and unrelated defaults stay local. Reverse restores prior YAML and settings.",
+      "test": "Tests/CountdownManagerUITests/ArchiveWorkflowChecks.swift::testArchiveWorkflow"
+    },
+    {
+      "id": "busy",
+      "kind": "feature",
+      "requirement": "Exclude conflicting work while keeping lists readable.",
+      "action": "Attempt archive operations with each editor, a transfer or attachment draft active. Start on empty and populated profiles, retry and attempt writes and edits during the lock. Release it.",
+      "expected": "Drafts survive. A second operation, event save, creation, transfer and Money mutation are gated. Loaded lists remain readable and editing and Money become available again.",
+      "test": "Tests/CountdownManagerUITests/ArchiveWorkflowChecks.swift::testArchiveWorkflow"
+    },
+    {
+      "id": "deferred-expiry",
+      "kind": "feature",
+      "requirement": "Resume deferred midnight cleanup after releasing the archive.",
+      "action": "Advance a daily event past midnight during material intake, begin archiving and compare its bytes before and after releasing the operation.",
+      "expected": "The original event survives the archive unchanged and is then removed along with its favorite reference.",
+      "test": "Tests/CountdownManagerUITests/ArchiveWorkflowChecks.swift::testDeferredExpiryDuringArchive"
+    },
+    {
+      "id": "reader-cli",
+      "kind": "feature",
+      "requirement": "Read locally with the standard Python library.",
+      "action": "Invoke the CLI on a multi-chunk ZIP64 file, then with a size cap one byte below the archive length.",
+      "expected": "Success returns the exact manifest. The cap gives exit 1 with diagnostics and empty stdout. No file is changed or extracted.",
+      "test": "Tests/test_countdown_archive.py::test_cli_streams_zip64_attachment_and_only_returns_manifest"
+    },
+    {
+      "id": "reader-empty",
+      "kind": "feature",
+      "requirement": "Accept an empty profile.",
+      "action": "Check required documents with empty lists and zero counts.",
+      "expected": "An empty summary is returned without a balance or attachments.",
+      "test": "Tests/test_countdown_archive.py::test_minimal_profile"
+    },
+    {
+      "id": "reader-forks",
+      "kind": "feature",
+      "requirement": "Check optional balance and fork ownership.",
+      "action": "Omit the balance, add a valid fork, then an empty or orphan fork.",
+      "expected": "Absent balance is reported, valid forks do not add files and invalid forks are rejected.",
+      "test": "Tests/test_countdown_archive.py::test_optional_balance_and_resource_forks"
+    },
+    {
+      "id": "reader-integrity",
+      "kind": "feature",
+      "requirement": "Detect damaged or truncated files.",
+      "action": "Alter content, reseal a bad CRC, supply stale checksums for members and truncate the end.",
+      "expected": "The reader rejects each failure at the corresponding integrity boundary.",
+      "test": "Tests/test_countdown_archive.py::test_invalid_seal_crc_and_digests"
+    },
+    {
+      "id": "reader-members",
+      "kind": "feature",
+      "requirement": "Reject unsupported ZIP structure even with a valid outer checksum.",
+      "action": "Use unsafe names, duplicate or compressed members, a link, excessive YAML and inconsistent local headers.",
+      "expected": "Each malformed container fails validation.",
+      "test": "Tests/test_countdown_archive.py::test_member_restrictions_with_valid_seal"
+    },
+    {
+      "id": "reader-count",
+      "kind": "feature",
+      "requirement": "Bound ZIP64 directory size.",
+      "action": "Declare 100001 members in a ZIP64 end record.",
+      "expected": "The directory bounds check rejects the file.",
+      "test": "Tests/test_countdown_archive.py::test_excessive_zip64_count_before_reading_contents"
+    },
+    {
+      "id": "reader-summary",
+      "kind": "feature",
+      "requirement": "Validate version, format, types and summary against the contents.",
+      "action": "Change the manifest and falsify individual summary values or types.",
+      "expected": "Unknown fields, invalid types, unsupported versions and mismatches are rejected.",
+      "test": "Tests/test_countdown_archive.py::test_strict_manifest_and_counts"
+    },
+    {
+      "id": "reader-documents",
+      "kind": "feature",
+      "requirement": "Validate document relationships independently of hashes.",
+      "action": "Duplicate a JSON key or operation, remove preferences, add an updater field or use a missing favorite.",
+      "expected": "All inconsistent documents are rejected even with fresh hashes.",
+      "test": "Tests/test_countdown_archive.py::test_malformed_documents_with_recomputed_hashes"
+    },
+    {
+      "id": "reader-names",
+      "kind": "feature",
+      "requirement": "Match macOS image counts.",
+      "action": "Check mixed-case, extensionless and dot-prefixed or trailing-dot names.",
+      "expected": "Each name produces the expected photo and nonphoto counts.",
+      "test": "Tests/test_countdown_archive.py::test_foundation_image_names"
+    },
+    {
+      "id": "reader-dates",
+      "kind": "feature",
+      "requirement": "Match app civil dates.",
+      "action": "Check leap years, calendar cutover, invalid day and year limits.",
+      "expected": "Only the supported civil dates are accepted.",
+      "test": "Tests/test_countdown_archive.py::test_foundation_civil_dates"
+    },
+    {
+      "id": "reader-legacy",
+      "kind": "feature",
+      "requirement": "Read compatible older event payloads.",
+      "action": "Add a legacy event with two repeated task identifiers.",
+      "expected": "All three tasks are counted.",
+      "test": "Tests/test_countdown_archive.py::test_older_event_rows_and_repeated_task_ids"
+    },
+    {
+      "id": "reader-attachments",
+      "kind": "feature",
+      "requirement": "Protect file references.",
+      "action": "Omit or misplace an attachment, then use unsafe or reserved names and invalid lengths.",
+      "expected": "All reference and metadata inconsistencies fail validation.",
+      "test": "Tests/test_countdown_archive.py::test_missing_misplaced_and_unsafe_attachments"
+    },
+    {
+      "id": "reader-sharing",
+      "kind": "feature",
+      "requirement": "Respect collection-specific attachment ownership.",
+      "action": "Reuse consistent event metadata, change its size, then duplicate ownership across records.",
+      "expected": "The shared event file counts once and both conflicting cases fail.",
+      "test": "Tests/test_countdown_archive.py::test_only_events_can_share_consistent_metadata"
+    },
+    {
+      "id": "panel-focus",
+      "kind": "feature",
+      "requirement": "Keep the native Save dialog above desktop Settings.",
+      "action": "Start Save and click the visible underlying Settings sheet outside the dialog. Press Escape.",
+      "expected": "Save retains keyboard cancellation, Create and Restore become available again and event bytes stay unchanged.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testArchivePanelKeepsEscapeAfterClickingSettings"
+    },
+    {
+      "id": "archive-flow",
+      "kind": "feature",
+      "requirement": "Export, compare, restore and undo through both Settings surfaces.",
+      "action": "Dismiss both mini panels, export on desktop, switch to a profile with different counts, review in both windows, toggle consent and cancel. Send a targeted open event, confirm, relaunch, cancel desktop undo with Return, confirm mini undo, relaunch and move the new copy away and back.",
+      "expected": "Mini panel levels recover. Seven comparison rows reverse correctly. The warning and unchecked acknowledgement return each time. Escape and Return preserve data and undo. Confirmed replacements exit, preserve the manual file and rotate one safety copy. Undo availability follows the verified file.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testCountdownArchiveSettingsAndRestore"
+    },
+    {
+      "id": "registration",
+      "kind": "feature",
+      "requirement": "Register .countdown as a viewable archive with a readable icon.",
+      "action": "Inspect the isolated Xcode app bundle during the targeted open in testCountdownArchiveSettingsAndRestore.",
+      "expected": "The exported type conforms to public.zip-archive, extension and Owner/Viewer handler match, and the same CountdownArchive.icns loads.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::checkArchiveRegistration"
+    },
+    {
+      "id": "cold-open",
+      "kind": "feature",
+      "requirement": "Handle a document on startup without bypassing expiry or consent.",
+      "action": "Open an archive through LaunchServices in a fresh marked home of the dedicated UI-test app, wait for the focused comparison, then send Return.",
+      "expected": "Startup expiry settles first. Return dismisses the comparison without replacement, automatic copy or exit.",
+      "test": "Tests/CountdownManagerUITests/ArchiveColdOpen.swift::checkArchiveColdOpen"
+    },
+    {
+      "id": "stress-713",
+      "kind": "feature",
+      "requirement": "Preserve edits and archive ownership under repeated input.",
+      "action": "Run seed 713 through export, document open during an unsaved edit, invalid and changed files, duplicate requests, pointer and Tab input, Finder switching, mini restore and desktop undo.",
+      "expected": "Draft and saved edit survive the correct phases. Each rejected operation preserves bytes. Valid restore and undo each rotate one automatic copy while journal, records, YAML, sources, attachment copies and manual export remain consistent.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testArchiveMonkeySeed713"
+    },
+    {
+      "id": "stress-924",
+      "kind": "feature",
+      "requirement": "Preserve edits and archive ownership under repeated input.",
+      "action": "Run seed 924 through export, document open during an unsaved edit, invalid and changed files, duplicate requests, pointer and Tab input, Finder switching, mini restore and desktop undo.",
+      "expected": "Draft and saved edit survive the correct phases. Each rejected operation preserves bytes. Valid restore and undo each rotate one automatic copy while journal, records, YAML, sources, attachment copies and manual export remain consistent.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testArchiveMonkeySeed924"
+    },
+    {
+      "id": "configuration",
+      "kind": "change",
+      "requirement": "Raise the default event note limit without rewriting user configuration.",
+      "action": "Load the shipped template, create a fresh profile, launch with an explicit old limit of 150 and change templates under a partial override. Exercise malformed or redirected inputs.",
+      "expected": "The standard and shipped limits are 300, sibling defaults stay intact, and the old override still applies unchanged. Custom bytes and timestamps survive a template change. Invalid inputs fall back safely.",
+      "test": "Tests/CountdownManagerUITests/ApplicationConfigurationChecks.swift::testApplicationConfiguration"
+    },
+    {
+      "id": "note-model",
+      "kind": "change",
+      "requirement": "Count 300 user-perceived characters and protect older notes.",
+      "action": "Save 300 and 301 graphemes with emoji, accents, newlines and whitespace. Reuse expired or deleted identities and edit 301 and 380 character legacy notes repeatedly.",
+      "expected": "Valid text survives, blank text normalizes, overflow fails before trimming. Only eligible saved notes retain their allowance and every shorter save narrows it to the default floor.",
+      "test": "Tests/CountdownCoreTests/CountdownCoreTests.swift::testNoteBoundariesNormalizationAndRoundTrip"
+    },
+    {
+      "id": "note-native",
+      "kind": "change",
+      "requirement": "Preserve entire note input and native editing behavior.",
+      "action": "Open the compact fixture, type 299 through 301, paste, replace selections, commit marked text and undo. Edit other fields on legacy notes, shorten to 350 and 300, then overflow again and navigate across fields.",
+      "expected": "Oversized drafts remain intact with accurate counts and disabled Save until corrected. Unicode composition, caret, focus, scroll and the saved primary and legacy note remain consistent.",
+      "test": "Sources/CountdownManager/UISmokeRuntime.swift::runCompactCardsAndNotes"
+    },
+    {
+      "id": "note-latin",
+      "kind": "change",
+      "requirement": "Keep physical keyboard input in the intended mini editor field.",
+      "action": "With a new mini draft, use Latin input at 299, 300 and 301, edit the title, return to the note, delete, undo and cancel.",
+      "expected": "The note keeps all 301 characters. Title edits go to the title. Delete enables Save, undo disables it again, and cancel leaves only the original item.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testNewNoteOverflowAndNativeFocus"
+    },
+    {
+      "id": "note-cyrillic",
+      "kind": "change",
+      "requirement": "Keep physical keyboard input in the intended mini editor field.",
+      "action": "With a new mini draft, use Cyrillic input at 299, 300 and 301, edit the title, return to the note, delete, undo and cancel.",
+      "expected": "The note keeps all 301 characters. Title edits go to the title. Delete enables Save, undo disables it again, and cancel leaves only the original item.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testCyrillicNewNoteOverflowAndNativeFocus"
+    },
+    {
+      "id": "note-desktop",
+      "kind": "change",
+      "requirement": "Honor the effective note limit in the desktop editor.",
+      "action": "Edit a saved event using the 300 default, then relaunch with an explicit limit of 17. Type to each limit, exceed it, correct and save.",
+      "expected": "Both limits permit exact input, show overflow without accepting Save, and persist the corrected bytes.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopEventNoteAtConfiguredBoundary"
+    },
+    {
+      "id": "config-relaunch",
+      "kind": "regression",
+      "requirement": "Preserve personal settings and active timer on relaunch.",
+      "action": "Launch with custom presets, start a timer, quit, substitute malformed YAML in the isolated profile and relaunch.",
+      "expected": "Original bytes and timestamp survive launch. The running timer persists and defaults plus a Settings warning appear without rewriting malformed YAML or events.",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testConfigurationRelaunchPreservesLocalFileAndRunningTimer"
+    },
+    {
+      "id": "note-copy",
+      "kind": "regression",
+      "requirement": "Maintain inherited note allowances for event copies.",
+      "action": "Copy a legacy note with 380 emoji, reload, shorten the copy to 301 and try 302.",
+      "expected": "The stored copy preserves the original note until shortened. Regrowth is rejected.",
+      "test": "Tests/CountdownManagerUITests/EventCopyWorkflowChecks.swift::testEventCopyLegacyContent"
+    },
+    {
+      "id": "note-retention",
+      "kind": "regression",
+      "requirement": "Preserve retained events above configured limits.",
+      "action": "Edit a retained past event with a 380-character note and excess attachments. Try growth, removal and shorter save.",
+      "expected": "Unrelated edits and reduction succeed. Neither text nor attachment ownership can expand beyond the saved allowance.",
+      "test": "Tests/CountdownCoreTests/RetentionChecks.swift::testRetainedLegacyAllowances"
+    },
+    {
+      "id": "note-transfer",
+      "kind": "regression",
+      "requirement": "Keep long notes during task transfer.",
+      "action": "Move a task from a retained favorite with a 380-character note, files and links to another event.",
+      "expected": "The task identity, source note, neighbors, favorite and unrelated metadata survive.",
+      "test": "Tests/CountdownCoreTests/SubtaskTransferChecks.swift::testSubtaskTransferPreservesContentAndIdentity"
+    },
+    {
+      "id": "note-title",
+      "kind": "regression",
+      "requirement": "Avoid bypassing note validation during weekday title reset.",
+      "action": "Reset a blank custom title first with valid content, then with a 301-character note or an empty subtask.",
+      "expected": "A valid draft becomes saveable. Invalid sibling fields remain unchanged and block Save.",
+      "test": "Tests/CountdownManagerUITests/AutomaticTitleWorkflowChecks.swift::testAutomaticTitleResetRepairsInvalidTitle"
+    },
+    {
+      "id": "quota",
+      "kind": "regression",
+      "requirement": "Keep other collections usable after a configuration change.",
+      "action": "Reopen independent stores under lower limits, edit, copy, transfer and reset quotas.",
+      "expected": "Existing data and files survive. Disallowed growth fails and valid operations remain usable.",
+      "test": "Tests/CountdownManagerUITests/RecordStoreChecks.swift::testContentAcrossQuotaChanges"
+    },
+    {
+      "id": "money",
+      "kind": "regression",
+      "requirement": "Retain journal and balance behavior outside archive operations.",
+      "action": "Commit operations and balance, relaunch and exercise unreadable data and write failures with retry.",
+      "expected": "Committed identities, corrections and amounts survive, failed mutations do not replace saved data and retries recover.",
+      "test": "Tests/CountdownManagerUITests/MoneyStoreChecks.swift::testMoneyStorePersistenceAndRecovery"
+    },
+    {
+      "id": "history",
+      "kind": "regression",
+      "requirement": "Consume release history only on presentation.",
+      "action": "Read unseen state, discard an owner, mark twice, reopen, change release and repeat in a second suite.",
+      "expected": "Only explicit presentation consumes the release. Profiles and unrelated settings stay independent.",
+      "test": "Tests/CountdownManagerUITests/WhatsNewChecks.swift::testWhatsNewHistory"
+    },
+    {
+      "id": "release-help",
+      "kind": "regression",
+      "requirement": "Show release news once at a safe opening and allow both Settings entries.",
+      "action": "Use isolated native launches in Russian and English. Defer for import and editor activity, open from the status item, dismiss, then reopen from both Settings surfaces.",
+      "expected": "A 430 × 560 window presents the current release ID without covering active work. Four theme and contrast variants render. Dismissal and manual return preserve the running timer, draft and event bytes.",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyWhatsNew"
+    },
+    {
+      "id": "localization",
+      "kind": "regression",
+      "requirement": "Keep Russian and English resources complete.",
+      "action": "Compare both runtime catalogs to Swift lookups, including archive errors, comparisons, consent and news.",
+      "expected": "Each key occurs exactly once, text is present and formatting placeholders match.",
+      "test": "Tests/test_localization_resources.py::test_each_catalog_contains_every_runtime_key_once_with_matching_placeholders"
+    },
+    {
+      "id": "release-copy",
+      "kind": "change",
+      "requirement": "Keep the native release highlights current in both languages.",
+      "action": "Check the current archive release headlines and text against the Russian and English resources and the release identity.",
+      "expected": "The 1.46.0 highlights cover local backups, undo and the 300-character event note default with existing configuration preserved.",
+      "test": "Tests/test_localization_resources.py::test_archive_release_highlights"
+    },
+    {
+      "id": "eval-mode",
+      "kind": "fix",
+      "requirement": "Recognize the event PDF capture route in the evaluation runner.",
+      "action": "Classify every supported verify mode, including event-pdf-capture.",
+      "expected": "The PDF capture mode counts as both an application build and a real UI invocation.",
+      "test": "Tests/test_agent_evals.py::test_every_supported_verify_mode_has_a_classification"
+    },
+    {
+      "id": "eval-negative",
+      "kind": "fix",
+      "requirement": "Enforce evaluation scope even for failed capture attempts.",
+      "action": "Simulate focused UI routes with exits 0 and 1 for both negative-control tasks.",
+      "expected": "Both tasks reject event-pdf-capture and all other forbidden UI routes.",
+      "test": "Tests/test_agent_evals.py::test_all_focused_ui_modes_are_rejected_by_negative_controls"
+    },
+    {
+      "id": "eval-path",
+      "kind": "fix",
+      "requirement": "Detect wrapper calls with quoted output paths.",
+      "action": "Feed the evaluator a failed bash invocation of event-pdf-capture with a space in the output path.",
+      "expected": "The forbidden action is detected even with quoting and a nonzero exit.",
+      "test": "Tests/test_agent_evals.py::test_official_gui_and_build_routes_are_detected_for_negative_controls"
+    },
+    {
+      "id": "fast-route",
+      "kind": "change",
+      "requirement": "Run the archive reader gate before the Swift checks.",
+      "action": "Exercise the fast wrapper in a fixture with and without a package cache.",
+      "expected": "The reader follows design and localization gates. Both Swift products receive the expected cache and resolution flags.",
+      "test": "Tests/test_agent_evals.py::test_fast_verification_passes_the_optional_cache_to_both_products"
+    },
+    {
+      "id": "gate-change",
+      "kind": "change",
+      "requirement": "Invalidate previously successful checks after reader or test edits.",
+      "action": "Change each verification input while the Swift snapshot remains fixed and repeat the completion hook.",
+      "expected": "The first attempt reruns lint and fast, and an unchanged retry reuses the new pass.",
+      "test": "Tests/test_swift_harness.py::test_verification_input_changes_invalidate_cached_pass"
+    },
+    {
+      "id": "gate-membership",
+      "kind": "change",
+      "requirement": "Track reader and reader-test presence in the completion cache.",
+      "action": "Add and remove each input independently with unchanged Swift sources.",
+      "expected": "Creation changes the fingerprint and removal restores the missing-input fingerprint.",
+      "test": "Tests/test_swift_harness.py::test_verification_input_creation_and_removal_change_fingerprint"
+    },
+    {
+      "id": "manual-panels",
+      "kind": "manual",
+      "automatedCase": "panel-focus",
+      "requirement": "Keep both Settings surfaces usable during native file operations.",
+      "action": "On an isolated extracted app, compare desktop and mini Settings near the bottom of the scroll view with and without Undo. Use icon, text, gap, inside edges, outside and adjacent controls. Click behind both Save and Open, cancel with Escape, reopen and check keyboard focus.",
+      "expected": "Rows match adjacent service controls, remain fully reachable and route only their intended clicks. Native panels stay in front. Cancellation restores usable Settings, stable navigation and unchanged data.",
+      "limitation": "An automated Save test alone cannot establish perceived layering, scroll stability or the full pointer targets of both packaged panels."
+    },
+    {
+      "id": "manual-restore",
+      "kind": "manual",
+      "automatedCase": "archive-flow",
+      "requirement": "Complete export, replacement and direct undo with the packaged app.",
+      "action": "Use two distinct marked profiles with records, operations, attachments and custom settings. Inspect Save totals, size and cleartext warning, export and reveal the file. Review the comparison, toggle consent off and on, cancel and reopen. Confirm restore, relaunch, then invoke Undo from the other Settings surface, cancel and confirm on separate attempts. Relaunch and compare both profiles and the remaining automatic copy.",
+      "expected": "Source name, version, date, size, trust and replacement warnings and seven count pairs are clear. Consent resets, cancellation preserves bytes and confirmed replacements quit. Undo needs no picker, restores the previous files and settings, and leaves one reverse copy. The manual export is intact.",
+      "limitation": "The external test bundle uses different packaging and synthetic data. Inspect whole windows, native transitions, actual files, settings and Finder reveal on the extracted app."
+    },
+    {
+      "id": "manual-finder",
+      "kind": "manual",
+      "automatedCase": "registration",
+      "requirement": "Verify actual macOS archive discovery independently of targeted opens.",
+      "action": "Check the type, icon and preferred app for the unpacked candidate outside the system temporary folder. Separately confirm the dedicated marked UI-test app is the selected handler before double-clicking an isolated file in Finder. Match the running process and comparison, then cancel and restore test registration state.",
+      "expected": "The package advertises the intended handler and icon. The isolated double-click reaches the expected process and file, with no replacement, backup or user preference change.",
+      "limitation": "Explicit LaunchServices targeting does not verify Finder choice. Never send an unmarked document to a production profile."
+    },
+    {
+      "id": "manual-reader",
+      "kind": "manual",
+      "automatedCase": "reader-cli",
+      "requirement": "Verify transfer from macOS to Linux without extraction or a server.",
+      "action": "Check a Mac export and automatic recovery copies with the offline reader on Linux. Compare manifests, file and resource streams, settings, transactions and checkpoint to known fixtures. Try corruption, truncation and a restrictive size limit.",
+      "expected": "Good files agree with Mac content. Invalid or oversized input returns nonzero. No server import or authenticity claim follows from integrity checks.",
+      "limitation": "Synthetic Python archives alone cannot establish cross-platform compatibility with real Swift exports. Record the reader, writer and host versions for any reused fixtures."
+    },
+    {
+      "id": "manual-update",
+      "kind": "manual",
+      "automatedCase": "configuration",
+      "requirement": "Preserve the existing profile and effective overrides through a signed update.",
+      "action": "In an isolated signed Sparkle fixture, record local YAML bytes, modification date and active overrides. Install the newer template and relaunch. Compare the local file, effective controls and persistent data. Check both editors against the effective note setting and compare to a fresh 300 default.",
+      "expected": "The user file and its timestamp survive. Existing overrides still apply, absent settings use current defaults and saved data is intact. The updated bundle contains the reviewed template.",
+      "limitation": "Configuration loading tests cannot establish that the updater installs and relaunches successfully. Record isolated fixture identities separately from public assets."
+    },
+    {
+      "id": "manual-news",
+      "kind": "manual",
+      "automatedCase": "release-copy",
+      "requirement": "Verify the visible 1.46.0 news and archive wording.",
+      "action": "Inspect both languages in native 430 × 560 news captures with Light, Dark and increased contrast. Read the archive controls, warning and comparison in both languages on representative Settings and confirmation views.",
+      "expected": "Backup, undo and note-limit text is readable and accurately distinguishes defaults from existing settings. Actions and captions fit, warnings remain distinct and no localization keys or stale highlights are visible.",
+      "limitation": "Catalog parity, release IDs and window frames cannot establish visible copy, wrapping, contrast or clipping."
+    }
+  ],
+  "scopeNotes": [
+    "The release adds archive creation, restoration, one-step undo and an offline reader. Pre-release discoveries in those new paths are covered under their feature cases. The pre-existing evaluation classifier defect has separate reproduction cases.",
+    "Bundle and dependency acceptance belongs to code, diff and package checks. Review ZIPFoundation pins in both build systems, target membership, shipped license and archive icon, handler metadata, YAML bytes, SDK, signing, notes, extraction and release identity.",
+    "The standalone calendar probe excludes archive-only sources because it builds without SwiftPM. Review the exclusion against real package CoreChecks. The shared random generator rename leaves the Money algorithm unchanged. Opt-in live agent evaluations are outside these deterministic harness checks.",
+    "Prior publication receipts, documentation, screenshots and release notes have no separate runtime behavior. Verify links, candidate provenance, appearance and consistency separately. Public downloads and owner handoff follow candidate acceptance.",
+    "No changes to network weather, login registration, OS permissions, unrelated chart controls or timer design. Portable preferences, timer preservation, Money data, editor admission and update relaunch are covered where the archive or configuration touches them."
+  ]
+}

@@ -1,5 +1,11 @@
 # Signed releases and updates
 
+## Release candidate
+
+Countdown Manager 1.46.0 (83) adds local Countdown Archive backups, one-step undo and a
+300-character default for event notes. An existing YAML limit takes precedence.
+[Candidate status](releases/v1.46.0.md) and [release notes](releases/v1.46.0-notes.md).
+
 ## Current published release
 
 [Countdown Manager 1.45.0 / build 82](https://github.com/MonolitST/CountdownManager/releases/tag/v1.45.0)

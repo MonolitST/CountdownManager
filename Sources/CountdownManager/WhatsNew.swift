@@ -24,7 +24,7 @@ package final class WhatsNewHistory {
 
 struct WhatsNewView: View {
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
-    static let releaseID = "1.45.0"
+    static let releaseID = "1.46.0"
     @ObservedObject var appPreferences: ApplicationPreferences
     let dismiss: () -> Void
     @Environment(\.colorScheme) private var colorScheme
@@ -44,12 +44,12 @@ struct WhatsNewView: View {
                     Text(AppText.string("app.releaseVersion", AppText.string("app.name"), Self.releaseID))
                         .font(.system(size: 11))
                         .foregroundStyle(palette.secondaryInk(for: colorScheme))
-                    feature(AppText.string("whatsNew.moneyNamesHeading"), symbol: "square.grid.2x2",
-                            text: AppText.string("whatsNew.moneyNamesText"))
-                    feature(AppText.string("whatsNew.moneyShareHeading"), symbol: "chart.pie",
-                            text: AppText.string("whatsNew.moneyShareText"))
-                    feature(AppText.string("whatsNew.moneyDetailsHeading"), symbol: "list.bullet",
-                            text: AppText.string("whatsNew.moneyDetailsText"))
+                    feature(AppText.string("whatsNew.archiveHeading"), symbol: "square.and.arrow.up",
+                            text: AppText.string("whatsNew.archiveText"))
+                    feature(AppText.string("whatsNew.undoHeading"), symbol: "arrow.uturn.backward",
+                            text: AppText.string("whatsNew.undoText"))
+                    feature(AppText.string("whatsNew.longNotesHeading"), symbol: "note.text",
+                            text: AppText.string("whatsNew.longNotesText"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(16)

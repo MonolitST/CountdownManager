@@ -37,8 +37,9 @@ Native system controls and the content of attached files retain their own render
 
 ## What's new
 
-Release 1.42.0 uses the read-only `What’s New` / `Что нового` screen to describe
-the three-month and full-journal cash-flow ranges, twelve months in History, and shared native period styling.
+Release 1.46.0 uses the read-only `What’s New` / `Что нового` screen to describe
+local unencrypted backups, comparing and undoing a restore, and the 300-character
+event note default with existing local limits preserved.
 The release-help window
 was introduced in 1.19.0. After an update it is offered once on the first safe explicit opening of the
 panel or desktop. On a fresh profile, the installed release is available through the manual

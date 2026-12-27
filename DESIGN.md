@@ -136,8 +136,9 @@ components:
 
 ## Overview
 
-Release 1.30.1 uses the existing release-help section with the native `trash` symbol for deletion confirmation. The existing
-13-point body, 12-point semibold section labels, Graphite palette and native control families apply.
+Release 1.46.0 uses the existing release-help sections with the native `square.and.arrow.up`,
+`arrow.uturn.backward` and `note.text` symbols for backups, undo and longer event notes.
+The existing 13-point body, 12-point semibold section labels, Graphite palette and native control families apply.
 
 The read-only `Что нового` window introduced in 1.19.0 reuses the Settings header (Georgia 21, 49-point
 height, 16-point insets), system 13-point explanatory text, standard SF Symbols for each release’s explanatory sections, `AuroraPanelCanvas`, and the shared primary `Понятно` action in a fixed

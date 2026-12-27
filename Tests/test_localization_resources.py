@@ -41,6 +41,26 @@ class LocalizationResources(unittest.TestCase):
                     self.assertNotIn("%", PLACEHOLDER.sub("", text), key)
                     self.assertCountEqual(PLACEHOLDER.findall(text), PLACEHOLDER.findall(source[key]), key)
 
+    def test_archive_release_highlights(self):
+        version = plistlib.loads((ROOT / "Resources/Info.plist").read_bytes())["CFBundleShortVersionString"]
+        view = (SOURCE / "CountdownManager/WhatsNew.swift").read_text(encoding="utf-8")
+        self.assertIn(f'static let releaseID = "{version}"', view)
+        keys = set(LOOKUP.findall(view))
+        for lang, warning, restore in (("ru", "не зашифрована", "отменить последнее восстановление"),
+                                       ("en", "unencrypted", "undo the last restore")):
+            with self.subTest(language=lang):
+                table = strings(RESOURCES / f"{lang}.lproj/Localizable.strings")
+                for name in ("archive", "undo", "longNotes"):
+                    for suffix in ("Heading", "Text"):
+                        key = f"whatsNew.{name}{suffix}"
+                        self.assertIn(key, keys)
+                        self.assertTrue(table[key].strip())
+                self.assertIn(".countdown", table["whatsNew.archiveText"])
+                self.assertIn(warning, table["whatsNew.archiveText"])
+                self.assertIn(restore, table["whatsNew.undoText"])
+                self.assertIn("300", table["whatsNew.longNotesText"])
+                self.assertIn("config.yaml", table["whatsNew.longNotesText"])
+
     def test_location_purpose_strings_exist_for_both_plist_keys(self):
         for language in LANGUAGES:
             with self.subTest(language=language):

@@ -466,12 +466,12 @@
 "week.planned" = "Will Be Created";
 "week.remaining" = "Rest of This Week";
 
-"whatsNew.moneyNamesHeading" = "Group transactions by name";
-"whatsNew.moneyNamesText" = "In Money, the day map groups matching names. “Coffee” and “coffee” share a tile with their total and transaction count.";
-"whatsNew.moneyShareHeading" = "Compare shares over time";
-"whatsNew.moneyShareText" = "Choose By name above the map to compare groups over 7 or 30 days, several months or all time. Expenses and income have separate percentages.";
-"whatsNew.moneyDetailsHeading" = "Inspect a group";
-"whatsNew.moneyDetailsText" = "Select a period tile or a row in Smaller amounts to see the original transactions and dates. You can edit or delete each one individually.";
+"whatsNew.archiveHeading" = "One file for your data";
+"whatsNew.archiveText" = "Use Settings in either window to save events, records, attachments, links, money and settings in a .countdown file. Backups are unencrypted. Keep them somewhere safe.";
+"whatsNew.undoHeading" = "Undo the last restore";
+"whatsNew.undoText" = "Compare your data and check the box before replacing it. After reopening the app, you can undo the last restore in Settings without looking for a file.";
+"whatsNew.longNotesHeading" = "Longer event notes";
+"whatsNew.longNotesText" = "Event notes now allow 300 characters by default. An existing limit in your config.yaml still applies.";
 "whatsNew.title" = "What’s New";
 
 "app.name" = "Countdown Manager";
