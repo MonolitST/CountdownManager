@@ -1,0 +1,33 @@
+{
+  "run": "2026-12-27 · Python preflight after classifier repair",
+  "featureSource": "356529f29862b28d7be5a4a6748c3c551a78b64a",
+  "comparisonSource": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "applicability": "All 62 feature manifest entries match the feature commit. The listed runner, wrapper, completion hook and test files remain identical in the frozen source. Release copy and version changes do not alter these checks.",
+  "sourceSHA256": {
+    ".codex/hooks/swift_harness.py": "3cd571a4607d9a023c7cde5a564a400ffee0c04695bb8aaff11636d213954935",
+    "Tests/test_swift_harness.py": "8411b1c23034949965eada2a451ab44f3cc58910a8c837552c13ce9110e60e52",
+    "Tests/test_agent_evals.py": "390bbc8db9283e2b336b8d974bb08ca45b2a829daa12c828696fe4e44f1bd7b2",
+    "evals/run.py": "f6d0307b4b2b2ff5de6b774c3f57ebabae8ba6bc2f388e74979f0fa3b451c3d1",
+    "verify.sh": "2fca2bc3aaa53fe1815a07822d4aaea2d7f80f20f38cdca548f9accf51cd48f8"
+  },
+  "originalLogsSHA256": {
+    "preflight/evals.log": "8cadc2581f9c39e3fb40080e9ec650d9d366dd5de90607116b4ab71f9a8d316c",
+    "preflight/test_swift_harness.log": "a8c29f9be019cc98c476bf5afe3f6f6a620a37780d10382226a7c30cb9b494e2",
+    "preflight/focused.log": "c7832254da2559ed1d8cf6718ce5d92f607bef771c3d3421097ac549334ce132"
+  },
+  "evals": [
+    "test_every_supported_verify_mode_has_a_classification (__main__.AgentEvalChecks) ... ok",
+    "test_all_focused_ui_modes_are_rejected_by_negative_controls (__main__.AgentEvalChecks) ... ok",
+    "test_official_gui_and_build_routes_are_detected_for_negative_controls (__main__.AgentEvalChecks) ... ok",
+    "test_fast_verification_passes_the_optional_cache_to_both_products (__main__.AgentEvalChecks) ... ok",
+    "Ran 36 tests in 59.663s",
+    "OK"
+  ],
+  "hooks": [
+    "test_verification_input_changes_invalidate_cached_pass (__main__.SwiftHarnessChecks) ... ok",
+    "test_verification_input_creation_and_removal_change_fingerprint (__main__.SwiftHarnessChecks) ... ok",
+    "Ran 19 tests in 0.425s",
+    "OK"
+  ],
+  "scope": "The corrected classifier includes event-pdf-capture. The cache fixture checks ordering of the new archive reader gate and optional package-cache forwarding to both Swift products. Fingerprint fixtures cover edits, creation and removal of the reader and its tests. Live Codex hook delivery is outside these deterministic checks."
+}

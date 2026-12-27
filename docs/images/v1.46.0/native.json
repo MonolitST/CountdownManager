@@ -1,0 +1,70 @@
+{
+  "buildSourceCommit": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "version": "1.46.0",
+  "build": "83",
+  "host": "macOS 27.2.1 (26B131), arm64",
+  "executableSHA256": "4079b4d89cb355818722a81dfcf38f6c74b090cef8aa057209a93d916c30e051",
+  "runs": {
+    "compact": {
+      "test": "runCompactCardsAndNotes",
+      "trace": [
+        "UISmoke",
+        "✓ NEW note299→300→301 retained; oversized paste remains whole, Save blocked until shortened; Unicode/IME replacement pass",
+        "✓ legacy301/380 load whole; other-field/primary Save and progressive shortening preserve data",
+        "✓ native note insertion/selection/paste/undo/IME/focus pass; empty=64.0 six-line=112.0 docWidth=346.0 viewport=346.0",
+        "✓ featured full date contains one forecast+separator, today/no-weather and long-title−18 in Light/Dark",
+        "✓ Today/Tomorrow/Through2 labels, exact date order and short/long/featured cards in Light/Dark with/without weather",
+        "✓ native300/301, Unicode selection, whole paste, undo, over-limit IME, 3–6 lines/scroll and focus handoffs pass",
+        "✓ native51pt short/long headers, real synthetic forecast symbols, full note, checkbox and emoji siblings captured",
+        "PASS: 7/7"
+      ],
+      "method": "In-process rendering, isolated configuration",
+      "manifestSHA256": "79f422e6bfd3859e7a6c1f9b9fb073b4058208f170e97dd3a493ec826b1347d2",
+      "captures": 28,
+      "selectedSHA256": {
+        "compact-editor-dark.png": "ecb5601526e9c100d1cf6bcfa832bdf45bcae58d0fa022d5ec1b981026a16f45",
+        "compact-new-note-limit.png": "aaa36e13cb074c703911b505e07240e1bb463fcba164c3dd5ecc7dd1cb325acc",
+        "note-over-limit-light.png": "9a2f14ea5a321fd097c41e7337b4daf8cae85ebcf67d191decb9d2bd183954df"
+      }
+    },
+    "news-ru": {
+      "test": "verifyWhatsNew",
+      "trace": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "method": "In-process rendering, isolated configuration",
+      "manifestSHA256": "dc33107404805e9c3af8a26aebe6c75b9ebdf7d76b0c4cc9e58fc5fc6591760a",
+      "captures": 4,
+      "selectedSHA256": {
+        "whats-new-light.png": "4890fc70a37d2a2503ee92a53ce04c2d82c96e430249bbfc18cf30bf5aec519b",
+        "whats-new-dark.png": "cd2464ed57d1bd697cc91117df2670ca6e4556bcab206e25443a4e9eef774628",
+        "whats-new-light-contrast.png": "c7b7e7138626a34a9195d1c238cfd29d1989ecc2452482fdc5f6a7b3802d8d74",
+        "whats-new-dark-contrast.png": "37fa04784f5df8e2880a69cb6b14fe1a325fd59e6db400a5734bee1a34ea59c8"
+      }
+    },
+    "news-en": {
+      "test": "verifyWhatsNew",
+      "trace": [
+        "DesktopSmoke",
+        "✓ native highlights: background/editor deferral, first safe mini opening, one-time and manual reopen, retained timer/data, four theme/contrast captures",
+        "PASS: 1/1"
+      ],
+      "method": "In-process rendering, isolated configuration",
+      "manifestSHA256": "9b85911d71caf09426c586a4d835efe2c16ffc28a9b1dfbc5174eb3359105e4a",
+      "captures": 4,
+      "selectedSHA256": {
+        "whats-new-light.png": "261caac8e5080a3c405b606ae0d937957b96c81ddf76de63ab0cf079ff616265",
+        "whats-new-dark.png": "9e7d8011939e22e5afbad1db227cd39bd7300e023780bb6b89b502f4e28f8a99",
+        "whats-new-light-contrast.png": "c0e33592ee0ecfead5ce990473136168ed7c97f16b687242e4575943f69bbe85",
+        "whats-new-dark-contrast.png": "8bfc5201c2632c212ccf7d9167a1bdaeb08c9707ac299fe590c3ae2d3d9789fe"
+      }
+    }
+  },
+  "packagedWindowCaptures": {
+    "restore-comparison.png": "78e4dd7e93ad29d75d1da2938ce33daa33fffc719ba8698278d1a52f6a17d0e6",
+    "archive-mini.png": "94e192c97eaad10cd00cdbee05a1d3ec8562d36ca53511c4d902c4d1a0ae74ab",
+    "archive-desktop-dark.png": "52b425983d5cd61b2a19b3bf0d4f999ac18388cc16bee64d9aef32df68a28224"
+  }
+}

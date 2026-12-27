@@ -1,0 +1,133 @@
+{
+  "applicationVersion": "1.46.0",
+  "archiveFormat": "Countdown Archive v1",
+  "scope": "Offline reader with synthetic profiles",
+  "guest": {
+    "distribution": "Alpine Linux 3.22",
+    "kernel": "6.12.123-0-virt",
+    "architecture": "aarch64",
+    "python": "3.12.16",
+    "storageDevices": 0,
+    "networkDevices": 0,
+    "sharedDirectories": 0
+  },
+  "readerSHA256": "614188e89d62b184cd1dc0f4e83a6f6aaeffc15f773982ad716289db5dd25ce9",
+  "testSuiteSHA256": "89b282f79bcd5ef6444216c67584b8fa892d909f0a948f2612fc2307d753c943",
+  "readerTestsPassed": 13,
+  "archives": [
+    {
+      "role": "manualExport",
+      "fixture": "sender",
+      "sizeBytes": 11135500,
+      "sha256": "ed5798abb5b05006bae551d5b0688861216d2020388e36895182bc6d411e06f3",
+      "createdUTC": "2026-12-27T16:48:56Z",
+      "summary": {
+        "bytes": 11131791,
+        "events": 2,
+        "hasBalance": true,
+        "images": 2,
+        "links": 2,
+        "operations": 2,
+        "otherFiles": 2,
+        "records": 1,
+        "tasks": 3
+      },
+      "zipEntries": 14,
+      "checksumEntries": 13,
+      "jsonDocuments": 7,
+      "sourceFileHashesMatched": 11,
+      "decodedPNGs": 2,
+      "dataAndResourceForks": [
+        {
+          "owner": "events",
+          "mainBytes": 10485763,
+          "resourceBytes": 610000
+        },
+        {
+          "owner": "records",
+          "mainBytes": 0,
+          "resourceBytes": 36
+        }
+      ],
+      "checkpoint": "matched"
+    },
+    {
+      "role": "beforeRestore",
+      "fixture": "baseline",
+      "sizeBytes": 11360,
+      "sha256": "c716d7ce19680dd3e7c94ed53a8f523fa455500a4deb71a97e81c989ca98cd60",
+      "createdUTC": "2026-12-27T16:53:23Z",
+      "summary": {
+        "bytes": 9745,
+        "events": 3,
+        "hasBalance": false,
+        "images": 0,
+        "links": 0,
+        "operations": 1,
+        "otherFiles": 0,
+        "records": 0,
+        "tasks": 1
+      },
+      "zipEntries": 7,
+      "checksumEntries": 6,
+      "jsonDocuments": 6,
+      "sourceFileHashesMatched": 4,
+      "decodedPNGs": 0,
+      "dataAndResourceForks": [],
+      "checkpoint": "absent as expected"
+    },
+    {
+      "role": "beforeUndo",
+      "fixture": "sender",
+      "sizeBytes": 11135500,
+      "sha256": "a6be8837ab93c953a0b2a5b6d610c316e73b49c9156c37250cd661ed86240c11",
+      "createdUTC": "2026-12-27T16:54:30Z",
+      "summary": {
+        "bytes": 11131791,
+        "events": 2,
+        "hasBalance": true,
+        "images": 2,
+        "links": 2,
+        "operations": 2,
+        "otherFiles": 2,
+        "records": 1,
+        "tasks": 3
+      },
+      "zipEntries": 14,
+      "checksumEntries": 13,
+      "jsonDocuments": 7,
+      "sourceFileHashesMatched": 11,
+      "decodedPNGs": 2,
+      "dataAndResourceForks": [
+        {
+          "owner": "events",
+          "mainBytes": 10485763,
+          "resourceBytes": 610000
+        },
+        {
+          "owner": "records",
+          "mainBytes": 0,
+          "resourceBytes": 36
+        }
+      ],
+      "checkpoint": "matched"
+    }
+  ],
+  "checksPassedForEachArchive": [
+    "Matching macOS and Linux file size and SHA-256",
+    "Stored ZIP, CRC-32, ZIP comment SHA-256 and all member checksums",
+    "Extraction in guest memory, UTF-8 JSON and manifest counts",
+    "Source SHA-256 for event and record data, money journal, optional balance, YAML and all attachment streams",
+    "JSON equality of journal and balance, including expected absence",
+    "CLI stdout matches manifest, input unchanged, invalid variants rejected on stderr"
+  ],
+  "cliExitCodesForEachArchive": {
+    "original": 0,
+    "exactSizeLimit": 0,
+    "limitOneByteTooSmall": 1,
+    "oneByteTruncated": 1,
+    "singleBitCorruption": 1,
+    "corruptionWithRecomputedZipComment": 1
+  },
+  "beforeUndoMatchesManualExportSourceFiles": true
+}

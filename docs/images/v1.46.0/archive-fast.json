@@ -1,0 +1,110 @@
+{
+  "buildSourceCommit": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "version": "1.46.0",
+  "build": "83",
+  "date": "2026-12-27",
+  "command": "./verify.sh fast",
+  "rawLogSHA256": "970e990ba78da59d917b2b0eaf788f33999a88ccc69d8806984e43a09293124a",
+  "scope": "SwiftPM Release CoreChecks and UIChecks, followed by English localization. Python groups passed 8, 20, 3 and 13 tests in order. Named reader and catalog tests have separate records.",
+  "method": "Each symbol maps to line numbers of a PASS marker reached after its relevant assertions. Some helpers are silent. The call order below was checked against the source. Multiple plan rows can refer to a single execution.",
+  "callOrder": [
+    "CoreChecks.main calls testCountdownArchive at line 539. ArchiveChecks.swift runs its helpers at lines 101, 130 and 133–138, then 180, before the final marker at 181. checkBrokenInputs and checkExpiry have no direct print. verifyRollback also runs inside checkUndo at 262.",
+    "The note boundary and retained legacy cases run at CoreChecks lines 548 and 578 before the final unit marker at 597. The earlier retained lifecycle print comes from a different test.",
+    "UIChecks.main runs testApplicationConfiguration at line 29 immediately before testArchiveWorkflow at 30. Its nested expiry check precedes the workflow marker. The Money marker is followed by separate balance and retry checks.",
+    "The record quota, automatic-title reset and event-copy legacy helpers run via UIChecks lines 36, 415 and 418. Their workflow files call the helpers at lines 116, 11 and 13 before their respective markers."
+  ],
+  "completedAtLogLines": {
+    "testCountdownArchive": [
+      89
+    ],
+    "checkResourceForks": [
+      79
+    ],
+    "checkBrokenInputs": [
+      89
+    ],
+    "verifyPublicationRaces": [
+      86
+    ],
+    "verifyFinderMetadata": [
+      85
+    ],
+    "checkExpiry": [
+      89
+    ],
+    "checkRecoveryFailures": [
+      80
+    ],
+    "verifyRollback": [
+      82,
+      87
+    ],
+    "checkProcessInterruption": [
+      88
+    ],
+    "checkUndo": [
+      83,
+      84
+    ],
+    "testArchiveWorkflow": [
+      160
+    ],
+    "testDeferredExpiryDuringArchive": [
+      159
+    ],
+    "testApplicationConfiguration": [
+      160
+    ],
+    "testNoteBoundariesNormalizationAndRoundTrip": [
+      101
+    ],
+    "testEventCopyLegacyContent": [
+      202
+    ],
+    "testRetainedLegacyAllowances": [
+      101
+    ],
+    "testSubtaskTransferPreservesContentAndIdentity": [
+      97
+    ],
+    "testAutomaticTitleResetRepairsInvalidTitle": [
+      198
+    ],
+    "testContentAcrossQuotaChanges": [
+      171
+    ],
+    "testMoneyStorePersistenceAndRecovery": [
+      185
+    ],
+    "testWhatsNewHistory": [
+      158
+    ]
+  },
+  "selectedPassMarkersByLine": {
+    "79": "PASS archive resource forks: empty and nonempty data, streaming, summary, integrity, ownership and safety restore",
+    "80": "PASS archive fallback: missing safety space blocks replacement, failed reverse exchange retains previous tree and recovery file",
+    "81": "PASS archive undo rollback: post-exchange writes retained outside the restored original and undo remains available",
+    "82": "PASS archive rollback: external edit, failed post-install readback, single writer and old directory retention",
+    "83": "PASS archive undo: late write through an existing handle survives automatic backup rotation",
+    "84": "PASS archive undo: restart, rotation, full profile, rollback, stale, missing, replaced and damaged backups",
+    "85": "PASS archive attachment tree: Finder metadata accepted, unrelated directory preserved",
+    "86": "PASS archive publication guards: ZIP overhead, new and changed destinations, symlink parent and late auxiliary edits",
+    "87": "PASS archive rollback: external edit, failed post-install readback, single writer and old directory retention",
+    "88": "PASS archive interruption: abrupt process exits before and after swap preserve complete snapshots and verified safety copies",
+    "89": "PASS Countdown Archive: real ZIP, every model, wide binary, same-name attachments, exact balance, recovery, corruption, unsafe files and capacity",
+    "97": "PASS subtask transfer core",
+    "101": "PASS unit",
+    "158": "PASS WhatsNewHistory",
+    "159": "PASS deferred archive normalization: no expiry write during archive, persisted after release",
+    "160": "PASS archive workflow: busy gates, portable settings, untouched local timer and updater, launch replay, recovery and configuration",
+    "171": "PASS configured quotas",
+    "183": "PASS money store",
+    "184": "PASS money balance",
+    "185": "PASS money balance failure and compatibility",
+    "198": "PASS automatic titles",
+    "202": "PASS event copy workflows",
+    "209": "PASS UI state",
+    "216": "PASS English localization"
+  },
+  "limits": "Exchange, capacity and late writes use isolated injected faults. Interruption uses real child exits. These checks do not reproduce a machine power loss or validate packaged UI behavior. The open-handle and post-exchange checks exercise the failure conditions first seen during feature development. The earlier release had no backup operation."
+}

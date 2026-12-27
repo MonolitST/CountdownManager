@@ -1,0 +1,129 @@
+{
+  "run": "2026-12-27 · isolated Xcode UI-test app and cold-open driver, development source 1.45.0 (82) with archive support",
+  "comparisonSource": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "featureSource": "356529f29862b28d7be5a4a6748c3c551a78b64a",
+  "provenance": [
+    "The 713 and 924 stress traces came from the Apple Silicon macOS 27.2.1 test campaign. Their runner value is the SHA-256 of the XCUITest source. Their raw-log hashes are recorded by the original summaries. The retained excerpts were checked separately.",
+    "Across the undo and stress manifests, 27 common inputs match the frozen source, including all changed Swift app and Core files listed in the feature manifest, ArchiveColdOpen.swift, both package locks, Xcode project, YAML and document icon.",
+    "The plist changes only version and build. The release also changes WhatsNew.swift, the news keys in both catalogs and their localization test. Automatic release highlights are disabled in the visual-preview paths used here. The archive handler, controls and their translations are unchanged.",
+    "The earlier undo suite predates the stress tests and the picker lookup change. Its older test-file digest is shown separately. Only the cold driver is reused from that suite. Build 83 package, release copy, ordinary Finder selection and manual input require separate evidence."
+  ],
+  "inputSHA256": {
+    "XCUITests/CountdownManagerXCUITests.swift": "e38836eb7d817f23e86bab1a3d0a6014242291b1b8a89d15bb0ff96aeb05da85",
+    "Tests/CountdownManagerUITests/ArchiveColdOpen.swift": "deb84af6c36f96096666f8d245ba0f86e5d021d8bc5944396800ebd9e94f811a",
+    "Sources/CountdownManager/ArchiveCoordinator.swift": "2175729a1c9076152a29f4173c487665d95c0a388ffb1aabc8fccfa703a379a6",
+    "Sources/CountdownManager/Application.swift": "6ea8117ce1ae3dd9795443a5cf2e9218f060742f1d4a5a46b14234ea0354a1b7",
+    "Sources/CountdownCore/CountdownArchive.swift": "6c80688e9304e88474551953c6a48005464ccaf0ced743724f289165cd222f20",
+    "Sources/CountdownCore/ArchiveSnapshot.swift": "dd6cdaf1a8d1d9e0ff5ab9f590c0b44fc7bf9e604eeac84d38a9465158530d01"
+  },
+  "earlierUndoXCUITestSourceSHA256": "b87a602da5a0a2f1cabcb3237efc97b218dbacfcca6acea771d1751cd4c094fe",
+  "stress": [
+    {
+      "seed": 713,
+      "checkpointOrder": [
+        "export",
+        "draft survived incoming open",
+        "cancel",
+        "replace-after-review",
+        "corrupt",
+        "new preview",
+        "restored",
+        "undo canceled",
+        "undo committed"
+      ],
+      "restoreInput": [
+        "keys",
+        "second file",
+        "switch",
+        "jitter",
+        "double toggle",
+        "toggle"
+      ],
+      "undoInput": [
+        "toggle",
+        "second file",
+        "keys",
+        "jitter",
+        "switch",
+        "double toggle"
+      ],
+      "doubleClicks": 6,
+      "tabAndShiftTab": 12,
+      "finderRoundTrips": 2,
+      "verdict": "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testArchiveMonkeySeed713]' passed (196.379 seconds).",
+      "retainedTraceSHA256": "ed0f6d5469192aa7daf950899c46817701fd3a76c852a3def4c921e94e5f5b15",
+      "fullLogSHA256FromRunSummary": "38affec4469ab8583b2a58feff2b880e36234df931b0ae7d861df7ae462ac608"
+    },
+    {
+      "seed": 924,
+      "checkpointOrder": [
+        "export",
+        "draft survived incoming open",
+        "cancel",
+        "replace-after-review",
+        "corrupt",
+        "new preview",
+        "restored",
+        "undo canceled",
+        "undo committed"
+      ],
+      "restoreInput": [
+        "switch",
+        "double toggle",
+        "jitter",
+        "second file",
+        "toggle",
+        "keys"
+      ],
+      "undoInput": [
+        "second file",
+        "switch",
+        "jitter",
+        "double toggle",
+        "toggle",
+        "keys"
+      ],
+      "doubleClicks": 6,
+      "tabAndShiftTab": 12,
+      "finderRoundTrips": 2,
+      "verdict": "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testArchiveMonkeySeed924]' passed (196.959 seconds).",
+      "retainedTraceSHA256": "3502a927ec2524c163247cc6899008352d90424382f9e7623b076e3d42739dd3",
+      "fullLogSHA256FromRunSummary": "3f6b644ef9704471ee111681f39f6fb7de6a8e4926343f8636a12a01efc46514"
+    }
+  ],
+  "assertions": "At each checkpoint the driver checked event, record, journal, YAML and manual export bytes, original and copied attachments, receipt presence and safety-copy count or absence. An incoming open preserved the draft. A truncated archive and a file changed after consent failed. Restore recovered the original event. Cancel preserved the first undo receipt. Confirmed undo recovered the edit and replaced the receipt and safety copy.",
+  "registration": "The current stress runs reached openArchiveFromFinder and its mandatory checkArchiveRegistration helper on the isolated Xcode bundle. The helper checks the exported extension, public.zip-archive conformance, Viewer role, Owner rank and the loadable shared CountdownArchive.icns. Explicitly targeted opens do not establish the Finder default.",
+  "limits": "Both seeds happened to use the same rejection order, with different interaction orders. A duplicate open during confirmation was followed by cancellation. No assertion covers accepting that particular interrupted preview.",
+  "cold": {
+    "driver": "checkArchiveColdOpen",
+    "route": "Isolated cold launch via LaunchServices, followed by focused Return after startup expiry",
+    "trace": [
+      "Cold open confirmation=true active=true focused=true",
+      "Return settled=5 unchanged=true running=true backup=false",
+      "PASS cold .countdown launch: isolated application, automatic expiry finished, Return canceled, no replacement or backup"
+    ],
+    "traceSHA256": "d03f82a593f8b0909768d3da4643a1769ff23ad6cfffbbb41fbd59ea453d1879"
+  },
+  "developmentFindings": [
+    "A late write through an open handle was missing in the early rotation probe. The revised run retained the changed YAML. The post-exchange rollback probe also recovered an external write while preserving the original profile.",
+    "An earlier Save test exposed a panel that could fall behind Settings. The coordinator now runs native modal panels, with a separate outside-click and Escape regression.",
+    "An early end-to-end test looked for settings.close. The actual sheet exposed the Close Settings label, which the corrected driver targets. The earlier two-test rerun is included only as development history.",
+    "The first 713 attempt requested reactivation before a Space transition settled. The updated driver waits for stable foreground identity in each direction.",
+    "A later 713 attempt matched Recent Items. The updated lookup scopes the selected file to the open panel. Both final seeds completed the corrected route."
+  ],
+  "earlierUndoSuite": [
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testArchivePanelKeepsEscapeAfterClickingSettings]' passed (16.050 seconds).",
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testCountdownArchiveSettingsAndRestore]' passed (172.844 seconds).",
+    "\t Executed 2 tests, with 0 failures (0 unexpected) in 188.894 (188.897) seconds"
+  ],
+  "developmentTraceSHA256": {
+    "undo/handle-before.log": "2fed4ade9b3c020493b6ec19e03ec1ee42754daf9d02af2632500fffcd0d70aa",
+    "undo/handle-final.log": "98cab4c4baa469e1335a485295c4b79c97d6a91c4053443f6ae556bcb7995195",
+    "undo/race-final.log": "5e98b7bdf6c7d0e7faae0120656039bc255bb0e415d48273a492583ba13b7692",
+    "manual-before.md": "9d138eaa45647dbd22a47b1e9c0a0542a3d3dd85defc5d1012f22b18d9a8b01c",
+    "undo/xc19.txt": "bec88bac42747460cc5d5c71ae90b2945c033fa87ff51228237e1d13d490b9c0",
+    "undo/xcui22.txt": "181e9689194f98e0f7e56cd488502fff833d4cab17706ff4423a4c961c0585e3",
+    "monkey/first-switch.txt": "dc68d63cee701cef01479a639a0aaa6eb721312963ee0f145f3d478fbb36d093",
+    "monkey/first-picker.txt": "3fc61700e01778425fea747abfd1f78ec0a3d176fa62efc9675adee2517bb7df"
+  }
+}

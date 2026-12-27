@@ -1,0 +1,100 @@
+{
+  "run": "2026-12-27 · Archive v1, isolated Mac development fixtures with source version 1.45.0 (82), Alpine Linux ARM64 with Python 3.12.16 and no network interface",
+  "observer": "Codex reviewed the recorded cross-platform outputs, comparison scripts, source fingerprints and macOS truncation check.",
+  "comparisonSource": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "method": "The Linux CLI checked each file and returned the exact enclosed manifest. A separate Python probe independently checked ZIP records, extracted bytes, UTF-8 JSON, checksums, attachment ownership, journal and checkpoint references. Both pairs were compared across profiles.",
+  "files": [
+    {
+      "role": "safety B",
+      "bytes": 37322,
+      "sha256": "cf14c2dd8a05c519975e98ad079d841f802e57b65f0bcf9503d31c35316a64ec",
+      "summary": {
+        "bytes": 34862,
+        "events": 1,
+        "hasBalance": true,
+        "images": 2,
+        "links": 2,
+        "operations": 2,
+        "otherFiles": 0,
+        "records": 1,
+        "tasks": 3
+      }
+    },
+    {
+      "role": "safety A",
+      "bytes": 11135502,
+      "sha256": "2a967f230324dc7169ce87b29f39df4a8366f066711a1d9132578f0c50ab20d9",
+      "summary": {
+        "bytes": 11131793,
+        "events": 2,
+        "hasBalance": true,
+        "images": 2,
+        "links": 2,
+        "operations": 2,
+        "otherFiles": 2,
+        "records": 1,
+        "tasks": 3
+      }
+    },
+    {
+      "role": "export A",
+      "bytes": 11135502,
+      "sha256": "42b92db42bebd5485e477ea44811008745cbf3308005f94614d77abcacd37cdf",
+      "summary": {
+        "bytes": 11131793,
+        "events": 2,
+        "hasBalance": true,
+        "images": 2,
+        "links": 2,
+        "operations": 2,
+        "otherFiles": 2,
+        "records": 1,
+        "tasks": 3
+      }
+    },
+    {
+      "role": "reference B",
+      "bytes": 37322,
+      "sha256": "8369d313d7824aca256f7d6a3bcbb0f8dcf6c9e5a01fe5cda1b0407a4728b515",
+      "summary": {
+        "bytes": 34862,
+        "events": 1,
+        "hasBalance": true,
+        "images": 2,
+        "links": 2,
+        "operations": 2,
+        "otherFiles": 0,
+        "records": 1,
+        "tasks": 3
+      }
+    }
+  ],
+  "observed": [
+    "Mac and Linux file lengths and SHA-256 agreed for export A and the two safety copies. All four passed the independent checks and the CLI. The two safety archives matched their reference payloads byte for byte for 11 and 7 files respectively. Parsed preferences matched and only the creation time differed in the manifests.",
+    "Both PNGs decoded. For profile A the data and resource stream lengths were 10485763 and 610000 bytes for the first document, then 0 and 36 for the second. Both streams matched the generated fixture bytes in export A and safety A.",
+    "In minor units A had operations of 12199 and 350000 with a checkpoint of 350000. B had 12399 and 350200 with a checkpoint of 400000. Each reference matched the corresponding safety copy.",
+    "Linux returned 1 with empty stdout for each corrupted copy and each input capped one byte below its length. All 13 Linux unit tests passed, including truncated input in test_invalid_seal_crc_and_digests.",
+    "Archive 42b92db42bebd5485e477ea44811008745cbf3308005f94614d77abcacd37cdf truncated by 7 bytes, macOS CLI exit 1, stdout empty. Archive check failed: invalid ZIP end"
+  ],
+  "applicability": "The Linux reader, tests and Swift ZIP container match the frozen source byte for byte. ArchiveSnapshot.swift and CountdownArchive.swift changed after these Mac fixtures were generated. This result covers the unchanged reader and these specific v1 files. It cannot establish a Linux run on a build 83 export, the updated writer, Finder dispatch or server import.",
+  "inputsSHA256": {
+    "scripts/check_countdown_archive.py": "614188e89d62b184cd1dc0f4e83a6f6aaeffc15f773982ad716289db5dd25ce9",
+    "Tests/test_countdown_archive.py": "89b282f79bcd5ef6444216c67584b8fa892d909f0a948f2612fc2307d753c943",
+    "Sources/CountdownCore/ArchiveContainer.swift": "dcb20e50158faeb78fc5763b8be63ffc941f8ebd7932dec3313ae329c5ca63a2"
+  },
+  "earlierMacFixtureSourceSHA256": {
+    "Sources/CountdownCore/CountdownArchive.swift": "72bf0c96133d670d9a6321615b66c373a44f29e561650511455b93199abcd938",
+    "Sources/CountdownCore/ArchiveSnapshot.swift": "c451fb7a95950944bb50ba9e88221462f437f0af6f2f2674ae54439b4262c231"
+  },
+  "frozenMacSourceSHA256": {
+    "Sources/CountdownCore/CountdownArchive.swift": "6c80688e9304e88474551953c6a48005464ccaf0ced743724f289165cd222f20",
+    "Sources/CountdownCore/ArchiveSnapshot.swift": "dd6cdaf1a8d1d9e0ff5ab9f590c0b44fc7bf9e604eeac84d38a9465158530d01"
+  },
+  "retainedTraceSHA256": {
+    "check6.compare": "18a499f1203200d6508c37089c8b0cbc110784d30110a7666c735931f33b8d73",
+    "check7.log": "5f09cd9e7e623ff169390c85949398b39bb6732173652e5037675c7b48d1e51a",
+    "check7.compare": "4f0855403488b3bb6b9767bcc4ab9da140b70c0dc752ec9bb2ceefdeb79f81d6",
+    "check7.config": "1af63a43e8b465313435707e29826e7c2f54b965fe18f19cbe47a506be860464"
+  },
+  "macTruncationResultSHA256": "b5744320a1db6e7de7ff5aeef60dde9a85030e824e466e8c4c486a79f85b4091"
+}

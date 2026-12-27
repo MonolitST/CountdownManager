@@ -1,0 +1,40 @@
+{
+  "buildSourceCommit": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "version": "1.46.0",
+  "build": "83",
+  "date": "2026-12-27",
+  "scope": "Named Python checks on macOS. The same suites also appear in fast verification and are counted once.",
+  "inputSHA256": {
+    "Tests/test_countdown_archive.py": "89b282f79bcd5ef6444216c67584b8fa892d909f0a948f2612fc2307d753c943",
+    "scripts/check_countdown_archive.py": "614188e89d62b184cd1dc0f4e83a6f6aaeffc15f773982ad716289db5dd25ce9",
+    "Tests/test_localization_resources.py": "8efd0d0b965e26674614fb38c1f5c1ff2ac5573bad359ba5388896d1265b6535"
+  },
+  "reader": {
+    "logSHA256": "c070d65b321b8ac31fefd1d450ba0adaac333bf4690e32e7ad2e2553b878b652",
+    "summary": "Ran 13 tests in 0.140s · OK",
+    "passed": [
+      "test_cli_streams_zip64_attachment_and_only_returns_manifest",
+      "test_excessive_zip64_count_before_reading_contents",
+      "test_foundation_civil_dates",
+      "test_foundation_image_names",
+      "test_invalid_seal_crc_and_digests",
+      "test_malformed_documents_with_recomputed_hashes",
+      "test_member_restrictions_with_valid_seal",
+      "test_minimal_profile",
+      "test_missing_misplaced_and_unsafe_attachments",
+      "test_older_event_rows_and_repeated_task_ids",
+      "test_only_events_can_share_consistent_metadata",
+      "test_optional_balance_and_resource_forks",
+      "test_strict_manifest_and_counts"
+    ]
+  },
+  "localization": {
+    "logSHA256": "1d5519b5857b8bca306c63f2b9778412f026638f6555f0b4f6a545be97453a91",
+    "summary": "Ran 3 tests in 0.097s · OK",
+    "passed": [
+      "test_archive_release_highlights",
+      "test_each_catalog_contains_every_runtime_key_once_with_matching_placeholders",
+      "test_location_purpose_strings_exist_for_both_plist_keys"
+    ]
+  }
+}

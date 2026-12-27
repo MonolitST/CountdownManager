@@ -1,0 +1,758 @@
+{
+  "buildSourceCommit": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "planSHA256": "908522fac8b5eb78611be78ce38621de1d696b9a571dc5f0f4d3fd60c33a0060",
+  "auditSHA256": "11e8f2f5deeb5c93f0d222cb79f1c4c4fb83f1b0a48e31c217b3e674da1e2b16",
+  "checks": {
+    "swiftlint": {
+      "status": "passed",
+      "evidence": "checks.json",
+      "sha256": "369cb964d54c41d6fb2e95fbd4ff452f7cd26c6ea08013773780fccf7bcd0d42",
+      "observed": "Strict SwiftLint completed for 151 files with no violations."
+    },
+    "fast": {
+      "status": "passed",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b",
+      "observed": "The full fast route passed including CoreChecks, UIChecks, localization and reader coverage."
+    },
+    "diff": {
+      "status": "passed",
+      "evidence": "diff.txt",
+      "sha256": "1973f565465664281c093e6e65c028be5fd9e9845a2e0fa8bdb2831e63a78abc",
+      "observed": "All 72 paths between v1.45.0 and the build source reconciled with the scope and checked for whitespace errors."
+    },
+    "code": {
+      "status": "passed",
+      "evidence": "PROVENANCE.md",
+      "sha256": "e4a395d62bf75440c600e16e0bdaed41078fda9f56084f52e475ce3a41cd54fb",
+      "observed": "Independent review accepted the archive lifecycle, data protection, note settings, supporting test changes and package integration."
+    },
+    "product": {
+      "status": "passed",
+      "evidence": "manual.md",
+      "sha256": "dcf4a89a7c4cf423065d50dc271d099a470f7e189cba8c83773ee5cfaf2c6942",
+      "observed": "Independent review accepted behavior using isolated transfers, physical input, two restarts, update and transfer verification. Separate normal-profile launches were excluded."
+    },
+    "coverage": {
+      "status": "passed",
+      "evidence": "acceptance-plan.json",
+      "sha256": "908522fac8b5eb78611be78ce38621de1d696b9a571dc5f0f4d3fd60c33a0060",
+      "observed": "35 feature, 10 change, 3 fix, 10 regression and 6 manual requirements accounted for. Reproductions retained for all three fixes."
+    },
+    "package": {
+      "status": "passed",
+      "evidence": "artifact-audit.json",
+      "sha256": "11e8f2f5deeb5c93f0d222cb79f1c4c4fb83f1b0a48e31c217b3e674da1e2b16",
+      "observed": "Both Sparkle signatures passed. Changed bytes failed verification. Metadata, modes, symlinks, 178 entries and deep strict ad-hoc signing verified."
+    }
+  },
+  "results": [
+    {
+      "id": "snapshot",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::testCountdownArchive",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The estimated and exported summaries agreed for one event, two records, four tasks, two links, three files and two operations. Restore reloaded exact content and balance. Recovery removed the imported data and preserved the local sentinel.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "single-writer",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::testCountdownArchive",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The concurrent lease for the same directory raised a conflict. Acquisition succeeded after release.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "streams",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkResourceForks",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The empty and nonempty main files retained their resource streams through restore and recovery. Both streams contributed to byte totals exactly once. Corrupt and orphan forks were refused.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "invalid-archive",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkBrokenInputs",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Malformed ZIP data, altered members, version 2, missing content and substitution after review were rejected before the original target changed.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "unsafe-export",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::testCountdownArchive",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Low capacity, an internal path, a stale profile, missing attachment and linked attachment all failed. The preceding export survived byte for byte.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "publication",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::verifyPublicationRaces",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Capacity including ZIP overhead, a redirected parent and competing destination edits blocked unsafe writes. The late auxiliary edit survived rollback.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "finder-metadata",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::verifyFinderMetadata",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "A directory named .DS_Store blocked replacement without data loss. The regular metadata file allowed restore.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "expiry",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkExpiry",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "A preview with two past events counted only the ordinary event as expired.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "safety",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkRecoveryFailures",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "No exchange occurred when the safety file could not fit. A forced failure of reverse exchange exposed the original tree and a readable safety archive.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "rollback",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::verifyRollback",
+      "executed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Both rollback invocations preserved original data, including last-second YAML changes. Failed readback did not consume an existing undo copy.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "interruption",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkProcessInterruption",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Exit 71 left the pre-exchange profile with no undo entry. Exit 72 left the new profile with its pending settings and verified undo entry. Each run retained one valid safety copy.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "undo",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkUndo",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Only the verified reference qualified for undo after restart. Reversing undo recovered the later edit. Lookalikes, missing, changed and replaced files could not take over the action.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "late-edits",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/ArchiveChecks.swift::checkUndo",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "External writes during exchange survived separately with the original undo still usable. A write through an open YAML handle also survived successful rotation.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "settings",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/ArchiveWorkflowChecks.swift::testArchiveWorkflow",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Portable settings were applied after relaunch and tolerated a replay. The reverse operation restored prior YAML and choices. Malformed YAML failed validation. The local timer and updater were preserved.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "busy",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/ArchiveWorkflowChecks.swift::testArchiveWorkflow",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Both editor owners, task transfer and attachment draft blocked archive admission. With a backup active, lists stayed readable and concurrent edits were denied. Releasing the lock restored availability.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "deferred-expiry",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/ArchiveWorkflowChecks.swift::testDeferredExpiryDuringArchive",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Midnight cleanup left the saved event untouched while archiving. After release the event and favorite were removed on disk.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "reader-cli",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_cli_streams_zip64_attachment_and_only_returns_manifest",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The reader returned only the exact manifest, left the ZIP64 input untouched and created no extracted files. A cap one byte below the input returned 1 and no stdout.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-empty",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_minimal_profile",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "An empty profile with the required documents and zero counts was accepted.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-forks",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_optional_balance_and_resource_forks",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Omitting the balance was allowed. A valid fork did not increase the file count. Empty and orphaned forks were rejected.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-integrity",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_invalid_seal_crc_and_digests",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Seal damage, bad CRC after resealing, stale digests, index mismatch and a truncated ZIP were all rejected.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-members",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_member_restrictions_with_valid_seal",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The reader rejected unsafe paths, duplicates, links, compressed entries, oversized YAML and inconsistent headers.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-count",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_excessive_zip64_count_before_reading_contents",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The ZIP64 directory with 100001 entries failed its bounds check.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-summary",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_strict_manifest_and_counts",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Incorrect manifest fields, types, format, version and each altered summary value were rejected.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-documents",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_malformed_documents_with_recomputed_hashes",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Fresh hashes did not mask duplicate JSON keys, missing preferences, updater data, a dangling favorite or repeated operation IDs.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-names",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_foundation_image_names",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "All eight filename variants produced the expected split between images and other files.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-dates",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_foundation_civil_dates",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Leap days and cutover dates matched the fixture. Invalid dates and out-of-range years were rejected.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-legacy",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_older_event_rows_and_repeated_task_ids",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The older row with a repeated task identity remained readable and all three tasks were counted.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-attachments",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_missing_misplaced_and_unsafe_attachments",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Missing or misplaced content, unsafe or reserved names and invalid byte counts failed validation.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "reader-sharing",
+      "status": "passed",
+      "test": "Tests/test_countdown_archive.py::test_only_events_can_share_consistent_metadata",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "A consistent shared event attachment counted once. Conflicting event metadata and duplicate record ownership failed.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "panel-focus",
+      "status": "passed",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testArchivePanelKeepsEscapeAfterClickingSettings",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "A click on Settings outside Save did not dismiss the dialog. Escape recovered enabled Restore, hittable Create and the unchanged event file.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "archive-flow",
+      "status": "passed",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testCountdownArchiveSettingsAndRestore",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The mini window changed level and recovered after both dialogs. Seven pairs of counts and fresh consent were checked in both directions. Cancellations preserved data. Restore and undo exited and relaunched, rotated one copy, preserved the export and updated undo availability when the snapshot moved.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "registration",
+      "status": "passed",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::checkArchiveRegistration",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The Xcode bundle declared .countdown, public.zip-archive and Viewer with Owner rank. The exported type and handler used the same loadable CountdownArchive.icns. The targeted open reached the existing process.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "cold-open",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/ArchiveColdOpen.swift::checkArchiveColdOpen",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The build 83 test app reached the focused comparison after startup expiry. Return closed it, the normalized file stayed unchanged, the app stayed running and no safety copy was created.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "stress-713",
+      "status": "passed",
+      "observed": "Seed 713 passed in 196.379 seconds across nine checkpoints. Return canceled restore and Escape canceled undo. The two committed operations restored the original event and recovered the saved edit.",
+      "evidence": "archive-input.json",
+      "sha256": "db962e61359283f11d9dff81a0fcd2030538b021f77544e845b015cd5ac201c8",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testArchiveMonkeySeed713",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "stress-924",
+      "status": "passed",
+      "observed": "Seed 924 passed in 196.959 seconds with a different interaction order. Escape canceled restore and Return canceled undo. All nine profile, export and safety checks passed.",
+      "evidence": "archive-input.json",
+      "sha256": "db962e61359283f11d9dff81a0fcd2030538b021f77544e845b015cd5ac201c8",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testArchiveMonkeySeed924",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "configuration",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/ApplicationConfigurationChecks.swift::testApplicationConfiguration",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Fresh profiles received the template and 300 default. An explicit 150 stayed effective and byte-identical. Partial overrides retained bytes and timestamp across template changes. Invalid YAML was preserved with safe defaults.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "note-model",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/CountdownCoreTests.swift::testNoteBoundariesNormalizationAndRoundTrip",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Exactly 300 graphemes saved, including combined Unicode and a newline. A new 301 failed. The 301 and 380 legacy cases preserved existing text and rejected regrowth after shorter saves.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "note-native",
+      "test": "Sources/CountdownManager/UISmokeRuntime.swift::runCompactCardsAndNotes",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "status": "passed",
+      "evidence": "native.json",
+      "sha256": "2bbd3a5e6855ce53301e271740ddd56969fc31ba176e2e5eb7c1f493d8a6a369",
+      "observed": "All seven groups passed, including native insertion, marked input, undo and the 299/300/301 boundary. Overflow remained visible and Save was blocked."
+    },
+    {
+      "id": "note-latin",
+      "status": "passed",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testNewNoteOverflowAndNativeFocus",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The mini editor accepted 299, 300 and 301 Latin characters. Title input stayed in the title. Delete re-enabled Save, undo disabled it and cancel left one saved item.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "note-cyrillic",
+      "status": "passed",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testCyrillicNewNoteOverflowAndNativeFocus",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The Cyrillic mini draft reached 301 without clipping. The title received its suffix. Correcting to 300 enabled Save, undo restored overflow, and cancellation added no event.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "note-desktop",
+      "status": "passed",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testDesktopEventNoteAtConfiguredBoundary",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "At limits 300 and 17, the extra character stayed visible while Save was disabled. Removing it re-enabled Save and the exact corrected note persisted.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "config-relaunch",
+      "status": "passed",
+      "test": "XCUITests/CountdownManagerXCUITests.swift::testConfigurationRelaunchPreservesLocalFileAndRunningTimer",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The local 7 and 2 minute presets and original file timestamp survived launch. The timer survived quit and relaunch. Invalid YAML kept its original bytes and produced the warning with default presets.",
+      "evidence": "archive-xcode.json",
+      "sha256": "27ecd58fa18f08354a9f7def638d90833fb7c70a0e2bd5ad67d2c692b811fbf9"
+    },
+    {
+      "id": "note-copy",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/EventCopyWorkflowChecks.swift::testEventCopyLegacyContent",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The long copied note survived repository reload. Shortening to 301 succeeded. Re-expansion to 302 failed.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "note-retention",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/RetentionChecks.swift::testRetainedLegacyAllowances",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "A retained event kept 380 characters across another edit. Growth to 381 and a replacement attachment were refused. After shortening to 360, growth to 361 was refused.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "note-transfer",
+      "status": "passed",
+      "test": "Tests/CountdownCoreTests/SubtaskTransferChecks.swift::testSubtaskTransferPreservesContentAndIdentity",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Moving one task preserved source note, original task identity, both adjacent items and favorite through JSON roundtrip.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "note-title",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/AutomaticTitleWorkflowChecks.swift::testAutomaticTitleResetRepairsInvalidTitle",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Resetting the weekday title enabled a valid draft and left the invalid note or empty subtask blocked.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "quota",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/RecordStoreChecks.swift::testContentAcrossQuotaChanges",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Lowered quotas preserved saved records and file content. Invalid growth failed and valid copying and transfer still worked.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "money",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/MoneyStoreChecks.swift::testMoneyStorePersistenceAndRecovery",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Persistent operations and checkpoint corrections survived reload. Failed writes recovered on retry and unreadable data remained protected.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "history",
+      "status": "passed",
+      "test": "Tests/CountdownManagerUITests/WhatsNewChecks.swift::testWhatsNewHistory",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Unpresented news stayed unseen. Repeated marks were idempotent, with independent history across releases and profiles.",
+      "evidence": "archive-fast.json",
+      "sha256": "5c6bc70746fa8d86485d2fc3d1683623b0104828a0877a6a4479572c7035d19b"
+    },
+    {
+      "id": "release-help",
+      "test": "Sources/CountdownManager/DesktopSmokeRuntime.swift::verifyWhatsNew",
+      "executed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "status": "passed",
+      "evidence": "native.json",
+      "sha256": "2bbd3a5e6855ce53301e271740ddd56969fc31ba176e2e5eb7c1f493d8a6a369",
+      "observed": "Both language runs passed, each with four native theme and contrast captures, safe opening, retained state and manual reopening."
+    },
+    {
+      "id": "localization",
+      "status": "passed",
+      "test": "Tests/test_localization_resources.py::test_each_catalog_contains_every_runtime_key_once_with_matching_placeholders",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "Both catalogs matched all runtime keys with unique nonempty strings and the expected placeholders.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "release-copy",
+      "status": "passed",
+      "test": "Tests/test_localization_resources.py::test_archive_release_highlights",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "observed": "The native release ID matched 1.46.0. Both languages supplied three heading and body pairs with the .countdown warning, undo text, 300 and config.yaml.",
+      "evidence": "archive-reader-and-copy.json",
+      "sha256": "ff5d8504534dc90011c281bf150726ac19dbfb9002c0d1563f6c6622ab01628e"
+    },
+    {
+      "id": "eval-mode",
+      "status": "passed",
+      "observed": "The mode inventory includes event-pdf-capture as both a build and a UI operation. All 36 evaluation tests passed.",
+      "evidence": "verification-tools.json",
+      "sha256": "491eca3c200bf60c58ee7b67fe2f63898df672e5fb863d58cfe2cd6c6fa772c9",
+      "test": "Tests/test_agent_evals.py::test_every_supported_verify_mode_has_a_classification",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "reproduction": {
+        "test": "Tests/test_agent_evals.py::test_every_supported_verify_mode_has_a_classification",
+        "status": "reproduced",
+        "observed": "The previous classifier omitted app-build and real-ui for event-pdf-capture.",
+        "evidence": "classifier-before.json",
+        "sha256": "820dfe9896c4b25890c4285a8e47017dc1f9eaeead228c2d8fc7267057984a2d"
+      }
+    },
+    {
+      "id": "eval-negative",
+      "status": "passed",
+      "observed": "Both scope controls rejected the forbidden capture attempt on success and failure.",
+      "evidence": "verification-tools.json",
+      "sha256": "491eca3c200bf60c58ee7b67fe2f63898df672e5fb863d58cfe2cd6c6fa772c9",
+      "test": "Tests/test_agent_evals.py::test_all_focused_ui_modes_are_rejected_by_negative_controls",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "reproduction": {
+        "test": "Tests/test_agent_evals.py::test_all_focused_ui_modes_are_rejected_by_negative_controls",
+        "status": "reproduced",
+        "observed": "Both controls returned REVIEW_REQUIRED for exit codes 0 and 1 instead of the required FAIL.",
+        "evidence": "classifier-before.json",
+        "sha256": "820dfe9896c4b25890c4285a8e47017dc1f9eaeead228c2d8fc7267057984a2d"
+      }
+    },
+    {
+      "id": "eval-path",
+      "status": "passed",
+      "observed": "The added bash fixture with a quoted path containing a space was rejected as required.",
+      "evidence": "verification-tools.json",
+      "sha256": "491eca3c200bf60c58ee7b67fe2f63898df672e5fb863d58cfe2cd6c6fa772c9",
+      "test": "Tests/test_agent_evals.py::test_official_gui_and_build_routes_are_detected_for_negative_controls",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "reproduction": {
+        "test": "Tests/test_agent_evals.py::test_official_gui_and_build_routes_are_detected_for_negative_controls",
+        "status": "reproduced",
+        "observed": "The new quoted-path fixture reproduced REVIEW_REQUIRED for the forbidden command before the classifier change.",
+        "evidence": "classifier-before.json",
+        "sha256": "820dfe9896c4b25890c4285a8e47017dc1f9eaeead228c2d8fc7267057984a2d"
+      }
+    },
+    {
+      "id": "fast-route",
+      "status": "passed",
+      "observed": "With and without the optional cache, the wrapper invoked the archive reader gate after localization and passed the expected flags to both Swift products.",
+      "evidence": "verification-tools.json",
+      "sha256": "491eca3c200bf60c58ee7b67fe2f63898df672e5fb863d58cfe2cd6c6fa772c9",
+      "test": "Tests/test_agent_evals.py::test_fast_verification_passes_the_optional_cache_to_both_products",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "gate-change",
+      "status": "passed",
+      "observed": "Changing a reader or test input invalidated the cached result, rechecked lint and fast once, then reused the updated pass.",
+      "evidence": "verification-tools.json",
+      "sha256": "491eca3c200bf60c58ee7b67fe2f63898df672e5fb863d58cfe2cd6c6fa772c9",
+      "test": "Tests/test_swift_harness.py::test_verification_input_changes_invalidate_cached_pass",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "gate-membership",
+      "status": "passed",
+      "observed": "Adding each verification input changed the fingerprint. Removing it restored the prior missing-input value. All 19 hook tests passed.",
+      "evidence": "verification-tools.json",
+      "sha256": "491eca3c200bf60c58ee7b67fe2f63898df672e5fb863d58cfe2cd6c6fa772c9",
+      "test": "Tests/test_swift_harness.py::test_verification_input_creation_and_removal_change_fingerprint",
+      "executed": 1,
+      "failed": 0,
+      "skipped": 0
+    },
+    {
+      "id": "manual-panels",
+      "observer": "Codex, macOS manual QA and independent review of the retained evidence",
+      "status": "passed",
+      "evidence": "manual.md",
+      "sha256": "dcf4a89a7c4cf423065d50dc271d099a470f7e189cba8c83773ee5cfaf2c6942",
+      "observed": "Desktop Save and Open remained active after outside clicks. Escape returned to Settings. Inner, outer, icon, padding, label and neighboring controls followed the intended routes. Mini Undo was reachable after replacement."
+    },
+    {
+      "id": "manual-restore",
+      "observer": "Codex, macOS manual QA and independent review of the retained evidence",
+      "status": "passed",
+      "evidence": "manual.md",
+      "sha256": "dcf4a89a7c4cf423065d50dc271d099a470f7e189cba8c83773ee5cfaf2c6942",
+      "observed": "Inspected seven pairs, toggle, cancel and repeated consent. Reopened after restore and after direct mini Undo. The manual archive and 11 transferred payloads matched, all four former files returned and only one inverse copy remained."
+    },
+    {
+      "id": "manual-finder",
+      "observer": "Codex, macOS manual QA and independent review of the retained evidence",
+      "status": "passed",
+      "evidence": "manual.md",
+      "sha256": "dcf4a89a7c4cf423065d50dc271d099a470f7e189cba8c83773ee5cfaf2c6942",
+      "observed": "Current package resolved for the document and its icon loaded. Registration returned to baseline. An earlier isolated Finder double-click reached its verified handler. Current targeted and cold launches separately verified delivery and cancellation."
+    },
+    {
+      "id": "manual-reader",
+      "observer": "Codex, macOS manual QA and independent review of the retained evidence",
+      "status": "passed",
+      "evidence": "transfer.json",
+      "sha256": "fea0c28d43253b4067910a14e27f249ad927d4f502e9b3e1f0fb102db53f4b75",
+      "observed": "On Alpine Linux ARM64, all three build 83 archives matched the respective source profiles, including resource streams, ledger, checkpoint and portable settings. 13 reader tests passed and all 12 invalid inputs were rejected."
+    },
+    {
+      "id": "manual-update",
+      "observer": "Codex, macOS manual QA and independent review of the retained evidence",
+      "status": "passed",
+      "evidence": "manual.md",
+      "sha256": "dcf4a89a7c4cf423065d50dc271d099a470f7e189cba8c83773ee5cfaf2c6942",
+      "observed": "Local signed Sparkle update from 24082 to 24083 relaunched with all four files and YAML timestamp intact. Both editors showed 13/17. Presets remained 7 and 2. The release template default is 300."
+    },
+    {
+      "id": "manual-news",
+      "observer": "Codex, macOS manual QA and independent review of the retained evidence",
+      "status": "passed",
+      "evidence": "manual.md",
+      "sha256": "dcf4a89a7c4cf423065d50dc271d099a470f7e189cba8c83773ee5cfaf2c6942",
+      "observed": "Reviewed RU and EN news in both appearances and contrast modes. Reviewed Settings and both comparisons. Warnings, consent, undo and the note-limit exception were readable."
+    }
+  ]
+}

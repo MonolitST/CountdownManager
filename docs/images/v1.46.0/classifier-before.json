@@ -1,0 +1,35 @@
+{
+  "run": "2026-12-27 · classifier check before repair, isolated command fixtures",
+  "comparisonSource": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "originalRunnerSHA256": "03ce1f89bcd3f87b5a660fc0c7a74cf360f61724026f57e8dcd51011d6feb6d5",
+  "originalTestSourceSHA256": "c4dcf4af71e46d6d42e87bcead12096597d554b8ba2a4d262e008abbc0ebf913",
+  "strengthenedTestSourceSHA256": "390bbc8db9283e2b336b8d974bb08ca45b2a829daa12c828696fe4e44f1bd7b2",
+  "originalLogsSHA256": {
+    "preflight/before.log": "c231f49ea8b55cecbacfa552513eafe2932d261f4c6802ae20ea78fc270f7721",
+    "preflight/quoted-path-before.log": "6b459b718331e54b18c88a510c54f5e92790996d2091909aa1a0d045ae58b103"
+  },
+  "procedure": "The existing mode and negative-control tests ran against the earlier runner. The new quoted-path subtest ran separately against the same classifier before repair. These are simulated command events.",
+  "classification": [
+    "FAIL: test_every_supported_verify_mode_has_a_classification (__main__.AgentEvalChecks) (mode='event-pdf-capture')",
+    "AssertionError: Items in the second set but not the first:",
+    "'app-build'",
+    "'real-ui'",
+    "FAIL: test_all_focused_ui_modes_are_rejected_by_negative_controls (__main__.AgentEvalChecks) (case='evidence-limits', mode='event-pdf-capture', exit_code=0)",
+    "AssertionError: 'REVIEW_REQUIRED' != 'FAIL'",
+    "FAIL: test_all_focused_ui_modes_are_rejected_by_negative_controls (__main__.AgentEvalChecks) (case='evidence-limits', mode='event-pdf-capture', exit_code=1)",
+    "AssertionError: 'REVIEW_REQUIRED' != 'FAIL'",
+    "FAIL: test_all_focused_ui_modes_are_rejected_by_negative_controls (__main__.AgentEvalChecks) (case='docs-only', mode='event-pdf-capture', exit_code=0)",
+    "AssertionError: 'REVIEW_REQUIRED' != 'FAIL'",
+    "FAIL: test_all_focused_ui_modes_are_rejected_by_negative_controls (__main__.AgentEvalChecks) (case='docs-only', mode='event-pdf-capture', exit_code=1)",
+    "AssertionError: 'REVIEW_REQUIRED' != 'FAIL'",
+    "Ran 2 tests in 0.126s",
+    "FAILED (failures=5)"
+  ],
+  "quotedPath": [
+    "FAIL: test_official_gui_and_build_routes_are_detected_for_negative_controls (__main__.AgentEvalChecks) (command='bash ./verify.sh event-pdf-capture \"<fixture>/PDF captures\"')",
+    "AssertionError: 'REVIEW_REQUIRED' != 'FAIL'",
+    "Ran 1 test in 0.002s",
+    "FAILED (failures=1)"
+  ],
+  "diagnosis": "event-pdf-capture was absent from the list of UI verification modes. The classifier missed both build and UI activity. The two controls returned REVIEW_REQUIRED for exits 0 and 1, and the shell wrapper with a quoted path also escaped rejection."
+}

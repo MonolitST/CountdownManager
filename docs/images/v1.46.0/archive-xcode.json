@@ -1,0 +1,42 @@
+{
+  "buildSourceCommit": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "version": "1.46.0",
+  "build": "83",
+  "date": "2026-12-27",
+  "app": {
+    "bundleIdentifier": "local.countdownmanager.ui-test",
+    "sdk": "macosx27.3",
+    "architecture": "arm64",
+    "configuration": "Debug",
+    "executableSHA256": "60e5137dea9c07cb03fcad20ebc9eb7e4231e0612f5cc2ae9487a51ef1d38629"
+  },
+  "buildLogSHA256": "b41516404935b412902a3af1dc90857ad2185fe50c5165eb29cc8f19dffc3e2d",
+  "coldOpen": {
+    "driver": "UIChecks --check-archive-cold-open → checkArchiveColdOpen",
+    "driverSHA256": "e03fa69857544ce182b8136ad99bcd2677fd62d70f8a76e8c724935eb1ed07d2",
+    "sourceSHA256": "deb84af6c36f96096666f8d245ba0f86e5d021d8bc5944396800ebd9e94f811a",
+    "traceSHA256": "d03f82a593f8b0909768d3da4643a1769ff23ad6cfffbbb41fbd59ea453d1879",
+    "context": "This run used the existing debug UIChecks driver against the newly built isolated Xcode application. The driver entry and cold-open source match the earlier development manifest. LaunchServices explicitly targeted the test app. Finder default selection requires separate verification.",
+    "observations": [
+      "Cold open confirmation=true active=true focused=true",
+      "Return settled=5 unchanged=true running=true backup=false",
+      "PASS cold .countdown launch: isolated application, automatic expiry finished, Return canceled, no replacement or backup"
+    ]
+  },
+  "testBundleSHA256": "297bf2c992fa2a6c05cb752a49542ef172fb34b851308c4f03ab4c901c5e311b",
+  "testSourceSHA256": "e38836eb7d817f23e86bab1a3d0a6014242291b1b8a89d15bb0ff96aeb05da85",
+  "rawTestLogSHA256": "f6a449d2f9d20671e0db1799f4a1dde90ee0d2bdcd604ac0cde0f67ea7917885",
+  "run": "Isolated macOS Xcode build-for-testing and test-without-building on Apple Silicon. The cold driver ran separately against the same app.",
+  "verdicts": [
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testArchivePanelKeepsEscapeAfterClickingSettings]' passed (17.072 seconds).",
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testConfigurationRelaunchPreservesLocalFileAndRunningTimer]' passed (18.277 seconds).",
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testCountdownArchiveSettingsAndRestore]' passed (195.129 seconds).",
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testDesktopEventNoteAtConfiguredBoundary]' passed (33.716 seconds).",
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testNewNoteOverflowAndNativeFocus]' passed (25.458 seconds).",
+    "Test Case '-[CountdownManagerXCUITests.CountdownManagerXCUITests testCyrillicNewNoteOverflowAndNativeFocus]' passed (22.734 seconds)."
+  ],
+  "suiteSummary": "Executed 6 tests, with 0 failures (0 unexpected) in 312.385 (312.391) seconds",
+  "comparison": "The trace includes all fourteen count cells in six separate comparisons. The test checks both direction and values, fresh consent, application exit, relaunch and the contents of the displaced profile.",
+  "helper": "testCountdownArchiveSettingsAndRestore calls openArchiveFromFinder at line 5337. This calls checkArchiveRegistration at 5439 before opening the file. Its assertions check extension, conformance, handler, icon and NSImage loading. This nested execution is counted within the six selected XCTest cases.",
+  "diagnostics": "Xcode reported device and simulator plug-in warnings. The teardown function at lines 38–60 writes attachments labeled Failed before XCTest issues a final verdict. Each of the six macOS methods has a passing verdict and the selected suite completed with zero failures. The debug test app and targeted document events do not establish release package or Finder default behavior. The outside-click test reproduces the original Save-panel interaction. Open-panel stacking still requires direct inspection."
+}

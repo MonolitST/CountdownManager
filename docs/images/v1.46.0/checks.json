@@ -1,0 +1,36 @@
+{
+  "buildSourceCommit": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "swiftlint": "Done linting! Found 0 violations, 0 serious in 151 files.",
+  "lintLogSHA256": "8953d7432fe2ad06fc54aaf8d855a315dc215c22132b54e8244bdae73f445168",
+  "fastLogSHA256": "970e990ba78da59d917b2b0eaf788f33999a88ccc69d8806984e43a09293124a",
+  "extraGroups": {
+    "reader": [
+      "Ran 13 tests in 0.140s",
+      "OK"
+    ],
+    "localization": [
+      "Ran 3 tests in 0.097s",
+      "OK"
+    ],
+    "checker": [
+      "Ran 20 tests in 6.586s",
+      "OK"
+    ],
+    "hooks": [
+      "Ran 19 tests in 0.537s",
+      "OK"
+    ],
+    "evals": [
+      "Ran 36 tests in 63.260s",
+      "OK"
+    ]
+  },
+  "archiveHandler": {
+    "UTI": "local.countdownmanager.archive",
+    "preferredDuringProbe": "local.countdownmanager.app",
+    "beforeAndAfter": "com.apple.archiveutility",
+    "sameRegistration": true,
+    "iconSHA256": "25b1be658b50e820257413e20de1248508f4e1d35d4c032b0fee11aba199f28b",
+    "developmentDoubleClickTraceSHA256": "fc407f7ca9d3bdd362fa7ad1e6c6504904c735c39d07020cea79e0c9746bd4d4"
+  }
+}

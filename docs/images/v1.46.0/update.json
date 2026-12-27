@@ -1,0 +1,46 @@
+{
+  "buildSourceCommit": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+  "scope": "Synthetic local Sparkle fixtures only. Isolated test home, loopback and disposable signing key.",
+  "bundle": "local.countdownmanager.update-test",
+  "oldBuild": "24082",
+  "oldExecutableSHA256": "a4475693d58b6cb073615f98f89d6547f7058850dfbf067e95005ef67cbb0986",
+  "installedBuild": "24083",
+  "installedAndTargetExecutableSHA256": "4b0794fc8f85fef016beb28f7a31a0ae7373fe50a803165c90d85c67bd0d33e2",
+  "bundleConfigurationSHA256": "6d1300bbcc40c48bc210c058d0421f8f055da58375bd7a6753e4fc9207ab302e",
+  "signedTestFiles": {
+    "CountdownManager-1.6.91-24083.zip": "7f401bee515fb28f97760395d25a677a181401f4129a69d28e0f0bfe6f80645d",
+    "appcast.xml": "4cab37ea9ce649796e9b0bb1e93b76dd5f8012b5f3001e98abce6f4cb84eff84"
+  },
+  "preservedFilesSHA256": {
+    "countdowns.json": "96e2c36ecd2fba38690ccf317b7980664324718f1e8cad0d307f1224d84cc995",
+    "money.json": "dffd8a7cb3e4c0082927449427c8cf2305368425fc6bd10959163cd31703e56d",
+    "config.yaml": "54f6a7a25110e47ac64539bd8d3868f7b78d7eef8cea7e458f3e8da052bed761",
+    "records.json": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+  },
+  "configurationMtimeBeforeAndAfter": 1700000000,
+  "trace": [
+    "2026-12-27T16:54:46.217Z app.launch version=1.6.90 build=24082 os=Версия 27.2.1 (Выпуск 26B131)",
+    "2026-12-27T16:54:46.796Z data.load success items=3",
+    "2026-12-27T16:54:46.797Z records.load success count=0",
+    "2026-12-27T16:54:46.910Z updates.ui preparing source=scheduled-update",
+    "2026-12-27T16:55:00.163Z updates.ui session-finished",
+    "2026-12-27T16:55:35.398Z app.launch version=1.6.90 build=24082 os=Версия 27.2.1 (Выпуск 26B131)",
+    "2026-12-27T16:55:35.971Z data.load success items=3",
+    "2026-12-27T16:55:35.971Z records.load success count=0",
+    "2026-12-27T16:55:36.054Z updates.ui preparing source=scheduled-update",
+    "2026-12-27T16:56:24.058Z updates.ui preparing source=manual-check",
+    "2026-12-27T16:56:36.008Z updates.install starting",
+    "2026-12-27T16:56:36.310Z app.launch version=1.6.91 build=24083 os=Версия 27.2.1 (Выпуск 26B131)",
+    "2026-12-27T16:56:36.956Z data.load success items=3",
+    "2026-12-27T16:56:36.956Z records.load success count=0",
+    "2026-12-27T16:56:37.040Z updates.check aborted code=1001"
+  ],
+  "checkAfterInstall": "Sparkle SUErrors.h identifies 1001 as SUNoUpdateError.",
+  "observed": [
+    "Presets 7, 2 with 2 selected on both sides of the install.",
+    "Three events reloaded. Both editors displayed 13/17 for the same text after the update.",
+    "Bundle configuration and both localization catalogs match the release.",
+    "English review canceled with no backup or data replacement."
+  ],
+  "codesignDeepStrict": true
+}
