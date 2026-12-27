@@ -668,6 +668,13 @@ reservation. Diagnostic Save is nested under Settings and blocks dismissal while
 The language setting uses the same native pop-up style as appearance, with options named `English`
 and `Русский`. Selecting a language updates the labels within the current Settings surface immediately.
 
+Archive actions in both Settings screens use the service row family with upload, download
+and conditional undo symbols, a full-width hit area and a short unencrypted-file reminder.
+Native file panels carry file selection. Undo opens the comparison directly. The native
+alert displays a warning in the destructive color above aligned current and incoming counts.
+A separate native checkbox enables the destructive action only for this presentation.
+Cancel remains the safe default.
+
 ### Mars identity and opening motion
 
 The Dock icon uses the status-bar Mars geometry and body/stripe colors. Light has tile

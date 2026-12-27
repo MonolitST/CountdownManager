@@ -56,6 +56,8 @@ run_fast_checks() {
     python3 -B Tests/test_native_design_contract.py
     echo "Verification: localization resources"
     python3 -B Tests/test_localization_resources.py
+    echo "Verification: portable Countdown Archive reader"
+    python3 -B Tests/test_countdown_archive.py
     echo "Verification: CoreChecks"
     "${fast_command[@]}" CoreChecks -CountdownLaunchLanguage ru
     echo "Verification: UIChecks"

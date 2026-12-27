@@ -20,7 +20,7 @@ extension CountdownCoreTests {
         edited.title = " \n\t "
         invalidEdits.append(edited)
         edited = event
-        edited.note = String(repeating: "👨‍👩‍👧‍👦", count: 151)
+        edited.note = String(repeating: "👨‍👩‍👧‍👦", count: 301)
         invalidEdits.append(edited)
         edited = event
         edited.date = day(2026, 9, 4)
@@ -125,7 +125,7 @@ extension CountdownCoreTests {
         expectCoreRegression(!FileManager.default.fileExists(atPath: directory.path), "Reading missing data must not create files")
         let today = day(2026, 9, 5)
         let legacy = Countdown(
-            title: "Legacy", note: "  " + String(repeating: "🙂", count: 180) + "\n ",
+            title: "Legacy", note: "  " + String(repeating: "🙂", count: 380) + "\n ",
             date: today, emoji: "📅", subtasks: [try Subtask(text: "Pending")], showsWeather: true
         )
         let future = Countdown(title: "Survivor", date: day(2026, 9, 9), emoji: "")

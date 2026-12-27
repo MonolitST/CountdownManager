@@ -4,7 +4,7 @@ import CountdownCore
 func testEventCopyValidationAndInheritedAllowances() throws {
     let today = Day(Date(timeIntervalSince1970: 1_800_000_000))
     let attachments = try (0..<(EventAttachment.maximumCount + 2)).map { try EventAttachment(name: "File \($0).txt", byteCount: 1) }
-    let source = Countdown(title: "Source", note: " \n" + String(repeating: "я", count: 180) + "\n ",
+    let source = Countdown(title: "Source", note: " \n" + String(repeating: "я", count: 380) + "\n ",
                            date: today, emoji: "🚀", subtasks: [try Subtask(text: "Done", isCompleted: true)],
                            showsWeather: true, keepsAfterDate: true, attachments: attachments,
                            links: [EventLink(name: "Route", address: "https://example.com/route")])

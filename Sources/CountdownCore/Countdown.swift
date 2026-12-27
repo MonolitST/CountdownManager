@@ -11,7 +11,7 @@ public struct ContentLimits: Decodable, Equatable, Sendable {
     public let attachmentsPerItem: Int
     public let linksPerItem: Int
 
-    package init(subtaskTextCharacters: Int = 150, eventNoteCharacters: Int = 150,
+    package init(subtaskTextCharacters: Int = 150, eventNoteCharacters: Int = 300,
                  recordDescriptionCharacters: Int = 500, moneyOperationNoteCharacters: Int = 80,
                  subtasksPerItem: Int = 20, attachmentsPerItem: Int = 20, linksPerItem: Int = 20) {
         self.subtaskTextCharacters = subtaskTextCharacters
@@ -128,7 +128,7 @@ public struct Day: Codable, Hashable, Comparable, Sendable {
     }
 }
 
-public struct Subtask: Identifiable, Codable, Equatable {
+public struct Subtask: Identifiable, Codable, Equatable, Sendable {
     public static let maximumCount = ContentLimits.standard.subtasksPerItem
     public static let maximumTextLength = ContentLimits.standard.subtaskTextCharacters
 
@@ -185,7 +185,7 @@ public struct Subtask: Identifiable, Codable, Equatable {
     }
 }
 
-public struct Countdown: Identifiable, Codable, Equatable {
+public struct Countdown: Identifiable, Codable, Equatable, Sendable {
     public let id: UUID
     public var title: String
     public var note: String?
@@ -458,7 +458,7 @@ extension Countdown {
     }
 }
 
-public struct CountdownData: Codable, Equatable {
+public struct CountdownData: Codable, Equatable, Sendable {
     public var items: [Countdown] = []
     public var primaryID: UUID?
     public init() {}

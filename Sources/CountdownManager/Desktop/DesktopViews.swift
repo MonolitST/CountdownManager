@@ -214,7 +214,7 @@ struct DesktopRootView: View {
         .tint(palette.accent(for: colorScheme, highContrast: accessibilitySettings.prefersHighContrast))
         // Leave the split mounted at its original size to preserve both browsing positions.
         .opacity(showingAttachmentReader ? 0 : 1)
-        .disabled(presentedSheet != nil || showingAttachmentReader)
+        .disabled(presentedSheet != nil || showingAttachmentReader || store.isArchiving)
         .allowsHitTesting(presentedSheet == nil && !showingAttachmentReader)
         .accessibilityHidden(presentedSheet != nil || showingAttachmentReader)
         .overlay {
@@ -383,7 +383,7 @@ struct DesktopRootView: View {
                          backShortcut: .cancelAction, showsCloseButton: true)
                 .frame(width: 430, height: 560)
                 .background {
-                    DesktopSheetBackdropDismissal(isEnabled: !sheetIsClosing && !store.isExportingDiagnostics,
+                    DesktopSheetBackdropDismissal(isEnabled: !sheetIsClosing && !store.isExportingDiagnostics && !store.isArchiving,
                                                   dismiss: dismissSettings)
                 }
                 .accessibilityIdentifier("desktop.settings.pane")
@@ -833,7 +833,7 @@ struct DesktopRootView: View {
     }
 
     private func dismissSettings() {
-        guard showingSettings, !store.isExportingDiagnostics else { return }
+        guard showingSettings, !store.isExportingDiagnostics, !store.isArchiving else { return }
         dismissSheet()
     }
 

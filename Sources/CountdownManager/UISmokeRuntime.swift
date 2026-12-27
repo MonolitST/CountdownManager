@@ -288,8 +288,8 @@ struct UISmokeConfiguration {
         let tomorrow = Day(Day.calendar.date(byAdding: .day, value: 1, to: today.date())!)
         let primary = Countdown(title: "Ближайшая встреча", date: today, emoji: "")
         data.items = [primary,
-            Countdown(title: "Legacy151", note: String(repeating: "я", count: 151), date: tomorrow, emoji: ""),
-            Countdown(title: "Legacy280", note: String(repeating: "🙂", count: 280), date: tomorrow, emoji: "",
+            Countdown(title: "Legacy301", note: String(repeating: "я", count: 301), date: tomorrow, emoji: ""),
+            Countdown(title: "Legacy380", note: String(repeating: "🙂", count: 380), date: tomorrow, emoji: "",
                       subtasks: [try Subtask(text: "Проверить документы")])]
         data.primaryID = primary.id
         try FileManager.default.createDirectory(at: dataURL.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -625,49 +625,49 @@ final class UISmokeRuntime {
     private func verifyNewNoteLimit() async throws {
         try await press("event.add")
         try await waitForElement("editor.new")
-        try await focusAndReplace("editor.title", with: "Новая заметка: предел150")
-        try await replaceEditorNote(with: String(repeating: "я", count: 149))
+        try await focusAndReplace("editor.title", with: "Новая заметка: предел300")
+        try await replaceEditorNote(with: String(repeating: "я", count: 299))
         let editor = try requireValue(NSApp.keyWindow?.firstResponder as? NoteTextView, "new native note")
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
         editor.insertText("🙂", replacementRange: editor.selectedRange())
-        try await waitForValue("editor.note.count", equals: "150/150")
+        try await waitForValue("editor.note.count", equals: "300/300")
         editor.insertText("x", replacementRange: editor.selectedRange())
-        try await waitForValue("editor.note.count", equals: "151/150")
+        try await waitForValue("editor.note.count", equals: "301/300")
         try await waitFor("over-limit Save disabled") { self.controls.entries["editor.save"]?.isEnabled == false }
-        try require(editor.string.count == 151 && controls.entries["editor.save"]?.isEnabled == false,
+        try require(editor.string.count == 301 && controls.entries["editor.save"]?.isEnabled == false,
                     "over-limit typing must stay visible and block Save")
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("new-note-\(UUID().uuidString)"))
         pasteboard.declareTypes([.string], owner: nil)
-        pasteboard.setString(String(repeating: "я", count: 151), forType: .string)
+        pasteboard.setString(String(repeating: "я", count: 301), forType: .string)
         editor.selectAll(nil)
         _ = editor.readSelection(from: pasteboard, type: .string)
-        try await waitForValue("editor.note", equals: String(repeating: "я", count: 151))
-        try require(editor.string == String(repeating: "я", count: 151)
+        try await waitForValue("editor.note", equals: String(repeating: "я", count: 301))
+        try require(editor.string == String(repeating: "я", count: 301)
                     && controls.entries["editor.save"]?.isEnabled == false, "oversized paste was lost or Save enabled")
         for scheme in [ColorScheme.dark, .light] {
             visualEnvironment.colorSchemeOverride = scheme
             try await settleLayout()
             try capture(name: "note-over-limit-\(scheme == .dark ? "dark" : "light")")
         }
-        editor.setSelectedRange(NSRange(location: 150, length: 1))
+        editor.setSelectedRange(NSRange(location: 300, length: 1))
         editor.deleteBackward(nil)
-        try await waitForValue("editor.note.count", equals: "150/150")
+        try await waitForValue("editor.note.count", equals: "300/300")
         try await waitFor("shortening enables Save") { self.controls.entries["editor.save"]?.isEnabled == true }
-        try await replaceEditorNote(with: String(repeating: "я", count: 149) + "🙂")
+        try await replaceEditorNote(with: String(repeating: "я", count: 299) + "🙂")
         editor.setSelectedRange(NSRange(location: 0, length: 1))
         editor.insertText("é", replacementRange: editor.selectedRange())
-        try require(editor.string.count == 150 && editor.string.hasPrefix("é"), "new Unicode replacement split text")
+        try require(editor.string.count == 300 && editor.string.hasPrefix("é"), "new Unicode replacement split text")
         editor.setSelectedRange(NSRange(location: 0, length: 2))
         editor.setMarkedText("漢", selectedRange: NSRange(location: 1, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: 0))
         editor.insertText("漢", replacementRange: NSRange(location: NSNotFound, length: 0))
-        try require(editor.string.count == 150 && editor.string.hasPrefix("漢"), "valid IME replacement failed")
-        try await waitForValue("editor.note.count", equals: "150/150")
+        try require(editor.string.count == 300 && editor.string.hasPrefix("漢"), "valid IME replacement failed")
+        try await waitForValue("editor.note.count", equals: "300/300")
         try await settleLayout()
-        let expected = "漢" + String(repeating: "я", count: 148) + "🙂"
+        let expected = "漢" + String(repeating: "я", count: 298) + "🙂"
         let reference = NSTextView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
         reference.isRichText = false
-        reference.string = "é" + String(repeating: "я", count: 148) + "🙂"
+        reference.string = "é" + String(repeating: "я", count: 298) + "🙂"
         reference.setSelectedRange(NSRange(location: 0, length: 2))
         reference.setMarkedText("漢", selectedRange: NSRange(location: 1, length: 0),
                                 replacementRange: NSRange(location: NSNotFound, length: 0))
@@ -692,18 +692,18 @@ final class UISmokeRuntime {
         try capture(name: "compact-new-note-limit")
         try await press("editor.cancel")
         try await waitFor("new limit draft cancelled") { self.controls.entries["editor.new"] == nil }
-        pass("NEW note149→150→151 retained; oversized paste remains whole, Save blocked until shortened; Unicode/IME replacement pass")
+        pass("NEW note299→300→301 retained; oversized paste remains whole, Save blocked until shortened; Unicode/IME replacement pass")
     }
 
     private func runCompactCardsAndNotes() async throws {
         timer.delete()
         weather.setEnabled(false)
         try await verifyNewNoteLimit()
-        let legacy = try requireValue(store.active.first { $0.title == "Legacy280" }, "loaded legacy280")
-        let legacy151 = try requireValue(store.active.first { $0.title == "Legacy151" }, "loaded legacy151")
-        try require(legacy.note?.count == 280 && legacy151.note?.count == 151, "legacy load trimmed notes")
+        let legacy = try requireValue(store.active.first { $0.title == "Legacy380" }, "loaded legacy380")
+        let legacy301 = try requireValue(store.active.first { $0.title == "Legacy301" }, "loaded legacy301")
+        try require(legacy.note?.count == 380 && legacy301.note?.count == 301, "legacy load trimmed notes")
         try await press("event.edit.\(legacy.id.uuidString)")
-        try await waitForValue("editor.note.count", equals: "280/150")
+        try await waitForValue("editor.note.count", equals: "380/300")
         try await focusAndReplace("editor.title", with: "Сохранённая длинная заметка")
         try await press("editor.primary")
         try await press("editor.save")
@@ -711,57 +711,57 @@ final class UISmokeRuntime {
         let persisted = try JSONDecoder().decode(CountdownData.self, from: Data(contentsOf: configuration.dataURL))
         try require(persisted.items.first { $0.id == legacy.id }?.note == legacy.note
                     && persisted.primaryID == legacy.id, "legacy other-field save lost note or primary")
-        for count in [200, 150] {
+        for count in [350, 300] {
             try await press("event.edit.\(legacy.id.uuidString)")
             try await replaceEditorNote(with: String(repeating: "я", count: count))
             try await press("editor.save")
             try await waitFor("legacy shortening saved") { self.controls.entries["editor.edit"] == nil }
             try require(store.active.first { $0.id == legacy.id }?.note?.count == count, "shortening was not persisted")
         }
-        pass("legacy151/280 load whole; other-field/primary Save and progressive shortening preserve data")
+        pass("legacy301/380 load whole; other-field/primary Save and progressive shortening preserve data")
         try await press("event.edit.\(legacy.id.uuidString)")
         try await press("editor.note")
         try await waitForFirstResponder("editor.note")
         let editor = try requireValue(NSApp.keyWindow?.firstResponder as? NoteTextView, "native note view")
         editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
         editor.insertText("x", replacementRange: editor.selectedRange())
-        try await waitForValue("editor.note.count", equals: "151/150")
+        try await waitForValue("editor.note.count", equals: "301/300")
         try await waitFor("over-limit Save disabled") { self.controls.entries["editor.save"]?.isEnabled == false }
-        try require(editor.string.count == 151 && controls.entries["editor.save"]?.isEnabled == false,
+        try require(editor.string.count == 301 && controls.entries["editor.save"]?.isEnabled == false,
                     "existing note overflow was lost or Save enabled")
         let family = "👨‍👩‍👧‍👦"
-        try await replaceEditorNote(with: String(repeating: family, count: 150))
+        try await replaceEditorNote(with: String(repeating: family, count: 300))
         editor.undoManager?.removeAllActions()
         editor.undoManager?.beginUndoGrouping()
         let last = (editor.string as NSString).rangeOfComposedCharacterSequence(at: (editor.string as NSString).length - 1)
         editor.setSelectedRange(last)
         editor.insertText("é", replacementRange: last)
         editor.undoManager?.endUndoGrouping()
-        try await waitForValue("editor.note.count", equals: "150/150")
-        try require(editor.string.hasSuffix("é") && editor.string.count == 150, "replacement split a grapheme")
+        try await waitForValue("editor.note.count", equals: "300/300")
+        try require(editor.string.hasSuffix("é") && editor.string.count == 300, "replacement split a grapheme")
         editor.undoManager?.undo()
-        try await waitForValue("editor.note", equals: String(repeating: family, count: 150))
+        try await waitForValue("editor.note", equals: String(repeating: family, count: 300))
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("compact-notes-\(UUID().uuidString)"))
         pasteboard.declareTypes([.string], owner: nil)
-        pasteboard.setString(String(repeating: "я", count: 151), forType: .string)
+        pasteboard.setString(String(repeating: "я", count: 301), forType: .string)
         editor.selectAll(nil)
         _ = editor.readSelection(from: pasteboard, type: .string)
-        try await waitForValue("editor.note.count", equals: "151/150")
+        try await waitForValue("editor.note.count", equals: "301/300")
         try await waitFor("over-limit Save disabled") { self.controls.entries["editor.save"]?.isEnabled == false }
-        try require(editor.string == String(repeating: "я", count: 151), "existing oversized paste lost text")
+        try require(editor.string == String(repeating: "я", count: 301), "existing oversized paste lost text")
         try await replaceEditorNote(with: "")
         try await settleLayout()
         let emptyHeight = try requireValue(editor.enclosingScrollView, "native note scroll").frame.height
         let line = ceil((editor.font?.ascender ?? 0) - (editor.font?.descender ?? 0) + (editor.font?.leading ?? 0))
         try require(emptyHeight >= line * 3 && emptyHeight <= line * 3 + 20, "empty note does not reserve three native lines")
         editor.setSelectedRange(NSRange(location: 0, length: 0))
-        editor.setMarkedText(String(repeating: "漢", count: 151), selectedRange: NSRange(location: 151, length: 0),
+        editor.setMarkedText(String(repeating: "漢", count: 301), selectedRange: NSRange(location: 301, length: 0),
                              replacementRange: NSRange(location: NSNotFound, length: 0))
         try require(controls.value("editor.note")?.isEmpty == true, "marked text was prematurely committed")
-        editor.insertText(String(repeating: "漢", count: 151), replacementRange: NSRange(location: NSNotFound, length: 0))
-        try await waitForValue("editor.note.count", equals: "151/150")
+        editor.insertText(String(repeating: "漢", count: 301), replacementRange: NSRange(location: NSNotFound, length: 0))
+        try await waitForValue("editor.note.count", equals: "301/300")
         try await waitFor("over-limit Save disabled") { self.controls.entries["editor.save"]?.isEnabled == false }
-        try require(editor.string == String(repeating: "漢", count: 151)
+        try require(editor.string == String(repeating: "漢", count: 301)
                     && controls.entries["editor.save"]?.isEnabled == false, "IME overflow lost text or enabled Save")
         try await replaceEditorNote(with: "1\n2\n3\n4\n5\n6\n7\n8")
         try await settleLayout()
@@ -800,8 +800,8 @@ final class UISmokeRuntime {
         try await waitFor("native note saved") { self.controls.entries["editor.edit"] == nil }
         let saved = try requireValue(store.active.first { $0.id == legacy.id }, "saved note")
         try require(saved.note == sample && saved.subtasks[0].text == "Подготовить документы", "native edit lost note/subtask")
-        let removed = await store.delete(legacy151.id)
-        try require(removed, "legacy151 fixture cleanup")
+        let removed = await store.delete(legacy301.id)
+        try require(removed, "legacy301 fixture cleanup")
         var long = saved
         long.title = "День рождения Миры моей любимой"
         long.showsWeather = true
@@ -860,7 +860,7 @@ final class UISmokeRuntime {
         let finalData = try JSONDecoder().decode(CountdownData.self, from: Data(contentsOf: configuration.dataURL))
         try require(finalData.items.first { $0.id == long.id }?.note == sample, "read/write note roundtrip changed text")
         try await captureRelativeDayLabels()
-        pass("native150/151, Unicode selection, whole paste, undo, over-limit IME, 3–6 lines/scroll and focus handoffs pass")
+        pass("native300/301, Unicode selection, whole paste, undo, over-limit IME, 3–6 lines/scroll and focus handoffs pass")
         pass("native51pt short/long headers, real synthetic forecast symbols, full note, checkbox and emoji siblings captured")
     }
 
@@ -2370,7 +2370,7 @@ final class UISmokeRuntime {
         try await hideAndShow(usingStatusItem: true)
         try require(controls.entries["editor.new"]?.ownerID == owner
                     && controls.value("editor.note") == "Unsaved private note"
-                    && controls.value("editor.note.count") == "20/150",
+                    && controls.value("editor.note.count") == "20/300",
                     "visible note field or draft changed during hide/show")
         try await press("editor.cancel")
         try await waitFor("new note draft cancelled") { self.controls.entries["editor.new"] == nil }
@@ -3681,7 +3681,7 @@ final class UISmokeRuntime {
 
     private func requireEmptyEditorNoteVisible() async throws {
         try await waitForValue("editor.note", equals: "")
-        try await waitForValue("editor.note.count", equals: "0/150")
+        try await waitForValue("editor.note.count", equals: "0/300")
         try require(controls.entries["editor.note"]?.isEnabled == true
                     && controls.entries["editor.note.add"] == nil && controls.entries["editor.note.disclosure"] == nil,
                     "empty note should remain directly editable without a disclosure action")
@@ -3690,7 +3690,7 @@ final class UISmokeRuntime {
     private func replaceEditorNote(with text: String) async throws {
         try await waitForElement("editor.note")
         try await focusAndReplace("editor.note", with: text)
-        try await waitForValue("editor.note.count", equals: "\(text.count)/150")
+        try await waitForValue("editor.note.count", equals: "\(text.count)/300")
         let nativeField = NSApp.keyWindow?.firstResponder as? NoteTextView
         try require(nativeField?.placeholder == AppText.string("note.prompt"), "native note placeholder changed")
     }

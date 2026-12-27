@@ -182,6 +182,8 @@ def gate_fingerprint(root: Path, snapshot: dict[str, str]) -> str:
         "Tests/test_native_design_system.py",
         "Tests/test_native_design_contract.py",
         "Tests/test_localization_resources.py",
+        "Tests/test_countdown_archive.py",
+        "scripts/check_countdown_archive.py",
         "CountdownManager.xcodeproj/project.pbxproj",
         "Sources/CountdownCore/Resources/ru.lproj/InfoPlist.strings",
         "Sources/CountdownCore/Resources/ru.lproj/Localizable.strings",

@@ -7,7 +7,7 @@ version: 1
 limits:
   # Символы считаются так, как их видит пользователь.
   subtask_text_characters: 150
-  event_note_characters: 150
+  event_note_characters: 300
   record_description_characters: 500
   money_operation_note_characters: 80
 

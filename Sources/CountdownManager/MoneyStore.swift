@@ -24,7 +24,8 @@ package final class MoneyStore: ObservableObject {
 
     package var isLoading: Bool { loadState == .unloaded || loadState == .loading }
     package var isUnavailable: Bool { loadState == .unavailable }
-    package var canMutate: Bool { loadState == .ready && !isSaving }
+    @Published var archiveInProgress = false
+    package var canMutate: Bool { loadState == .ready && !isSaving && !archiveInProgress }
     package var operations: [MoneyOperation] { journal.operations }
     package var currentBalance: Decimal? { journal.currentBalance }
 
@@ -36,7 +37,7 @@ package final class MoneyStore: ObservableObject {
     }
 
     package func load() async {
-        guard loadState != .loading, !isSaving else { return }
+        guard loadState != .loading, !isSaving, !archiveInProgress else { return }
         loadState = .loading
         do {
             journal = try await repository.loadJournal()

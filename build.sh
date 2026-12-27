@@ -39,6 +39,7 @@ for localization in "$BIN_DIR/CountdownManager_CountdownCore.bundle/"*.lproj; do
     cp -R "$localization" "$staged_app/Contents/Resources/"
 done
 cp Resources/AppIcon.icns "$staged_app/Contents/Resources/AppIcon.icns"
+cp Resources/CountdownArchive.icns Resources/ZIPFoundation-LICENSE.txt "$staged_app/Contents/Resources/"
 cp Resources/Assets.car "$staged_app/Contents/Resources/Assets.car"
 cp Resources/MarsMenu.pdf Resources/CalendarMenu.pdf "$staged_app/Contents/Resources/"
 cp Resources/MarsMenuLight.pdf Resources/MarsMenuDark.pdf "$staged_app/Contents/Resources/"

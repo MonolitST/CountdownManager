@@ -12,6 +12,27 @@
 <key>CFBundleVersion</key><string>82</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
+<key>CFBundleDocumentTypes</key>
+<array>
+    <dict>
+        <key>CFBundleTypeName</key><string>Countdown Archive</string>
+        <key>CFBundleTypeRole</key><string>Viewer</string>
+        <key>LSHandlerRank</key><string>Owner</string>
+        <key>LSItemContentTypes</key><array><string>local.countdownmanager.archive</string></array>
+        <key>CFBundleTypeIconFile</key><string>CountdownArchive.icns</string>
+    </dict>
+</array>
+<key>UTExportedTypeDeclarations</key>
+<array>
+    <dict>
+        <key>UTTypeIdentifier</key><string>local.countdownmanager.archive</string>
+        <key>UTTypeDescription</key><string>Countdown Archive</string>
+        <key>UTTypeConformsTo</key><array><string>public.zip-archive</string></array>
+        <key>UTTypeIconFile</key><string>CountdownArchive.icns</string>
+        <key>UTTypeTagSpecification</key>
+        <dict><key>public.filename-extension</key><array><string>countdown</string></array></dict>
+    </dict>
+</array>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 <key>CFBundleDevelopmentRegion</key><string>en</string>
 <key>SUEnableAutomaticChecks</key><true/>

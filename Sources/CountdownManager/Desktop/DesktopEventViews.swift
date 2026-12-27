@@ -48,7 +48,7 @@ struct DesktopEventBrowser: View {
         let isEvents = section == .events
         let isLoading = isEvents ? store.isLoading : store.isLoadingRecords
         let isEmpty = isEvents ? collection.events.isEmpty : records.isEmpty
-        let isAvailable = isEvents ? store.eventCreationIsAvailable : store.recordCreationIsAvailable
+        let isAvailable = isEvents ? store.eventsAreReadable : store.recordsAreReadable
         if isLoading {
             ProgressView(isEvents ? AppText.string("app.loadingEvents") : AppText.string("record.loading"))
                 .frame(maxWidth: .infinity)

@@ -278,6 +278,7 @@ struct ManagerView: View {
         .foregroundStyle(palette.ink(for: colorScheme))
         .tint(plannerAccent)
         .accessibilityElement(children: .contain)
+        .disabled(store.isArchiving)
         .accessibilityIdentifier("root.window")
         .uiSmokeControl(id: "root.window", value: { rootIdentity.uuidString })
         .uiSmokeControl(id: "panel.onboarding.firstSteps.focusRequest",

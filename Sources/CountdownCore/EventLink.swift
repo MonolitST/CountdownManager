@@ -1,7 +1,7 @@
 import Foundation
 
 /// A user-entered web address. Drafts may be incomplete; persistence validates the collection.
-public struct EventLink: Identifiable, Codable, Equatable {
+public struct EventLink: Identifiable, Codable, Equatable, Sendable {
     public static let maximumCount = ContentLimits.standard.linksPerItem
     public let id: UUID
     public var name: String

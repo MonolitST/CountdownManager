@@ -76,8 +76,32 @@ public enum CountdownManagerApplication {
             fputs("UISmoke refused to start: \(error.localizedDescription)\n", stderr)
             Darwin.exit(64)
         }
-        AppText.prepareLaunch(defaults: configuration?.defaults ?? .standard)
+        let defaults = configuration?.defaults ?? .standard
         let support = configuration?.dataURL.deletingLastPathComponent() ?? ApplicationConfiguration.productionDirectory
+        let lease: ArchiveProfileLease
+        do {
+            lease = try ArchiveProfileLease(directory: support)
+        } catch {
+            AppText.prepareLaunch(defaults: defaults)
+            _ = NSApplication.shared
+            let alert = NSAlert()
+            alert.messageText = AppText.string("archive.profileBusy")
+            alert.informativeText = AppText.string("archive.profileRetry")
+            alert.runModal()
+            return
+        }
+        do {
+            try ArchivePreferences.consumePending(in: support, defaults: defaults)
+        } catch {
+            AppText.prepareLaunch(defaults: defaults)
+            _ = NSApplication.shared
+            let alert = NSAlert()
+            alert.messageText = AppText.string("archive.settingsFailure")
+            alert.informativeText = AppText.string("archive.settingsRetry")
+            alert.runModal()
+            return
+        }
+        AppText.prepareLaunch(defaults: defaults)
         let configurationURL = ApplicationConfiguration.file(in: support)
         let applicationConfiguration = ApplicationConfiguration.load(
             in: support, template: Bundle.main.url(forResource: "config", withExtension: "yaml")
@@ -88,7 +112,7 @@ public enum CountdownManagerApplication {
         )
         app.delegate = delegate
         app.setActivationPolicy(.accessory)
-        withExtendedLifetime(delegate) { app.run() }
+        withExtendedLifetime((delegate, lease)) { app.run() }
     }
 }
 
@@ -161,6 +185,7 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     private var onboarding: OnboardingSession?
     private var launchGuide: OnboardingLaunchPresenter?
     private var store: Store!
+    private var pendingArchive: URL?
     private var timer: CountdownTimer!
     private var updates: ApplicationUpdates!
     private var weather: WeatherController!
@@ -274,6 +299,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 timerIsRunning: timerIsRunning
             )
         }
+        store.archiveCoordinator = ArchiveCoordinator(store: store, directory: configurationURL.deletingLastPathComponent(),
+                                                      defaults: defaults, updates: updates, editors: editorSession,
+                                                      palette: configuration.palette)
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
             button.setAccessibilityLabel("Countdown Manager")
@@ -399,6 +427,10 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
                 self?.timerCompletionAlert.present()
             }
         updateTitle()
+        if let pendingArchive {
+            self.pendingArchive = nil
+            openArchive(pendingArchive)
+        }
         if let uiSmokeConfiguration, UISmokeConfiguration.desktopWasRequested {
             desktopSmokeRuntime = DesktopSmokeRuntime(
                 configuration: uiSmokeConfiguration,
@@ -454,6 +486,9 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         } else if uiSmokeConfiguration != nil,
                   UISmokeConfiguration.visualPreviewWasRequested || UISmokeConfiguration.updateTestWasRequested {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+                // An open-document request already owns the initial interaction.
+                // Do not raise a preview window over the archive confirmation.
+                guard self?.store.archiveCoordinator?.isHandlingRequest != true else { return }
                 if UISmokeConfiguration.visualPreviewWasRequested,
                    UISmokeConfiguration.desktopPreviewWasRequested,
                    !UISmokeConfiguration.updateTestWasRequested {
@@ -687,7 +722,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     private var canShowWhatsNew: Bool {
-        !editorSession.hasActiveEditor && !store.isLoading && !store.hasPendingPersistence
+        store.archiveCoordinator?.isHandlingRequest != true
+            && !editorSession.hasActiveEditor && !store.isLoading && !store.hasPendingPersistence
             && !store.isExportingDiagnostics && !updates.isPresentingUpdateUI
             && NSApp.modalWindow == nil
             && desktopController?.window?.attachedSheet == nil && panel.attachedSheet == nil
@@ -998,7 +1034,30 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         }
     }
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        guard urls.count == 1, let url = urls.first, url.isFileURL, url.pathExtension.lowercased() == "countdown" else {
+            NSSound.beep()
+            return
+        }
+        if store?.archiveCoordinator != nil {
+            openArchive(url)
+        } else if pendingArchive == nil {
+            pendingArchive = url
+        }
+    }
+
+    private func openArchive(_ url: URL) {
+        guard let coordinator = store.archiveCoordinator else { return }
+        coordinator.start(.open(url))
+        // A Finder document launch starts with an accessory app and no key window.
+        // Establish the ordinary desktop host before showing the destructive confirmation.
+        if !editorSession.hasActiveEditor && !panel.isVisible && desktopController?.window?.isVisible != true {
+            showDesktopWindow()
+        }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard store?.archiveCoordinator?.isHandlingRequest != true else { return false }
         // The reopen event is an explicit Finder/Dock request. At accessory
         // cold start AppKit does not distinguish foreground from background opens.
         if launchGuide?.ownsStatusItem != true, !offerOnboardingLaunchGuide() { showDesktopWindow() }
@@ -1074,6 +1133,8 @@ private final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if store?.archiveRequiresExit == true { return .terminateNow }
+        if store?.isArchiving == true { return .terminateCancel }
         if updates?.shouldCancelUpdateTermination == true {
             DiagnosticLog.shared.record("updates.termination cancelled-active-work")
             return .terminateCancel

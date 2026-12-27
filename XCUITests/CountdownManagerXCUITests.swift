@@ -1657,7 +1657,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         var step = 0
     }
 
-    private struct MoneyMonkeyGenerator: RandomNumberGenerator {
+    private struct MonkeyGenerator: RandomNumberGenerator {
         var state: UInt64
 
         mutating func next() -> UInt64 {
@@ -1780,7 +1780,7 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(amount.waitForExistence(timeout: 3))
         XCTAssertFalse(save.isEnabled)
         let separator = seed.isMultiple(of: 2) ? "." : ","
-        var generator = MoneyMonkeyGenerator(state: UInt64(seed))
+        var generator = MonkeyGenerator(state: UInt64(seed))
         let invalid = ["0", "1 2", "4\(separator)"].shuffled(using: &generator)
         print("Money monkey seed=\(seed) invalid amount schedule: \(invalid)")
         for value in invalid {
@@ -1988,6 +1988,41 @@ final class CountdownManagerXCUITests: XCTestCase {
         journal.previousBytes = bytes
     }
 
+    func testDesktopEventNoteAtConfiguredBoundary() throws {
+        try configureDesktopPreview()
+        let main = app.windows["desktop.window"]
+        for limit in [300, 17] {
+            if limit == 17 {
+                let config = dataURL.deletingLastPathComponent().appendingPathComponent("config.yaml")
+                try Data("version: 1\nlimits: {event_note_characters: 17}\n".utf8).write(to: config, options: .atomic)
+                try writeFixture()
+            }
+            app.launch()
+            XCTAssertTrue(main.waitForExistence(timeout: 5))
+            let edit = main.buttons.matching(NSPredicate(format: "label == %@", "Редактировать событие")).firstMatch
+            XCTAssertTrue(edit.waitForExistence(timeout: 4))
+            edit.click()
+            let note = app.textViews["editor.note"]
+            XCTAssertTrue(note.waitForExistence(timeout: 4))
+            let text = String(repeating: "7", count: limit)
+            note.click()
+            note.typeKey(try currentLayoutShortcutKey("a"), modifierFlags: .command)
+            note.typeText(text)
+            XCTAssertTrue(waitForValue(note, equals: text))
+            let save = app.buttons["editor.save"]
+            XCTAssertTrue(save.isEnabled)
+            note.typeText("8")
+            XCTAssertTrue(waitForValue(note, equals: text + "8"))
+            XCTAssertFalse(save.isEnabled)
+            note.typeKey(.delete, modifierFlags: [])
+            XCTAssertTrue(save.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+            save.click()
+            XCTAssertTrue(waitForAbsence(note))
+            XCTAssertEqual(try persistedItems().first?["note"] as? String, text)
+            app.terminate()
+        }
+    }
+
     func testNewNoteOverflowAndNativeFocus() throws {
         try checkNewNoteLimit(titleText: "New limit")
     }
@@ -1999,13 +2034,15 @@ final class CountdownManagerXCUITests: XCTestCase {
 
     private func checkNewNoteLimit(titleText: String, noteTokens: [String] = ["a", "b", "c"],
                                    titleSuffix: String = " title") throws {
-        app.launch()
+        try configureDesktopPreview()
+        launchMiniThroughDesktop()
         let add = app.buttons["event.add"]
         XCTAssertTrue(add.waitForExistence(timeout: 3))
         add.click()
         let title = app.textFields["editor.title"]
         XCTAssertTrue(title.waitForExistence(timeout: 3))
         XCTAssertEqual(title.value as? String, "")
+        if noteTokens.first == "a" { try beginNativePathTyping() }
         recordKeyboardInputSources(phase: "new-note before title typing")
         title.typeText(titleText)
         XCTAssertEqual(title.value as? String, titleText)
@@ -2014,11 +2051,11 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 3))
         waitForInputSourceHUDToDisappear()
         note.click()
-        let initialNote = String(repeating: noteTokens[0], count: 149)
+        let initialNote = String(repeating: noteTokens[0], count: 299)
         note.typeText(initialNote)
-        XCTAssertEqual((note.value as? String)?.count, 149)
+        XCTAssertEqual((note.value as? String)?.count, 299)
         note.typeText(noteTokens[1])
-        XCTAssertEqual((note.value as? String)?.count, 150)
+        XCTAssertEqual((note.value as? String)?.count, 300)
         note.typeText(noteTokens[2])
         XCTAssertEqual(note.value as? String, initialNote + noteTokens[1] + noteTokens[2])
         XCTAssertFalse(app.buttons["editor.save"].isEnabled)
@@ -2028,10 +2065,10 @@ final class CountdownManagerXCUITests: XCTestCase {
         waitForInputSourceHUDToDisappear()
         note.click()
         note.typeKey(.delete, modifierFlags: [])
-        XCTAssertEqual((note.value as? String)?.count, 150)
+        XCTAssertEqual((note.value as? String)?.count, 300)
         XCTAssertTrue(app.buttons["editor.save"].isEnabled)
         note.typeKey(try currentLayoutUndoKey(), modifierFlags: .command)
-        XCTAssertEqual((note.value as? String)?.count, 151)
+        XCTAssertEqual((note.value as? String)?.count, 301)
         XCTAssertFalse(app.buttons["editor.save"].isEnabled)
         app.buttons["editor.cancel"].click()
         XCTAssertEqual(try persistedItems().count, 1)
@@ -4888,6 +4925,617 @@ final class CountdownManagerXCUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["settings.configuration.issue"].waitForExistence(timeout: 4))
         XCTAssertEqual(try Data(contentsOf: file), invalid)
         XCTAssertEqual(try Data(contentsOf: dataURL), existingEvents)
+    }
+
+    func testArchiveMonkeySeed713() throws {
+        try runArchiveMonkey(seed: 713)
+    }
+
+    func testArchiveMonkeySeed924() throws {
+        try runArchiveMonkey(seed: 924)
+    }
+
+    // Keep the random input inside the isolated app. Every seed exercises every
+    // action family, including a real replacement and the reverse transaction.
+    private func runArchiveMonkey(seed: UInt64) throws {
+        var random = MonkeyGenerator(state: seed)
+        let files = try writeQuickPreviewFixture()
+        let original = try Data(contentsOf: dataURL)
+        try writeMoneyFixture(id: UUID().uuidString, note: "Trip", amount: 3021)
+        let money = try Data(contentsOf: moneyURL)
+        let record: [String: Any] = ["id": UUID().uuidString, "title": "Unrelated", "links": [],
+                                     "subtasks": [], "attachments": []]
+        let records = try JSONSerialization.data(withJSONObject: [record])
+        try records.write(to: recordsURL)
+        try configureDesktopPreview()
+        app.launch()
+        let desktop = app.windows["desktop.window"]
+        XCTAssertTrue(desktop.waitForExistence(timeout: 5))
+        let archive = try exportMonkeyArchive(in: desktop, seed: seed)
+        let exported = try Data(contentsOf: archive)
+        let damaged = testHome.appendingPathComponent("Broken-\(seed).countdown")
+        try exported.dropLast(10).write(to: damaged)
+        let root = dataURL.deletingLastPathComponent()
+        let config = root.appendingPathComponent("config.yaml")
+        let yaml = try Data(contentsOf: config)
+        let receipt = root.appendingPathComponent(".countdown-undo.json")
+        let confirm = app.buttons["Восстановить и выйти"]
+        let undoConfirm = app.buttons["Отменить восстановление и выйти"]
+        let undo = app.buttons["settings.archive.undo"]
+        let checkbox = app.checkBoxes["archive.acknowledge"]
+
+        func checkpoint(_ name: String, events: Data, safety: Data? = nil) throws {
+            XCTAssertEqual(try Data(contentsOf: dataURL), events, name)
+            XCTAssertEqual(try Data(contentsOf: recordsURL), records, name)
+            XCTAssertEqual(try Data(contentsOf: moneyURL), money, name)
+            XCTAssertEqual(try Data(contentsOf: config), yaml, name)
+            XCTAssertEqual(try Data(contentsOf: archive), exported, name)
+            try requireQuickPreviewFilesUnchanged(files)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent(".countdown-restore.json").path))
+            XCTAssertEqual(FileManager.default.fileExists(atPath: receipt.path), safety != nil, name)
+            if let safety {
+                XCTAssertEqual(try singleArchiveBackup(), safety, name)
+            } else {
+                XCTAssertFalse(FileManager.default.fileExists(atPath: archiveBackupsDirectory.path), name)
+            }
+            print("Archive monkey \(seed) checkpoint \(name)")
+        }
+
+        try checkpoint("export", events: original)
+        let edit = desktop.buttons.matching(NSPredicate(format: "label == %@", "Редактировать событие")).firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 4))
+        edit.click()
+        let title = app.textFields["editor.title"]
+        XCTAssertTrue(title.waitForExistence(timeout: 4))
+        let draft = String(repeating: String(seed), count: 6)
+        replace(title, with: draft)
+        try openArchiveFromFinder(archive)
+        try dismissMonkeyAlert(containing: "Сейчас нельзя открыть архив")
+        XCTAssertTrue(waitForValue(title, equals: draft))
+        try checkpoint("draft survived incoming open", events: original)
+        app.buttons["editor.save"].click()
+        XCTAssertTrue(waitForAbsence(title))
+        XCTAssertEqual(try persistedItems().first?["title"] as? String, draft)
+        let edited = try Data(contentsOf: dataURL)
+        XCTAssertNotEqual(edited, original)
+
+        for attempt in ["corrupt", "replace-after-review", "cancel"].shuffled(using: &random) {
+            print("Archive monkey \(seed) attempt \(attempt)")
+            switch attempt {
+            case "corrupt":
+                try openArchiveFromFinder(damaged)
+                try dismissMonkeyAlert(containing: "Не удалось завершить операцию")
+            case "replace-after-review":
+                let moving = testHome.appendingPathComponent("Changed-\(seed).countdown")
+                try exported.write(to: moving)
+                try openArchiveFromFinder(moving)
+                try requireFreshArchiveConsent(confirm)
+                toggleArchiveAcknowledgement(confirm, expectEnabled: true)
+                try exported.dropLast(1).write(to: moving, options: .atomic)
+                confirm.click()
+                try dismissMonkeyAlert(containing: "Не удалось завершить операцию")
+            default:
+                try openArchiveFromFinder(archive)
+                try disturbArchiveConfirmation(confirm, duplicate: damaged, random: &random)
+                app.typeKey(seed.isMultiple(of: 2) ? .escape : .return, modifierFlags: [])
+                XCTAssertTrue(waitForAbsence(checkbox))
+            }
+            XCTAssertFalse(checkbox.exists)
+            try checkpoint(attempt, events: edited)
+        }
+
+        // Recover via the mini-panel after the errors. Do not trust a success alert
+        // alone: compare the entire profile, then use the other surface to reverse it.
+        desktop.buttons["desktop.panel"].click()
+        let mini = app.windows["main.panel"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 4))
+        mini.buttons["settings.open"].click()
+        try revealArchiveActions()
+        try chooseArchiveForRestore(archive)
+        try requireFreshArchiveConsent(confirm)
+        try checkpoint("new preview", events: edited)
+        let safety = try confirmArchiveAndRelaunch(confirm)
+        try checkpoint("restored", events: original, safety: safety)
+        let savedReceipt = try Data(contentsOf: receipt)
+        desktop.buttons["desktop.settings"].click()
+        try revealArchiveActions(expectingUndo: true)
+        undo.doubleClick()
+        try disturbArchiveConfirmation(undoConfirm, duplicate: archive, random: &random)
+        app.typeKey(seed.isMultiple(of: 2) ? .return : .escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(checkbox))
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        try checkpoint("undo canceled", events: original, safety: safety)
+        XCTAssertEqual(try Data(contentsOf: receipt), savedReceipt)
+        undo.click()
+        try requireFreshArchiveConsent(undoConfirm)
+        let inverse = try confirmArchiveAndRelaunch(undoConfirm)
+        XCTAssertNotEqual(inverse, safety)
+        XCTAssertNotEqual(try Data(contentsOf: receipt), savedReceipt)
+        try checkpoint("undo committed", events: edited, safety: inverse)
+    }
+
+    private func exportMonkeyArchive(in desktop: XCUIElement, seed: UInt64) throws -> URL {
+        desktop.buttons["desktop.settings"].click()
+        try revealArchiveActions()
+        let create = app.buttons["settings.archive.create"]
+        create.doubleClick()
+        let field = app.textFields["saveAsNameTextField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        let dialog = app.descendants(matching: .any).matching(identifier: "save-panel").firstMatch
+        try navigateMoneySavePanel(dialog, to: testHome)
+        let burst = String(repeating: String(seed), count: 12)
+        field.click()
+        field.typeText(burst)
+        XCTAssertTrue((field.value as? String)?.contains(burst) == true)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(field))
+        XCTAssertTrue(create.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: testHome.path).allSatisfy { !$0.hasSuffix(".countdown") })
+        create.click()
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5))
+        try navigateMoneySavePanel(dialog, to: testHome)
+        dialog.buttons["OKButton"].click()
+        let reveal = app.buttons["Показать в Finder"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 10))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(reveal))
+        let saved = try FileManager.default.contentsOfDirectory(at: testHome, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "countdown" }
+        XCTAssertEqual(saved.count, 1)
+        desktop.sheets.firstMatch.buttons.matching(NSPredicate(format: "label == %@", "Закрыть настройки")).firstMatch.click()
+        XCTAssertTrue(waitForAbsence(desktop.sheets.firstMatch))
+        return try XCTUnwrap(saved.first)
+    }
+
+    private func dismissMonkeyAlert(containing text: String) throws {
+        let alert = app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 6), text)
+        XCTAssertFalse(app.checkBoxes["archive.acknowledge"].exists)
+        app.buttons["Понятно"].firstMatch.click()
+        XCTAssertTrue(waitForAbsence(alert))
+    }
+
+    private func requireFreshArchiveConsent(_ action: XCUIElement) throws {
+        XCTAssertTrue(action.waitForExistence(timeout: 6))
+        XCTAssertFalse(action.isEnabled)
+        XCTAssertEqual(app.checkBoxes.matching(identifier: "archive.acknowledge").count, 1)
+        XCTAssertEqual(checkboxValue(app.checkBoxes["archive.acknowledge"]), "0")
+    }
+
+    private func switchAwayFromArchive() throws {
+        let targets = NSRunningApplication.runningApplications(withBundleIdentifier: "local.countdownmanager.ui-test")
+        XCTAssertEqual(targets.count, 1)
+        let target = try XCTUnwrap(targets.first)
+        let finder = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first)
+        // Activation can return before a Space transition completes. No input until
+        // the requested process has stayed in front through the transition.
+        func foreground(_ application: XCUIApplication, _ process: NSRunningApplication) {
+            application.activate()
+            var since: TimeInterval?
+            let stable = NSPredicate { _, _ in
+                guard NSWorkspace.shared.frontmostApplication?.processIdentifier == process.processIdentifier,
+                      application.state == .runningForeground else {
+                    since = nil
+                    return false
+                }
+                let now = ProcessInfo.processInfo.systemUptime
+                if since == nil { since = now }
+                return now - (since ?? now) >= 0.5
+            }
+            let ready = XCTNSPredicateExpectation(predicate: stable, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 8), .completed)
+            XCTAssertEqual(NSWorkspace.shared.frontmostApplication?.processIdentifier, process.processIdentifier)
+            print("Archive monkey foreground \(process.bundleIdentifier ?? "") pid \(process.processIdentifier)")
+        }
+        foreground(XCUIApplication(bundleIdentifier: "com.apple.finder"), finder)
+        foreground(app, target)
+        XCTAssertTrue(app.checkBoxes["archive.acknowledge"].isHittable)
+    }
+
+    private func disturbArchiveConfirmation(_ action: XCUIElement, duplicate: URL,
+                                            random: inout MonkeyGenerator) throws {
+        try requireFreshArchiveConsent(action)
+        let box = app.checkBoxes["archive.acknowledge"]
+        let warning = app.staticTexts["archive.warning"]
+        // Deliberate double click on the disabled action must never close the dialog.
+        action.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).doubleClick()
+        try requireFreshArchiveConsent(action)
+        for step in ["jitter", "toggle", "keys", "switch", "second file", "double toggle"].shuffled(using: &random) {
+            print("Archive monkey input \(step)")
+            let before = checkboxValue(box)
+            switch step {
+            case "jitter":
+                for _ in 0..<3 {
+                    let offset = CGVector(dx: CGFloat.random(in: 0.05...0.95, using: &random),
+                                          dy: CGFloat.random(in: 0.2...0.8, using: &random))
+                    warning.coordinate(withNormalizedOffset: offset).click()
+                }
+            case "toggle":
+                let offset = CGVector(dx: CGFloat.random(in: 0.1...0.85, using: &random), dy: 0.5)
+                box.coordinate(withNormalizedOffset: offset).click()
+            case "keys":
+                for _ in 0..<6 {
+                    app.typeKey(.tab, modifierFlags: Bool.random(using: &random) ? [] : .shift)
+                }
+            case "switch":
+                try switchAwayFromArchive()
+            case "second file":
+                try openArchiveFromFinder(duplicate)
+            default:
+                box.doubleClick()
+            }
+            XCTAssertTrue(action.exists, step)
+            XCTAssertEqual(app.checkBoxes.matching(identifier: "archive.acknowledge").count, 1)
+            let expected = step == "toggle" ? "1" : before
+            XCTAssertEqual(checkboxValue(box), expected, step)
+            XCTAssertEqual(action.isEnabled, expected == "1", step)
+        }
+        XCTAssertTrue(action.isEnabled)
+    }
+
+    func testArchivePanelKeepsEscapeAfterClickingSettings() throws {
+        let original = try Data(contentsOf: dataURL)
+        try configureDesktopPreview()
+        app.launch()
+        let desktop = app.windows["desktop.window"]
+        XCTAssertTrue(desktop.waitForExistence(timeout: 5))
+        desktop.buttons["desktop.settings"].click()
+        try revealArchiveActions()
+        let sheet = desktop.sheets.firstMatch
+        let settings = sheet.frame
+        let origin = desktop.frame.origin
+        let restore = app.buttons["settings.archive.restore"]
+        let row = restore.frame
+        let create = app.buttons["settings.archive.create"]
+        create.click()
+        let name = app.textFields["saveAsNameTextField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        let dialog = app.descendants(matching: .any).matching(identifier: "save-panel").firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: 4))
+        let bounds = dialog.frame.insetBy(dx: -4, dy: -4)
+        let points = [CGPoint(x: row.midX, y: row.midY),
+                      CGPoint(x: settings.midX, y: settings.maxY - 10),
+                      CGPoint(x: settings.midX, y: settings.minY + 10)]
+        let point = try XCTUnwrap(points.first { settings.contains($0) && !bounds.contains($0) })
+        desktop.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: point.x - origin.x, dy: point.y - origin.y)).click()
+        XCTAssertTrue(name.exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(name))
+        XCTAssertTrue(sheet.exists)
+        XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertTrue(create.isHittable)
+        XCTAssertEqual(try Data(contentsOf: dataURL), original)
+    }
+
+    private func archiveMiniLevel(_ frame: CGRect) throws -> Int {
+        let instances = NSRunningApplication.runningApplications(withBundleIdentifier: "local.countdownmanager.ui-test")
+        XCTAssertEqual(instances.count, 1)
+        let pid = try XCTUnwrap(instances.first?.processIdentifier)
+        let windows = try XCTUnwrap(CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]])
+        let window = try XCTUnwrap(windows.first { item in
+            guard item[kCGWindowOwnerPID as String] as? Int32 == pid,
+                  let bounds = item[kCGWindowBounds as String] as? [String: Any],
+                  let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary) else { return false }
+            return abs(rect.width - frame.width) < 2 && abs(rect.height - frame.height) < 2
+        })
+        return try XCTUnwrap(window[kCGWindowLayer as String] as? Int)
+    }
+
+    func testCountdownArchiveSettingsAndRestore() throws {
+        let files = try writeQuickPreviewFixture()
+        let original = try Data(contentsOf: dataURL)
+        let originalCounts = ["events": 1, "records": 0, "tasks": 2, "links": 0,
+                              "attachments": files.count, "photos": 1, "operations": 0]
+        try configureDesktopPreview()
+        launchMiniThroughDesktop()
+        let mini = app.buttons["settings.open"]
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        mini.click()
+        let create = app.buttons["settings.archive.create"]
+        let restore = app.buttons["settings.archive.restore"]
+        let undo = app.buttons["settings.archive.undo"]
+        try revealArchiveActions()
+        let miniFrame = app.windows["main.panel"].frame
+        let originalLevel = try archiveMiniLevel(miniFrame)
+        XCTAssertGreaterThan(originalLevel, NSWindow.Level.modalPanel.rawValue)
+        create.click()
+        let name = app.textFields["saveAsNameTextField"]
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        XCTAssertLessThan(try archiveMiniLevel(miniFrame), NSWindow.Level.modalPanel.rawValue)
+        XCTAssertTrue(app.buttons["CancelButton"].firstMatch.isHittable)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(name))
+        XCTAssertEqual(try Data(contentsOf: dataURL), original)
+        XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertEqual(try archiveMiniLevel(miniFrame), originalLevel)
+        restore.click()
+        let choose = app.buttons["OKButton"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        XCTAssertLessThan(try archiveMiniLevel(miniFrame), NSWindow.Level.modalPanel.rawValue)
+        XCTAssertTrue(app.buttons["CancelButton"].firstMatch.isHittable)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(choose))
+        XCTAssertEqual(try Data(contentsOf: dataURL), original)
+        let back = app.windows["main.panel"].buttons["Назад"]
+        XCTAssertTrue(back.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        XCTAssertEqual(try archiveMiniLevel(miniFrame), originalLevel)
+        back.click()
+        app.buttons["desktop.open"].click()
+        let desktop = app.windows["desktop.window"]
+        XCTAssertTrue(desktop.waitForExistence(timeout: 5))
+        desktop.buttons["desktop.settings"].click()
+        try revealArchiveActions()
+        create.click()
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        let save = app.buttons["OKButton"].firstMatch
+        let dialog = app.descendants(matching: .any).matching(identifier: "save-panel").firstMatch
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5))
+        try navigateMoneySavePanel(dialog, to: testHome)
+        XCTAssertTrue(save.isEnabled)
+        save.click()
+        XCTAssertTrue(waitForAbsence(name))
+        let reveal = app.buttons["Показать в Finder"]
+        XCTAssertTrue(reveal.waitForExistence(timeout: 10))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(reveal))
+        let archive = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: testHome, includingPropertiesForKeys: nil)
+            .first { $0.pathExtension == "countdown" })
+        XCTAssertEqual(try Data(contentsOf: dataURL), original)
+        let exported = try Data(contentsOf: archive)
+        XCTAssertEqual(exported.prefix(4), Data([80, 75, 3, 4]))
+        app.terminate()
+
+        // Every comparison row must change sides when the user undoes the restore.
+        let attachments = dataURL.deletingLastPathComponent().appendingPathComponent("Attachments")
+        try FileManager.default.moveItem(at: attachments, to: testHome.appendingPathComponent("Original attachments"))
+        let replacement = Data(#"{"items":[]}"#.utf8)
+        try replacement.write(to: dataURL, options: .atomic)
+        let links = (1...2).map { ["id": UUID().uuidString, "name": "Link \($0)", "address": "https://example.com/\($0)"] }
+        let record: [String: Any] = ["id": UUID().uuidString, "title": "Local record", "subtasks": [], "attachments": [], "links": links]
+        let records = try JSONSerialization.data(withJSONObject: [record])
+        try records.write(to: recordsURL, options: .atomic)
+        let operations: [[String: Any]] = (1...3).map {
+            ["id": UUID().uuidString, "kind": "expense", "day": moneyDayFields(), "amount": $0 * 100, "note": "Local \($0)"]
+        }
+        let money = try JSONSerialization.data(withJSONObject: operations)
+        try money.write(to: moneyURL, options: .atomic)
+        let localCounts = ["events": 0, "records": 1, "tasks": 0, "links": 2,
+                           "attachments": 0, "photos": 0, "operations": 3]
+        let confirm = app.buttons["Восстановить и выйти"]
+
+        launchMiniThroughDesktop()
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        mini.click()
+        try revealArchiveActions()
+        try chooseArchiveForRestore(archive)
+        assertArchiveReview(confirm, current: localCounts, incoming: originalCounts)
+        toggleArchiveAcknowledgement(confirm, expectEnabled: true)
+        toggleArchiveAcknowledgement(confirm, expectEnabled: false)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(confirm))
+        XCTAssertTrue(back.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        XCTAssertEqual(try Data(contentsOf: dataURL), replacement)
+        back.click()
+        app.buttons["desktop.open"].click()
+        XCTAssertTrue(desktop.waitForExistence(timeout: 5))
+        desktop.buttons["desktop.settings"].click()
+        try revealArchiveActions()
+        try chooseArchiveForRestore(archive)
+        assertArchiveReview(confirm, current: localCounts, incoming: originalCounts)
+        attachDesktopMotionSnapshot("Restore comparison before acknowledgement")
+        toggleArchiveAcknowledgement(confirm, expectEnabled: true)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(confirm))
+        XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertFalse(undo.exists)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archiveBackupsDirectory.path))
+        XCTAssertEqual(try Data(contentsOf: dataURL), replacement)
+        XCTAssertEqual(try Data(contentsOf: recordsURL), records)
+        XCTAssertEqual(try Data(contentsOf: moneyURL), money)
+
+        try openArchiveFromFinder(archive)
+        assertArchiveReview(confirm, current: localCounts, incoming: originalCounts)
+        XCTAssertEqual(try Data(contentsOf: dataURL), replacement)
+        let safety = try confirmArchiveAndRelaunch(confirm)
+        XCTAssertEqual(try Data(contentsOf: dataURL), original)
+        XCTAssertTrue(try persistedRecords().isEmpty)
+        XCTAssertTrue(try persistedMoney().isEmpty)
+        try requireQuickPreviewFilesUnchanged(files)
+
+        let confirmUndo = app.buttons["Отменить восстановление и выйти"]
+        desktop.buttons["desktop.settings"].click()
+        try revealArchiveActions(expectingUndo: true)
+        undo.click()
+        assertArchiveReview(confirmUndo, current: originalCounts, incoming: localCounts)
+        toggleArchiveAcknowledgement(confirmUndo, expectEnabled: true)
+        attachDesktopMotionSnapshot("Undo comparison after acknowledgement")
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(confirmUndo))
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertEqual(try Data(contentsOf: dataURL), original)
+        XCTAssertEqual(try singleArchiveBackup(), safety)
+        desktop.sheets.firstMatch.buttons.matching(NSPredicate(format: "label == %@", "Закрыть настройки")).firstMatch.click()
+        XCTAssertTrue(waitForAbsence(desktop.sheets.firstMatch))
+
+        desktop.buttons["desktop.panel"].click()
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        mini.click()
+        try revealArchiveActions(expectingUndo: true)
+        clickVisibleMiniControl(undo)
+        assertArchiveReview(confirmUndo, current: originalCounts, incoming: localCounts)
+        let inverse = try confirmArchiveAndRelaunch(confirmUndo)
+        XCTAssertNotEqual(inverse, safety)
+        XCTAssertEqual(try Data(contentsOf: dataURL), replacement)
+        XCTAssertEqual(try Data(contentsOf: recordsURL), records)
+        XCTAssertEqual(try Data(contentsOf: moneyURL), money)
+        for file in files { XCTAssertFalse(FileManager.default.fileExists(atPath: file.copy.path)) }
+        XCTAssertEqual(try Data(contentsOf: archive), exported)
+
+        // Undo is itself a restore. Its one safety copy must offer the displaced profile.
+        desktop.buttons["desktop.settings"].click()
+        try revealArchiveActions(expectingUndo: true)
+        undo.click()
+        assertArchiveReview(confirmUndo, current: localCounts, incoming: originalCounts)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForAbsence(confirmUndo))
+        XCTAssertTrue(undo.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        XCTAssertEqual(try singleArchiveBackup(), inverse)
+        XCTAssertEqual(try Data(contentsOf: dataURL), replacement)
+
+        // A user can move the backup in Finder while Settings remains open.
+        let file = try XCTUnwrap(FileManager.default.contentsOfDirectory(at: archiveBackupsDirectory,
+                                                                         includingPropertiesForKeys: nil)
+            .first { $0.pathExtension == "countdown" })
+        let moved = testHome.appendingPathComponent("Moved.countdown")
+        let finder = XCUIApplication(bundleIdentifier: "com.apple.finder")
+        finder.activate()
+        try FileManager.default.moveItem(at: file, to: moved)
+        app.activate()
+        XCTAssertTrue(waitForAbsence(undo))
+        XCTAssertTrue(restore.isHittable)
+        finder.activate()
+        try FileManager.default.moveItem(at: moved, to: file)
+        app.activate()
+        XCTAssertTrue(undo.waitForExistence(timeout: 4))
+        XCTAssertEqual(try singleArchiveBackup(), inverse)
+    }
+
+    private func chooseArchiveForRestore(_ archive: URL) throws {
+        let restore = app.buttons["settings.archive.restore"]
+        XCTAssertTrue(restore.wait(for: \.isEnabled, toEqual: true, timeout: 4))
+        restore.click()
+        // The same name can also appear in Apple > Recent Items after a document-open event.
+        let picker = app.descendants(matching: .any).matching(identifier: "open-panel").firstMatch
+        XCTAssertTrue(picker.waitForExistence(timeout: 5))
+        let open = picker.buttons["OKButton"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 4))
+        let file = picker.descendants(matching: .any).matching(identifier: archive.lastPathComponent).firstMatch
+        if !file.exists {
+            try beginNativePathTyping()
+            app.typeKey(try currentLayoutShortcutKey("g"), modifierFlags: [.command, .shift])
+            let path = app.textFields["PathTextField"]
+            XCTAssertTrue(path.waitForExistence(timeout: 3))
+            path.click()
+            path.typeKey(try currentLayoutShortcutKey("a"), modifierFlags: .command)
+            path.typeKey(.delete, modifierFlags: [])
+            path.typeText(archive.deletingLastPathComponent().resolvingSymlinksInPath().path)
+            path.typeKey(.return, modifierFlags: [])
+            XCTAssertTrue(waitForAbsence(path))
+            try restorePathInputSourceIfNeeded()
+        }
+        XCTAssertTrue(file.waitForExistence(timeout: 4))
+        file.click()
+        XCTAssertTrue(open.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+        open.click()
+        XCTAssertTrue(waitForAbsence(picker))
+    }
+
+    private func openArchiveFromFinder(_ archive: URL) throws {
+        // Deliver the same file-open event as Finder, explicitly targeting the isolated test bundle.
+        let instances = NSRunningApplication.runningApplications(withBundleIdentifier: "local.countdownmanager.ui-test")
+        XCTAssertEqual(instances.count, 1)
+        let bundle = try XCTUnwrap(instances.first?.bundleURL)
+        try checkArchiveRegistration(bundle)
+        let opened = expectation(description: "Open Countdown Archive in isolated app")
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.arguments = app.launchArguments
+        configuration.environment = app.launchEnvironment
+        NSWorkspace.shared.open([archive], withApplicationAt: bundle, configuration: configuration) { target, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(target?.processIdentifier, instances.first?.processIdentifier)
+            opened.fulfill()
+        }
+        wait(for: [opened], timeout: 8)
+    }
+
+    private func assertArchiveReview(_ confirm: XCUIElement, current: [String: Int], incoming: [String: Int]) {
+        XCTAssertTrue(confirm.waitForExistence(timeout: 6))
+        XCTAssertFalse(confirm.isEnabled, "Every preview requires fresh acknowledgement")
+        let checkbox = app.checkBoxes["archive.acknowledge"]
+        XCTAssertTrue(checkbox.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertTrue([checkbox.title, checkbox.label].contains("Я понимаю, что текущие данные будут заменены"))
+        XCTAssertEqual(checkboxValue(checkbox), "0")
+        let warning = app.staticTexts["archive.warning"]
+        XCTAssertEqual(warning.value as? String, "Все текущие данные будут заменены данными из копии. Списки не объединятся.")
+        for (column, counts) in [("current", current), ("incoming", incoming)] {
+            for (row, count) in counts {
+                let id = "archive.\(column).\(row)"
+                XCTAssertEqual(app.staticTexts[id].value as? String, String(count), id)
+            }
+        }
+    }
+
+    private func toggleArchiveAcknowledgement(_ confirm: XCUIElement, expectEnabled: Bool) {
+        let checkbox = app.checkBoxes["archive.acknowledge"]
+        checkbox.click()
+        XCTAssertTrue(confirm.wait(for: \.isEnabled, toEqual: expectEnabled, timeout: 3))
+        XCTAssertEqual(checkboxValue(checkbox), expectEnabled ? "1" : "0")
+    }
+
+    private func confirmArchiveAndRelaunch(_ confirm: XCUIElement) throws -> Data {
+        toggleArchiveAcknowledgement(confirm, expectEnabled: true)
+        confirm.click()
+        XCTAssertTrue(app.buttons["Показать в Finder"].waitForExistence(timeout: 10))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 7))
+        let safety = try singleArchiveBackup()
+        app.launch()
+        XCTAssertTrue(app.windows["desktop.window"].waitForExistence(timeout: 5))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dataURL.deletingLastPathComponent()
+            .appendingPathComponent(".countdown-restore.json").path))
+        XCTAssertEqual(try singleArchiveBackup(), safety)
+        return safety
+    }
+
+    private var archiveBackupsDirectory: URL {
+        dataURL.deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("CountdownManager Backups")
+    }
+
+    private func singleArchiveBackup() throws -> Data {
+        let recovery = try FileManager.default.contentsOfDirectory(at: archiveBackupsDirectory, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "countdown" }
+        XCTAssertEqual(recovery.count, 1)
+        return try Data(contentsOf: XCTUnwrap(recovery.first))
+    }
+
+    private func checkArchiveRegistration(_ appURL: URL) throws {
+        let bundle = try XCTUnwrap(Bundle(url: appURL))
+        let info = try XCTUnwrap(bundle.infoDictionary)
+        let exported = try XCTUnwrap(info["UTExportedTypeDeclarations"] as? [[String: Any]])
+        let identifier = "local.countdownmanager.archive"
+        let type = try XCTUnwrap(exported.first { $0["UTTypeIdentifier"] as? String == identifier })
+        let tags = try XCTUnwrap(type["UTTypeTagSpecification"] as? [String: [String]])
+        XCTAssertEqual(tags["public.filename-extension"], ["countdown"])
+        XCTAssertEqual(type["UTTypeConformsTo"] as? [String], ["public.zip-archive"])
+        let handlers = try XCTUnwrap(info["CFBundleDocumentTypes"] as? [[String: Any]])
+        let handler = try XCTUnwrap(handlers.first { ($0["LSItemContentTypes"] as? [String])?.contains(identifier) == true })
+        XCTAssertEqual(handler["CFBundleTypeRole"] as? String, "Viewer")
+        XCTAssertEqual(handler["LSHandlerRank"] as? String, "Owner")
+        let icon = try XCTUnwrap(handler["CFBundleTypeIconFile"] as? String)
+        XCTAssertEqual(type["UTTypeIconFile"] as? String, icon)
+        XCTAssertEqual(icon, "CountdownArchive.icns")
+        let resource = try XCTUnwrap(bundle.resourceURL).appendingPathComponent(icon)
+        XCTAssertNotNil(NSImage(contentsOf: resource))
+    }
+
+    private func revealArchiveActions(expectingUndo: Bool = false) throws {
+        let entry = app.buttons["settings.archive.restore"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 4))
+        let undo = app.buttons["settings.archive.undo"]
+        if expectingUndo { XCTAssertTrue(undo.waitForExistence(timeout: 4)) }
+        let scroll = app.scrollViews.containing(.button, identifier: "settings.archive.restore").firstMatch
+        XCTAssertTrue(scroll.waitForExistence(timeout: 3))
+        scroll.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: 0, deltaY: -700)
+        XCTAssertTrue(entry.wait(for: \.isHittable, toEqual: true, timeout: 3))
+        XCTAssertTrue(app.buttons["settings.archive.create"].isHittable)
+        if expectingUndo {
+            XCTAssertTrue(undo.wait(for: \.isHittable, toEqual: true, timeout: 3))
+            XCTAssertTrue([undo.title, undo.label].contains("Отменить последнее восстановление"))
+        } else {
+            XCTAssertFalse(undo.exists)
+        }
     }
 
     func testSettingsDiagnosticArchiveCancelAndSave() throws {

@@ -122,7 +122,7 @@ private func testAutomaticTitleResetRepairsInvalidTitle() throws {
         var draft = EventEditorDraft(item: existing)
         draft.setTitle("")
         if invalidNote {
-            draft.note = String(repeating: "я", count: 151)
+            draft.note = String(repeating: "я", count: 301)
         } else {
             draft.addSubtask()
         }

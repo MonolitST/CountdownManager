@@ -23,7 +23,7 @@ A bad known section uses its default while valid sibling sections still apply. S
 the affected section, parameter or file location.
 
 The default is 20 subtasks, 20 attachments and 20 links per event or record. Character limits
-are 150 for subtask text, 150 for an event note, 500 for a record description and 80 for a Money
+are 150 for subtask text, 300 for an event note, 500 for a record description and 80 for a Money
 label. They count user-perceived characters. A lower quota never prevents loading saved data.
 An already saved text can be kept or edited within its existing length allowance. After a shorter
 save the allowance follows that shorter text. An over-limit collection can retain, reorder and
@@ -112,7 +112,7 @@ The single timer is shown as a compact strip above the event interface. Event cr
 The editor uses a compact 21-point Georgia heading and a scrolling form. Title, note and subtask text fields
 use one native bezel and the native focus ring, without a second custom border. The native note field is
 always visible, labelled `Заметка · необязательно`, with the `Пара слов о событии` placeholder and
-a live character count starting at `0/150`, below the field at the right. The native multiline
+a live character count starting at `0/300`, below the field at the right. The native multiline
 field reserves three lines, grows to six, then scrolls vertically. Hiding and reopening the panel preserves the note text
 along with the other draft fields. Title and date remain directly
 available, and today's expiry warning retains its exact meaning in a quiet ochre treatment.
@@ -161,7 +161,7 @@ form one visually separate block on a subtle surface, with space between events.
 
 Opening the internal editor or settings must not reset the list underneath it. The inactive list must not receive input or remain exposed as interactive content to accessibility. Use simple native state-change animation for primary selection and subtask completion; avoid custom panel motion and forced focus transitions, and respect system accessibility and Reduce Motion settings.
 
-New notes default to at most 150 Swift String graphemes, including emoji and newlines. Typing,
+New notes default to at most 300 Swift String graphemes, including emoji and newlines. Typing,
 paste, replacement and committed IME input remain whole in the draft even above this limit;
 there is no rejection or prefix clipping. The counter shows the actual count and configured limit in red when the
 current saved-note allowance is exceeded, and Save is disabled until the draft is shortened.
@@ -544,13 +544,16 @@ button, a small settings gear immediately before `Выйти`, and `Выйти`.
 visible symbol and a 22-point activation area. The header retains its existing calendar and `+`
 creation controls.
 
-Settings arranges existing controls into three groups:
+Settings arranges controls into four groups:
 
 1. `Приложение`: language, appearance, launch at login, automatic update checks, and `Не давать Mac и экрану засыпать`,
    with the existing saved-intent explanation and recovery actions;
 2. `Погода`: `Показывать погоду в днях` and the existing location choice;
 3. `Обслуживание`: `Проверить обновления…`, replaced by `Обновление готово · установить…`
-   while installation is deferred, and `Сохранить диагностику…`.
+   while installation is deferred, and `Сохранить диагностику…`;
+4. `Резервное копирование` offers `Создать резервную копию…`, `Восстановить из копии…`
+   and, when a verified snapshot is available, `Отменить последнее восстановление`.
+Both Settings surfaces use the same native file panels, summaries and confirmation as described below.
 
 The weather section adds `Показывать погоду в днях` and a location choice. The location choice is
 unavailable while weather is off. Provider, licence, privacy, loading and error explanations are
@@ -1414,6 +1417,38 @@ Launch at login is disabled by default.
 The user may enable or disable it from settings. If macOS requires approval, settings provides
 the existing route to Login Items in System Settings rather than claiming launch at login is
 already authorized.
+
+## Countdown Archive
+
+Create Backup in Settings saves one local, unencrypted `.countdown` file. The native Save
+dialog summarizes the counts and uncompressed size. Use a trusted location. A complete
+backup covers saved events and records, favorite, retention, order, subtasks, links, all
+referenced file copies, transactions, balance checkpoint, config.yaml, chosen language,
+appearance, weather switch and city, keep-awake choice and expanded checklist preferences.
+The active timer, login registration, updater settings, permissions, cached forecasts, logs
+and unsaved input belong to the current Mac. No account or server is required.
+Both the regular data and any nonempty macOS resource fork of an attachment are
+preserved, including files with an empty main stream. The size includes both streams.
+Finder tags, permissions and other extended attributes are not portable content.
+
+Restore from Backup or open a single file in Finder. Validate before showing the creation
+date, source version, size and a comparison of current and incoming events, records, tasks,
+links, attachments, photos and transactions. The warning explains replacement without merging.
+Integrity checks detect damage, not authorship. Restore only from trusted sources.
+Each confirmation starts unchecked. The destructive action requires explicit acknowledgement
+and a separate activation. Cancel, Escape and Return leave both the profile and undo state unchanged.
+The app quits after replacement. A verified safety archive in
+`~/Library/Application Support/CountdownManager Backups/` must succeed before the exchange.
+
+Both Settings surfaces offer Undo Last Restore only when the preceding automatic copy can
+be verified for this profile. This opens the same comparison and consent flow directly.
+Undo restores the whole preceding profile, replacing changes made since the last restore.
+Each successful replacement, including undo, retains one automatic step back. Untracked
+archives, manual exports and changed copies are outside this rotation. A separate action
+can show the saved file in Finder. The next launch applies restored
+settings and normal expiry rules. The preview warns about expired events that will be removed.
+No archive can override OS permissions. An unavailable source, missing file, insufficient
+space or an incompatible archive must not silently produce an incomplete copy.
 
 ## Persistence
 

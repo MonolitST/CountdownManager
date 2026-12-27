@@ -265,7 +265,7 @@ private func testEventCopySourceAndDateRevalidation(in directory: URL) async thr
 
 @MainActor
 private func testEventCopyLegacyContent(in directory: URL) async throws {
-    let note = " \n" + String(repeating: "👨‍👩‍👧‍👦", count: 180) + "\n "
+    let note = " \n" + String(repeating: "👨‍👩‍👧‍👦", count: 380) + "\n "
     let fixture = try await EventCopyFixture(directory: directory, fileCount: EventAttachment.maximumCount + 2, note: note)
     defer { fixture.close() }
     let draftID = UUID()
@@ -292,12 +292,12 @@ private func testEventCopyLegacyContent(in directory: URL) async throws {
     let restored = try await CountdownRepository(fileURL: fixture.fileURL).load()
     precondition(restored == fixture.store.data && restored.items.last?.note == note)
     var shortened = copy
-    shortened.note = String(repeating: "я", count: 151)
+    shortened.note = String(repeating: "я", count: 301)
     let shortenedSaved = await fixture.store.save(shortened, primary: false, requireExisting: true)
     precondition(shortenedSaved)
-    shortened.note = String(repeating: "я", count: 152)
+    shortened.note = String(repeating: "я", count: 302)
     let expandedAgain = await fixture.store.save(shortened, primary: false, requireExisting: true)
-    precondition(!expandedAgain && fixture.store.data.items.last?.note?.count == 151,
+    precondition(!expandedAgain && fixture.store.data.items.last?.note?.count == 301,
                  "A copied legacy note's allowance must shrink after a successful shorter Save")
 }
 

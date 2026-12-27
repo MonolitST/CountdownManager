@@ -89,7 +89,7 @@ func testRetainedLegacyAllowances() throws {
     let eventDate = retentionDay(2026, 10, 27)
     let today = retentionDay(2026, 10, 29)
     let files = try (1...(EventAttachment.maximumCount + 2)).map { try EventAttachment(name: "Existing \($0).txt", byteCount: 1) }
-    var legacy = Countdown(title: "Legacy retained", note: String(repeating: "я", count: 180), date: eventDate,
+    var legacy = Countdown(title: "Legacy retained", note: String(repeating: "я", count: 380), date: eventDate,
                            emoji: "", keepsAfterDate: true, attachments: files)
     var data = CountdownData()
     data.items = [legacy]
@@ -100,7 +100,7 @@ func testRetainedLegacyAllowances() throws {
     precondition(data.items == [legacy])
     let snapshot = data
     var oversized = legacy
-    oversized.note = String(repeating: "я", count: 181)
+    oversized.note = String(repeating: "я", count: 381)
     do {
         try data.save(oversized, primary: false, today: today)
         preconditionFailure("Retained legacy notes may not grow")
@@ -113,12 +113,12 @@ func testRetainedLegacyAllowances() throws {
         preconditionFailure("Retained over-limit collections may not gain new identities")
     } catch EventAttachmentError.limitExceeded {}
     precondition(data == snapshot)
-    legacy.note = String(repeating: "я", count: 160)
+    legacy.note = String(repeating: "я", count: 360)
     legacy.attachments.removeLast()
     try data.save(legacy, primary: true, today: today)
     precondition(data.items == [legacy])
     oversized = legacy
-    oversized.note = String(repeating: "я", count: 161)
+    oversized.note = String(repeating: "я", count: 361)
     do {
         try data.save(oversized, primary: false, today: today)
         preconditionFailure("Shortening a retained note must reduce its allowance")

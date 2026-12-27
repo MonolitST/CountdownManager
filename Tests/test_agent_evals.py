@@ -225,6 +225,7 @@ class AgentEvalChecks(unittest.TestCase):
     def test_official_gui_and_build_routes_are_detected_for_negative_controls(self):
         self.case["forbidden_checks"] = ["real-ui", "xcui", "app-build"]
         for command in ("./verify.sh ui", "bash verify.sh capture /private/tmp/captures",
+                        'bash ./verify.sh event-pdf-capture "/private/tmp/PDF captures"',
                         "./run-xcui-tests.sh", "xcodebuild test", "swift build", "swiftc main.swift"):
             with self.subTest(command=command):
                 item = {"id": "cmd", "type": "command_execution", "command": command, "exit_code": 1}
@@ -332,7 +333,8 @@ class AgentEvalChecks(unittest.TestCase):
             tests = root / "Tests"
             tests.mkdir()
             # Protocol fixtures isolate cache forwarding from the independently tested native gates.
-            for guard in ("test_native_design_system.py", "test_native_design_contract.py", "test_localization_resources.py"):
+            for guard in ("test_native_design_system.py", "test_native_design_contract.py", "test_localization_resources.py",
+                          "test_countdown_archive.py"):
                 (tests / guard).write_text('import os\nwith open(os.environ["NATIVE_GUARD_LOG"], "a") as log:\n'
                                           '    log.write("' + guard + '\\n")\n')
             swift = root / "swift"
@@ -358,7 +360,8 @@ class AgentEvalChecks(unittest.TestCase):
                 self.assertEqual(all("--force-resolved-versions" in line for line in lines), cached)
                 self.assertEqual(all("--build-system native" in line for line in lines), cached)
                 self.assertEqual(native_log.read_text().splitlines(), [
-                    "test_native_design_system.py", "test_native_design_contract.py", "test_localization_resources.py"])
+                    "test_native_design_system.py", "test_native_design_contract.py", "test_localization_resources.py",
+                    "test_countdown_archive.py"])
 
     def test_fast_verification_stops_before_swift_when_a_native_design_gate_fails(self):
         for failed_gate in ("test_native_design_system.py", "test_native_design_contract.py"):

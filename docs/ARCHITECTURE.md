@@ -546,6 +546,45 @@ Forecast values and location coordinates also remain outside `CountdownData`. We
 active eligible event dates; event validation, CRUD, normalization and repository saves do not
 perform network or location work.
 
+## Portable archives
+
+`ArchiveCoordinator` owns the Settings and Finder workflows on the main actor. The editor
+reservation, Store and MoneyStore bar competing writes, normalization and relaunch until
+the task finishes. `ArchiveProfileLease` protects each profile across directory exchange.
+`CountdownArchive` runs I/O on an actor. `ArchiveSnapshot` validates the original stored
+JSON and maps attachments by owner collection and UUID. `ArchiveContainer` streams ZIP
+members using ZIPFoundation 0.9.21 and computes SHA-256 using CryptoKit.
+
+Format 1 has manifest.json, checksums.json, data/{events,records,money,money-balance}.json
+(balance optional), settings/{preferences.json,config.yaml} and raw files keyed by
+attachments/{events,records}/UUID. An optional resources/{events,records}/UUID holds
+the corresponding nonempty macOS resource fork. It has a separate checksum, contributes
+to the byte total and shares the attachment's identity. Names live in the original metadata. The ZIP comment
+contains the hex SHA-256 of all bytes preceding it. Only stored file entries are accepted.
+Metadata is bounded to 64 MiB per document, 256 KiB for YAML, 16 MiB for the checksum
+index and 100,000 members overall. The importer derives output paths from validated
+metadata, recreates ownership markers and rejects unexpected members.
+
+A verified temporary export is renamed beside its destination. Restore rechecks the
+confirmed content, prepares a sibling directory, writes a verified safety archive, and
+exchanges the directories with RENAME_SWAP. Both profiles are checked again before the
+old tree can be discarded. Failed verification exchanges them back. If rollback itself
+fails the displaced directory and safety archive are retained. After a successful rollback,
+the newly published directory may contain concurrent writes. It is retained separately
+and the error dialog offers to show it in Finder. A typed settings receipt in the new directory
+is consumed idempotently before normal configuration and store loading on the next launch.
+Login registration, running timers, update preferences and diagnostics are never unpacked.
+
+Undo Last Restore follows the Memento pattern. The verified archive is the snapshot.
+The local `.countdown-undo.json` receipt moves with the profile in the same exchange.
+It identifies one automatic file under the sibling backups directory by UUID, inode and
+digest. Neither local receipt is exported. Settings checks availability off the main
+actor. The coordinator rechecks the candidate on selection and the archive service checks
+ownership and integrity again during the exchange. Undo uses the normal replacement
+transaction, making the displaced state the next snapshot. Only a previously tracked,
+unchanged file is eligible for cleanup. Failed rollback or abrupt process termination
+can leave an untracked file on disk. Discovery never guesses from a timestamp or filename.
+
 ## Persistence boundary
 
 File: `Sources/CountdownCore/CountdownRepository.swift`
@@ -1140,8 +1179,9 @@ view without storing or reconstructing a second browsing state.
 
 The list's one-row footer contains the storage label, a 14-point gear before Quit and Quit.
 Settings groups existing owners into `Приложение` (login, Sparkle automatic checks, keep awake),
-`Погода` (enablement/location) and `Обслуживание` (manual update and diagnostic export).
-The export action obtains an on-demand context closure passed from `CountdownManagerRootView`
+`Погода` (enablement/location), `Обслуживание` (manual update and diagnostic export) and
+`Резервное копирование` (Countdown Archive creation, verified restore and one-step undo).
+The diagnostic export action obtains an on-demand context closure passed from `CountdownManagerRootView`
 through `ManagerView`, rather than adding timer observation to the list or taking snapshots during
 rendering. A deferred update replaces the manual-check
 action with the existing explicit install entry point. Login approval and operation errors remain
@@ -1188,14 +1228,14 @@ or a second event-editor session.
 The editor uses a 21-point Georgia heading in a 49-point header. Its scrolling form keeps the
 existing retained draft; Delete, Cancel and Save share the 58-point fixed footer, with deletion
 confirmation presented inline above it. The native note field remains visible for empty and filled
-notes, with `Заметка · необязательно`, `Пара слов о событии` and a live `0/150` character count below the field.
+notes, with `Заметка · необязательно`, `Пара слов о событии` and a live `0/300` character count below the field.
 There is no note disclosure state; its text stays in the existing retained draft. `NoteEditor.swift`
 is a narrow NSViewRepresentable boundary around an NSTextView and native bezel NSScrollView. It
 reserves 3 native lines, grows to 6 and then scrolls. AppKit owns selection/undo and marked text;
 committed input stays whole in the draft, including above the save allowance. The bridge only requests focus
 on a distinct explicit note-focus request after releasing the SwiftUI field focus, and does not rewrite matching or marked native storage.
-`CountdownNote` in CountdownCore supplies the shared raw-grapheme allowance: 150 for a new note,
-or max(150, current saved active event note count) for an existing identity. `CountdownData.save`
+`CountdownNote` in CountdownCore supplies the shared raw-grapheme allowance: 300 for a new note,
+or max(300, current saved active event note count) for an existing identity. `CountdownData.save`
 looks up that current record; `editorCanSave` and the counter color use the same rule. No schema
 field, migration, legacy cap copy or second note owner is added. Unchanged saved notes are preserved
 exactly; changed/new notes keep existing outer trimming. No edits persist before Save.

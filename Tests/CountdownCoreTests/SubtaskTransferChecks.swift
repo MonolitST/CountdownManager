@@ -8,7 +8,7 @@ func testSubtaskTransferPreservesContentAndIdentity() throws {
                  try Subtask(text: "Completed", isCompleted: true)]
     let file = try EventAttachment(name: "route.pdf", byteCount: 12)
     let link = EventLink(name: "Route", address: "https://example.com/route")
-    let source = Countdown(title: "Source", note: String(repeating: "я", count: 180), date: today,
+    let source = Countdown(title: "Source", note: String(repeating: "я", count: 380), date: today,
                            emoji: "🏍️", subtasks: tasks, keepsAfterDate: true,
                            attachments: [file], links: [link])
     let targetTask = try Subtask(text: "Keep target task", isCompleted: true)

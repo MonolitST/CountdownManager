@@ -1,6 +1,6 @@
 import Foundation
 
-public struct UndatedRecord: Identifiable, Codable, Equatable {
+public struct UndatedRecord: Identifiable, Codable, Equatable, Sendable {
     package static let maximumNoteLength = ContentLimits.standard.recordDescriptionCharacters
 
     public let id: UUID

@@ -36,11 +36,12 @@ package final class EventEditorSession: ObservableObject {
         }
     }
 
+    var archiveInProgress = false
     package var hasActiveEditor: Bool { surface != nil || subtaskTransfer != nil }
     package var desktopIsPresented: Bool { surface == .desktop }
 
     package func beginPanelEditor() -> Bool {
-        guard !hasActiveEditor else { return false }
+        guard !hasActiveEditor, !archiveInProgress else { return false }
         surface = .panel
         return true
     }
@@ -51,7 +52,7 @@ package final class EventEditorSession: ObservableObject {
     }
 
     package func beginDesktopEditor() -> Bool {
-        guard !hasActiveEditor else { return false }
+        guard !hasActiveEditor, !archiveInProgress else { return false }
         surface = .desktop
         return true
     }
@@ -62,7 +63,7 @@ package final class EventEditorSession: ObservableObject {
     }
 
     package func beginSubtaskTransfer(eventID: UUID, subtaskID: UUID, surface: Surface, date: Day) -> Bool {
-        guard !hasActiveEditor else { return false }
+        guard !hasActiveEditor, !archiveInProgress else { return false }
         subtaskTransfer = SubtaskTransferDraft(eventID: eventID, subtaskID: subtaskID,
                                              surface: surface, date: date)
         return true

@@ -282,7 +282,7 @@ package struct MoneyJournal: Sendable {
     }
 }
 
-private struct MoneyBalanceCheckpoint: Codable {
+struct MoneyBalanceCheckpoint: Codable {
     let amount: Int64
     let day: Day
     let reconciledOperationIDs: [UUID]

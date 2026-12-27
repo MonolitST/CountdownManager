@@ -152,6 +152,82 @@ requires an unambiguous exit (standalone or in the final AND-only chain); comple
 should run it separately so skipped or masked checks cannot be credited.
 Verbose lint may instead provide its real final zero-violation `Done linting!` summary.
 
+## Countdown Archive
+
+`./verify.sh fast` exercises archive roundtrip on real isolated repositories, binary
+attachment and balance preservation, invalid input rejection, profile locking, recovery
+and rollback after a late edit or failed readback. Include both zero-length and nonempty
+data forks with nonempty resource forks in the original archive and the safety archive.
+The fast gate also runs `python3 -B Tests/test_countdown_archive.py`. For interoperation,
+use [the offline reader](COUNTDOWN-ARCHIVE.md) against the exact Mac export and safety
+copy on Linux. Compare the returned manifest, the two sets of bytes for each attachment,
+the journal and the balance checkpoint against the original fixture. Check that truncation,
+corruption and the configured input size limit each produce a nonzero exit.
+UIChecks covers portable settings,
+idempotent next-launch application, active-work guards and configuration changes.
+Run `testCountdownArchiveSettingsAndRestore` in the isolated Xcode bundle for actual
+panels, registration, keyboard cancellation, replacement and reopening.
+Run `testArchivePanelKeepsEscapeAfterClickingSettings` to click the underlying Settings
+sheet while Save is open, cancel with Escape and check both actions become usable.
+On a packaged preview repeat the click with Save and Open and check the native panel
+stays in front of Settings. For cold launch,
+use the Xcode test app from build-for-testing with its dedicated
+`local.countdownmanager.ui-test` identifier. Run
+`swift run --disable-sandbox UIChecks --check-archive-cold-open "/absolute/path/to/Countdown Manager.app"`
+from the checkout in a logged-in session with Accessibility access and no other instance of
+that test bundle. This separate check supplies a fresh, marked home via LaunchServices,
+waits for startup expiry, sends Return to the focused confirmation and verifies that the
+profile remains unchanged. The sandboxed XCUITest runner cannot forward startup arguments
+for this cold route. CoreChecks also interrupts a child process immediately before and
+after the directory exchange to verify that a complete profile survives in both cases.
+
+On a marked packaged preview inspect both Settings
+surfaces, export, open from Finder, cancel, replace a different profile and relaunch.
+Check Finder discovery from an unpacked application outside the system temporary
+directory. Record the preferred application URL and the exact bundle path before
+opening a document. Never override the user's preferred handler. To double-click
+an isolated document, first launch the dedicated UI-test bundle with a marked preview
+home, verify that Finder selects this exact bundle, then confirm that the same PID
+displays the expected preview. Remove only the test registration and temporary package.
+Check the earlier profile through the safety archive. Verify that both Restore and Undo
+show the current and incoming counts, a destructive warning and an unchecked checkbox.
+Unchecking it must disable the action again. Escape and Return must leave the profile
+and the undo target unchanged. After confirmed replacement and relaunch, use Undo Last
+Restore from the other Settings surface without picking a file. Compare the original
+data and attachments, confirm one managed snapshot and check the reverse comparison.
+CoreChecks also exercises invalid, replaced and missing snapshots, stale confirmation,
+unrelated manual exports, rollback and interruption on either side of the exchange.
+An external write into the newly live profile immediately after exchange must survive
+in the retained directory on rollback. The previous undo target must still be usable.
+Do not use a user's working
+profile or open an isolated test bundle without its test-home markers and launch flags.
+
+### Archive monkey tests
+
+Run these two external macOS tests sequentially on a free desktop. Close any other
+instance using the UI-test identifier first. The runner creates a fresh isolated home
+per seed and uses the keyboard, mouse and foreground application while running.
+
+```sh
+./run-xcui-tests.sh \
+  -only-testing:CountdownManagerXCUITests/CountdownManagerXCUITests/testArchiveMonkeySeed713 \
+  -only-testing:CountdownManagerXCUITests/CountdownManagerXCUITests/testArchiveMonkeySeed924
+```
+
+Each seed starts with a native export and a real unsaved edit. An incoming open request
+must leave the draft intact. The test shuffles invalid input, cancellation and changes
+to the selected file after review. It sends double clicks, clicks at varied positions
+inside the dialog, Tab and Shift-Tab sequences, a switch to Finder and back, and a
+second file-open request during confirmation. Only the isolated application receives
+the document events. The file change after review is injected by the test.
+
+After each attempted replacement, compare the events, records, money, YAML, attachment
+copies, source files and exported archive with the expected bytes. Cancel must keep the
+previous safety copy and its receipt. A valid restore from the mini-panel followed by
+undo in desktop Settings must recover the saved edit after restart. Use the printed
+seed, phase and input order in the Xcode log for reproduction. This covers randomized
+orders of bounded interactions. It does not prove every possible input sequence.
+
 ## Local configuration
 
 `Resources/config.yaml` is a runtime dependency. `fast` reads the actual template, exercises first
@@ -730,8 +806,8 @@ source appearances separately. Global settings and production data must not be c
 ## Compact cards and notes
 
 Run full lint and `./verify.sh fast`, then `./verify.sh compact-capture <marked-output-directory>`.
-This focused isolated runtime seeds genuine 151/280 legacy JSON before load; it does not use
-production notes. Core/UI checks cover 150/151, Unicode graphemes/newlines, other-field/subtask/primary
+This focused isolated runtime seeds genuine 301/380 legacy JSON before load; it does not use
+production notes. Core/UI checks cover 300/301, Unicode graphemes/newlines, other-field/subtask/primary
 saves, unchanged legacy notes, successive shorter Saves, and expired/deleted identities. Native
 checks exercise NSTextView insert/selection replacement, a local pasteboard, undo, provisional and over-limit
 IME commit, focus into title/subtask and back, and actual native scroll geometry for empty/7+ lines.
@@ -744,7 +820,7 @@ cards across Light/Dark and weather ON/OFF, with twelve `relative-day-*` PNGs. S
 labels must follow the exact date on the metadata baseline. UI checks cover Russian day forms,
 a saved event crossing civil midnights/year boundaries and leap-day Tomorrow. The menu-bar formatter independently uses Today/Tomorrow, then numeric day forms; the underlying Core countdown formatter is unchanged. These text/layout checks do not require repeating external note entry.
 The focused XCUITests `testNewNoteOverflowAndNativeFocus` and its Cyrillic variant target actual
-keyboard 149→150→151 retained input, Save disabling/re-enabling, title/note handoff and Undo in a NEW note. The 1.20.5 contract supersedes the prior input-rejection expectations. In the 2026-10-23
+keyboard 299→300→301 retained input, Save disabling/re-enabling, title/note handoff and Undo in a NEW note. The 1.20.5 contract supersedes the prior input-rejection expectations. In the 2026-10-23
 campaign the Cyrillic route passed under the current Russian input source, but the Latin route
 sent a close-command path during XCTest text synthesis and was not accepted in that run. See the
 [campaign report](qa/desktop-regression-2026-10-23.md). The focused 2026-10-24 preflight on
@@ -756,7 +832,7 @@ VoiceOver announcements, or external keyboard routing; record those separately w
 The 2026-10-20 host returned `hasMarkedText=false` and a zero-length markedRange at UTF16-end
 after accepted IME commit, both in NoteTextView and in an unmodified NSTextView baseline. This
 differs from Apple's documented NSNotFound sentinel. Acceptance requires exact native/draft/expected
-text equality, 150 graphemes, the correct caret, no active marked text, and the same empty range as
+text equality, 300 graphemes, the correct caret, no active marked text, and the same empty range as
 the native baseline; it does not rewrite product composition state to satisfy a sentinel assumption.
 Role-specific geometry markers avoid stale shared-calendar frames after featured/secondary changes.
 
@@ -1813,7 +1889,7 @@ the changed SwiftUI surface. Check the following observable contracts:
 
 - one retained 390 × 600 panel with the timer above both list and settings;
 - one-row storage/gear/Quit footer, a 14-point gear before Quit, and unchanged calendar/`+` header controls;
-- three compact settings groups: `Приложение`, `Погода`, `Обслуживание`, with native checkbox/menu
+- four compact settings groups including `Приложение`, `Погода`, `Обслуживание`, `Резервное копирование`, with native checkbox/menu
   controls, the existing manual-update action and `Сохранить диагностику…`, without navigation arrows;
 - Back returns to the same list scroll position; hide/show retains settings navigation;
 - settings entry cannot replace an open editor or lose a draft, and hidden screens reject input
@@ -1857,7 +1933,7 @@ Check the compact featured and secondary title/calendar bounds, separate star/ed
 Russian event count, full-width checklist disclosure with left chevron/right progress, empty-state
 create action, native fields and the unchanged retained list/scroll hierarchy. Verify that an empty
 note is immediately editable through `editor.note`, with the ordinary placeholder and live
-`editor.note.count` starting at `0/150`. Empty and filled notes survive panel hide/show; Cancel
+`editor.note.count` starting at `0/300`. Empty and filled notes survive panel hide/show; Cancel
 does not restore the discarded text in a new draft, and clearing with Save persists an empty note
 that remains visible on reopening. Keep the outlined
 icon field distinct from the checkbox group with its 13-point separation, and exercise the existing

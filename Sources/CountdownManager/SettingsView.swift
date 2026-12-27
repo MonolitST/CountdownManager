@@ -79,6 +79,8 @@ struct SettingsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var accessibilitySettings: AuroraAccessibilitySettings
     @EnvironmentObject private var appPreferences: ApplicationPreferences
+    @State private var canUndoRestore = false
+    @State private var archiveCheck = UUID()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -151,6 +153,37 @@ struct SettingsView: View {
                         .accessibilityIdentifier("settings.whats-new")
                         .uiSmokeControl(id: "settings.whats-new", action: showWhatsNew)
                     }
+                    separator
+                    settingsGroup(AppText.string("archive.title")) {
+                        Button { store.archiveCoordinator?.start(.export) } label: {
+                            actionLabel(AppText.string("archive.create"), symbol: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("settings.archive.create")
+                        Button { store.archiveCoordinator?.start(.chooseArchive) } label: {
+                            actionLabel(AppText.string("archive.restore"), symbol: "square.and.arrow.down")
+                        }
+                        .accessibilityIdentifier("settings.archive.restore")
+                        if canUndoRestore {
+                            Button { store.archiveCoordinator?.start(.undo) } label: {
+                                actionLabel(AppText.string("archive.undo"), symbol: "arrow.uturn.backward")
+                            }
+                            .accessibilityIdentifier("settings.archive.undo")
+                        }
+                        if store.isArchiving {
+                            ProgressView(AppText.string("archive.progress")).controlSize(.small)
+                        } else {
+                            hint(AppText.string("archive.hint"))
+                        }
+                    }
+                    .disabled(store.archiveCoordinator == nil || store.isExportingDiagnostics || store.isExportingEventPDF)
+                    .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                        archiveCheck = UUID()
+                    }
+                    .task(id: store.isArchiving ? nil : archiveCheck) {
+                        guard !store.isArchiving else { return }
+                        let available = await store.archiveCoordinator?.canUndoRestore() == true
+                        if !Task.isCancelled { canUndoRestore = available }
+                    }
                     if let version = applicationVersionLabel() {
                         Text(version)
                             .font(.system(size: 11))
@@ -171,6 +204,7 @@ struct SettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(AuroraPanelCanvas())
+        .disabled(store.isArchiving)
         .accessibilityIdentifier("settings.screen")
         .uiSmokeControl(id: "settings.screen")
     }

@@ -6,6 +6,15 @@ import CountdownManagerUI
 @main
 enum UIChecks {
     static func main() async throws {
+        if CommandLine.arguments.count == 3 && CommandLine.arguments[1] == "--check-archive-cold-open" {
+            do {
+                try await checkArchiveColdOpen(URL(fileURLWithPath: CommandLine.arguments[2]))
+            } catch {
+                print("FAIL cold open: \(error)")
+                exit(1)
+            }
+            return
+        }
         try await testLocalizedStoreFailures()
         if CommandLine.arguments.contains("--check-english-localization") {
             try testEnglishLocalization()
@@ -18,6 +27,7 @@ enum UIChecks {
         defer { try? FileManager.default.removeItem(at: directory) }
 
         try testApplicationConfiguration(in: directory.appendingPathComponent("configuration"))
+        try await testArchiveWorkflow(in: directory.appendingPathComponent("archive"))
         try testOnboardingProfiles(in: directory.appendingPathComponent("onboarding"))
         testOnboardingActionsAndHints()
         testOnboardingHelpPaddingPoint()
@@ -149,7 +159,7 @@ enum UIChecks {
         // Creation and editing both accept Today, while past dates remain invalid.
         precondition(editorCanSave(
             title: "Future UI",
-            note: String(repeating: "я", count: 150),
+            note: String(repeating: "я", count: 300),
             date: futureItem.date,
             emoji: futureItem.emoji,
             today: today
@@ -184,7 +194,7 @@ enum UIChecks {
             emoji: "",
             today: today
         ))
-        for count in [151, 280] {
+        for count in [301, 380] {
             let note = String(repeating: "👨‍👩‍👧‍👦", count: count)
             precondition(editorCanSave(title: "Legacy", note: note, date: futureItem.date, emoji: "", today: today, savedNote: note))
             precondition(!editorCanSave(title: "Legacy", note: note + "x", date: futureItem.date, emoji: "", today: today, savedNote: note))
@@ -195,7 +205,7 @@ enum UIChecks {
         }
         precondition(!editorCanSave(
             title: "Invalid note",
-            note: String(repeating: "я", count: 151),
+            note: String(repeating: "я", count: 301),
             date: futureItem.date,
             emoji: futureItem.emoji,
             today: today

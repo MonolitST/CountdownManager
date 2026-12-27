@@ -211,7 +211,8 @@ def verification_invocations(command):
                         "empty-state", "empty-state-capture", "compact-capture", "editor", "automatic-title-capture",
                         "desktop", "desktop-capture", "attachments", "attachments-capture",
                         "menu-identity-capture", "completed-subtasks-capture", "localization-capture",
-                        "week", "week-capture", "event-copy", "event-copy-capture", "subtask-transfer",
+                        "week", "week-capture", "event-copy", "event-copy-capture", "event-pdf-capture",
+                        "subtask-transfer",
                         "subtask-transfer-capture", "editor-stability", "editor-stability-capture",
                         "records", "records-capture", "records-monkey", "records-monkey-capture", "money", "money-capture",
                         "attachment-reader-capture", "deletion", "deletion-capture", "onboarding",
@@ -390,7 +391,11 @@ print("PASS: independent today and pluralization checks")
             for language in ("ru", "en"):
                 localization = language + ".lproj"
                 shutil.copytree(core / "Resources" / localization, probe / localization)
-            core_sources = sorted(core.glob("*.swift"))
+            # This standalone calendar probe invokes swiftc without SwiftPM modules.
+            # ZIPFoundation and the archive service are exercised by the package's CoreChecks.
+            archive_sources = {"ArchiveContainer.swift", "ArchiveProfileLease.swift", "ArchiveSnapshot.swift",
+                               "CountdownArchive.swift"}
+            core_sources = sorted(source for source in core.glob("*.swift") if source.name not in archive_sources)
             result = execute(["swiftc", "-package-name", "CountdownManager", *(str(source) for source in core_sources),
                               str(probe / "main.swift"), "-module-cache-path", str(probe / "module-cache"),
                               "-o", str(probe / "check")], workspace,

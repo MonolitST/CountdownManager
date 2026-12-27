@@ -102,7 +102,7 @@ private func verifyAutomaticTitleValidationAndExpiry() throws {
 
     var invalidCandidates: [Countdown] = []
     var invalid = event
-    invalid.note = String(repeating: "🙂", count: 151)
+    invalid.note = String(repeating: "🙂", count: 301)
     invalidCandidates.append(invalid)
     invalid = event
     invalid.emoji = "not an emoji"

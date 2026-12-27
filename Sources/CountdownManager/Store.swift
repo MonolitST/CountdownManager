@@ -466,6 +466,9 @@ package final class Store: ObservableObject {
     @Published package private(set) var isLoading = true
     @Published package private(set) var isLoadingRecords = true
     @Published package private(set) var isExportingDiagnostics = false
+    @Published package private(set) var isArchiving = false
+    var archiveCoordinator: ArchiveCoordinator?
+    var archiveRequiresExit = false
     @Published private(set) var eventPDFExportPhase: EventPDFExportPhase = .idle
     var isExportingEventPDF: Bool { eventPDFExportPhase.isActive }
     @Published package var error: String?
@@ -580,8 +583,32 @@ package final class Store: ObservableObject {
     var statusTitle: String { statusPresentation.title }
     var tomorrow: Date { Day.calendar.date(byAdding: .day, value: 1, to: today.date())! }
 
+    package func beginArchive(editors: EventEditorSession) -> Bool {
+        guard !editors.hasActiveEditor, !editors.archiveInProgress,
+              !hasPendingPersistence, !isLoadingRecords, !readFailed, !recordReadFailed, money.canMutate,
+              attachmentDrafts.isEmpty, !isExportingDiagnostics, !isExportingEventPDF else { return false }
+        editors.archiveInProgress = true
+        isArchiving = true
+        money.archiveInProgress = true
+        return true
+    }
+
+    package func archiveProfile(preferences: Data) -> ArchiveProfile {
+        ArchiveProfile(preferences: preferences, events: data, records: records, operations: money.operations,
+                       balance: money.currentBalance)
+    }
+
+    package func endArchive(editors: EventEditorSession) {
+        guard !archiveRequiresExit else { return }
+        editors.archiveInProgress = false
+        isArchiving = false
+        money.archiveInProgress = false
+        persistDeferredNormalizationIfNeeded()
+        refresh()
+    }
+
     package var hasPendingPersistence: Bool {
-        isLoading || isWritingRecords || isApplyingPanelRecordToggles || !inFlightPersistenceRevisions.isEmpty
+        isArchiving || isLoading || isWritingRecords || isApplyingPanelRecordToggles || !inFlightPersistenceRevisions.isEmpty
             || isRecoveringPersistence || recoveryMutationInFlight
             || isTransferringSubtask
             || isImportingAttachments || isHandlingMaterials
@@ -591,15 +618,15 @@ package final class Store: ObservableObject {
 
     package var isImportingAttachments: Bool { attachmentOperationCount > 0 }
 
-    package var eventCreationIsAvailable: Bool {
+    package var eventsAreReadable: Bool {
         !isLoading && !readFailed && !isRecoveringPersistence && !recoveryMutationInFlight
     }
 
-    package var showsEmptyEventList: Bool { eventCreationIsAvailable && active.isEmpty }
-
-    package var recordCreationIsAvailable: Bool { !isLoadingRecords && !recordReadFailed }
-
-    package var showsEmptyRecordList: Bool { recordCreationIsAvailable && records.isEmpty }
+    package var recordsAreReadable: Bool { !isLoadingRecords && !recordReadFailed }
+    package var eventCreationIsAvailable: Bool { eventsAreReadable && !isArchiving }
+    package var recordCreationIsAvailable: Bool { recordsAreReadable && !isArchiving }
+    package var showsEmptyEventList: Bool { eventsAreReadable && active.isEmpty }
+    package var showsEmptyRecordList: Bool { recordsAreReadable && records.isEmpty }
 
     func subtasksAreExpanded(for eventID: UUID) -> Bool {
         disclosureState(for: eventID).isExpanded
@@ -625,6 +652,7 @@ package final class Store: ObservableObject {
     }
 
     package func refresh() {
+        guard !isArchiving else { return }
         let currentDay = Day(now())
         if currentDay != today { today = currentDay }
         if !isLoading && !readFailed {
@@ -682,6 +710,7 @@ package final class Store: ObservableObject {
     }
 
     private func commit(_ updated: CountdownData, reason: String, publishImmediately: Bool = true) async -> Bool {
+        guard !isArchiving else { return false }
         guard !isLoading, !readFailed else {
             error = AppText.string("store.storageRecoveryRequired", fileURL.path)
             return false
@@ -774,7 +803,7 @@ package final class Store: ObservableObject {
     }
 
     private func persistDeferredNormalizationIfNeeded() {
-        guard needsDeferredNormalization, !isTransferringSubtask, !isHandlingMaterials, !isRecoveringPersistence else { return }
+        guard needsDeferredNormalization, !isArchiving, !isTransferringSubtask, !isHandlingMaterials, !isRecoveringPersistence else { return }
         needsDeferredNormalization = false
         let currentDay = Day(now())
         if currentDay != today { today = currentDay }
@@ -1172,7 +1201,7 @@ package final class Store: ObservableObject {
     }
 
     package func saveDiagnostics(context: @escaping @MainActor () -> DiagnosticExportContext) {
-        guard !isExportingDiagnostics else { return }
+        guard !isExportingDiagnostics, !isArchiving else { return }
         isExportingDiagnostics = true
         let panel = NSSavePanel()
         panel.appearanceSource = NSApp.keyWindow ?? dialogAppearanceSource

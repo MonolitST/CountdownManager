@@ -8,10 +8,11 @@ let package = Package(
     products: [.executable(name: "CountdownManager", targets: ["CountdownManager"])],
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.10.0"),
-        .package(url: "https://github.com/jpsim/Yams.git", exact: "6.2.2")
+        .package(url: "https://github.com/jpsim/Yams.git", exact: "6.2.2"),
+        .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
     ],
     targets: [
-        .target(name: "CountdownCore", resources: [.process("Resources")]),
+        .target(name: "CountdownCore", dependencies: ["ZIPFoundation"], resources: [.process("Resources")]),
         .target(
             name: "CountdownManagerUI",
             dependencies: ["CountdownCore", .product(name: "Sparkle", package: "Sparkle"), "Yams"],
@@ -27,7 +28,7 @@ let package = Package(
             dependencies: ["CountdownManagerUI"],
             path: "Sources/CountdownManagerApp"
         ),
-        .executableTarget(name: "CoreChecks", dependencies: ["CountdownCore"], path: "Tests/CountdownCoreTests"),
+        .executableTarget(name: "CoreChecks", dependencies: ["CountdownCore", "ZIPFoundation"], path: "Tests/CountdownCoreTests"),
         .executableTarget(
             name: "UIChecks",
             dependencies: ["CountdownCore", "CountdownManagerUI"],

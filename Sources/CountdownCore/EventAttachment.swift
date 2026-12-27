@@ -2,7 +2,7 @@ import CoreFoundation
 import Foundation
 
 /// Metadata only; the repository owns the separate local file copy.
-public struct EventAttachment: Identifiable, Codable, Equatable {
+public struct EventAttachment: Identifiable, Codable, Equatable, Sendable {
     public static let maximumCount = ContentLimits.standard.attachmentsPerItem
     public let id: UUID
     public let name: String
