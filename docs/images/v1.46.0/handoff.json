@@ -1,0 +1,19 @@
+{
+  "status": "verified",
+  "installedVersion": "1.45.0",
+  "installedBuild": "82",
+  "installedExecutableSHA256": "c8da0d85395e12ca49eeaaefc93a41af3412411c52b24e80021cc7ae8eaf754e",
+  "publishedVersion": "1.46.0",
+  "publishedBuild": "83",
+  "previousBundleEntriesCompared": 175,
+  "installedBundleMatchedPreviousPublicZIP": true,
+  "previousVersionRunning": true,
+  "manualUpdateLeftToOwner": true,
+  "verifiedFeatureCleanup": {
+    "scratch": 2,
+    "lock": 96,
+    "fixture": 4,
+    "empty": 1622,
+    "isolated": 58
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "status": "verified",
+  "version": "1.46.0",
+  "build": "83",
+  "verifiedAtMoscow": "2026-12-27T20:06:27+03:00",
+  "releaseURL": "https://github.com/MonolitST/CountdownManager/releases/tag/v1.46.0",
+  "publishedAsLatest": true,
+  "tagCommit": "bd5cb080b9c49d32e98423a9e5168738d1de6dfc",
+  "tagObject": "19c57c2328127bf9d4653e992ea00958a2ca3d42",
+  "defaultBranch": "main",
+  "defaultBranchCommitAtVerification": "bd5cb080b9c49d32e98423a9e5168738d1de6dfc",
+  "readmeSHA256": "35db5c177d8c03f0b9d1879e0cb3748d5c290c22366312f861923a0ba15a8f17",
+  "publicChecks": {
+    "latest": {
+      "status": 200,
+      "sha256": "ba34288eaf94a0dd8e62447aff694200e36f2ddb07126329b4e332079a968ccf",
+      "bytes": 147911
+    },
+    "archive": {
+      "status": 200,
+      "sha256": "d259778aeab35d8a9470aae9323b18d8df71db0fd6dfc72ee8ba3a91363f60f5",
+      "bytes": 11349625
+    },
+    "versionFeed": {
+      "status": 200,
+      "sha256": "841d3aa11d191a6ec6edf66af54b4a74baf219077da8fd6f7a283295d9766a39",
+      "bytes": 3659
+    },
+    "stableFeed": {
+      "status": 200,
+      "sha256": "841d3aa11d191a6ec6edf66af54b4a74baf219077da8fd6f7a283295d9766a39",
+      "bytes": 3659
+    }
+  },
+  "anonymousMain": {
+    "README.md": {
+      "status": 200,
+      "bytes": 48686,
+      "sha256": "35db5c177d8c03f0b9d1879e0cb3748d5c290c22366312f861923a0ba15a8f17"
+    },
+    "docs/images/v1.46.0/archive-desktop-dark.png": {
+      "status": 200,
+      "bytes": 440537,
+      "sha256": "52b425983d5cd61b2a19b3bf0d4f999ac18388cc16bee64d9aef32df68a28224"
+    },
+    "docs/images/v1.46.0/archive-mini.png": {
+      "status": 200,
+      "bytes": 129359,
+      "sha256": "94e192c97eaad10cd00cdbee05a1d3ec8562d36ca53511c4d902c4d1a0ae74ab"
+    },
+    "docs/images/v1.46.0/restore-comparison.png": {
+      "status": 200,
+      "bytes": 237585,
+      "sha256": "78e4dd7e93ad29d75d1da2938ce33daa33fffc719ba8698278d1a52f6a17d0e6"
+    },
+    "docs/releases/v1.46.0-notes.md": {
+      "status": 200,
+      "bytes": 1691,
+      "sha256": "dcee3e563ff181493026205bf9b40240ea7646e65e0db3f060b9f4968619716e"
+    }
+  },
+  "defaultBranchReadmeBytesMatched": true,
+  "browserChecks": {
+    "existingTag": true,
+    "latest": true,
+    "assetDigestsMatched": true,
+    "homepageBuild": "83",
+    "downloadLink": "/releases/latest",
+    "loadedImageSizes": [
+      [
+        2280,
+        1576
+      ],
+      [
+        780,
+        1200
+      ]
+    ]
+  },
+  "candidate": {
+    "source": "6eb0948311e254ee94f4c8eb3d0de2a58194c09e",
+    "previousTag": "v1.45.0",
+    "passed": 64,
+    "required": 64
+  }
+}
